@@ -1,0 +1,26 @@
+---
+name: resume
+description: Resume an unfinished task from its recorded status (after a new session, /clear, a crash, or a resolved blocker).
+argument-hint: "[task-slug]"
+disable-model-invocation: true
+---
+
+Arguments: `$ARGUMENTS`
+
+1. **Find the task**: use the given slug, otherwise the active task whose `branch:` equals the current branch (`.ai-workflow/bin/tasks --active`). If that is ambiguous, list the candidates and stop.
+2. Make sure you are on the task's branch (`git switch <branch>` if the tree is clean). Read `task.md`, `progress.md`, and `git log --oneline main..HEAD`.
+3. Re-enter `.claude/skills/task/SKILL.md` at the stage that matches the status, **re-checking what is already done** so nothing runs twice:
+
+| status | Resume at |
+|---|---|
+| intake / research | Stage 1 (reuse research.md if it is complete) |
+| planning / plan-review | Stage 2 or 3 (reuse existing spec/plan) |
+| awaiting-approval | Present Checkpoint 1 again and wait |
+| implementing | Stage 5, at the first phase with unticked steps in plan.md |
+| verifying | Stage 6 |
+| reviewing | Stage 7 (next round number) |
+| in-review | Suggest `/address-review`; nothing to resume |
+| blocked | Read `progress.md → Blockers`, explain the blocker and the options to the user, and wait for their decision. Then continue from the stage it affects (a plan change always goes back through Checkpoint 1). |
+| done | Nothing to do |
+
+4. Tell the user in one line where you are resuming and why.

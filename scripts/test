@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Commands contract (AGENTS.md §9): run the full test suite including slow tests.
+# NOT_CONFIGURED: stub. /bootstrap replaces the body with the stack's real command
+# and removes this marker line.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+echo "SKIP: scripts/test not configured (run /bootstrap)"

@@ -1,0 +1,56 @@
+---
+name: cleanup
+description: Prune and compress the project knowledge base (ADRs, lessons learned / AGENTS.md, task log, glossary) using objective criteria, delivered as a PR for user review.
+argument-hint: "[optional focus: adr | lessons | tasks | glossary]"
+disable-model-invocation: true
+---
+
+Arguments: `$ARGUMENTS` (empty means all areas)
+
+Goal: keep the context that agents read **small, current and non-contradictory**, without losing history (git keeps it). Every change must cite the **criterion** that justifies it. If no criterion applies, leave the item alone. Do not apply subjective "this feels unimportant" judgments.
+
+## 0. Setup
+- Clean tree. From `main`: `git pull --ff-only`, then `git switch -c chore/cleanup-YYYY-MM-DD`.
+- Run `.ai-workflow/bin/cleanup-check` and record the numbers (before).
+- Keep a change log for the PR body: `| Area | Item | Criterion | Action |`.
+
+## 1. Task log (`docs/tasks/`)
+| Criterion | Action |
+|---|---|
+| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
+| T2: PR closed without merge, or the task was abandoned (status unchanged for 30+ days and no open PR) | Same as T1, outcome "abandoned: <reason>" |
+| T3: in progress (any other status) | Do not touch |
+
+## 2. ADRs (`docs/decisions/`)
+ADRs are **never deleted or rewritten**. Only their status changes, and they may move to the archive.
+| Criterion | Action |
+|---|---|
+| A1: a newer ADR states it supersedes this one | Status `Superseded by [NNNN](…)`; move to `docs/decisions/archive/` |
+| A2: the decision concerns code, a dependency or a module that no longer exists (verify with grep or manifests) | Status `Deprecated (<reason>, YYYY-MM-DD)`; move to archive |
+| A3: `Proposed` ADR whose task is done or abandoned | Accepted if the merged code follows it; otherwise `Rejected` and moved to archive |
+Update the index in `docs/decisions/README.md` (an Active table and an Archived table).
+
+## 3. AGENTS.md: project rules, overrides & lessons
+| Criterion | Action |
+|---|---|
+| L1: duplicate or overlapping lessons | Merge into one (keep the lowest L-id, note "merged L-x") |
+| L2: a lesson refers to files, tools, commands or modules that no longer exist (verify) | Remove |
+| L3: a lesson is now enforced mechanically (hook, linter rule, script, CI) | Remove, and note what enforces it |
+| L4: a lesson contradicts a newer lesson or an Accepted ADR | Keep the newer one and remove the other |
+| L5: a lesson repeats a rule already in §1–§11 | Remove |
+| L6: the lessons section has more than 40 entries, or AGENTS.md has more than 300 lines | Compress wording (same meaning, fewer words). Group related lessons under short subheadings. Do not drop rules to hit the budget; if it is still over, list it in the PR for the user to decide |
+| L7: a lesson is project-agnostic (it would help any project using this workflow) | Keep it, and also list it in the PR under "Upstream candidates" so the user can propose it to the ai-workflow base repository |
+
+The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by the starter (see `.ai-workflow/manifest`) are **never** edited here. They change only through `/update`.
+
+## 4. Glossary (`docs/domain/glossary.md`)
+| Criterion | Action |
+|---|---|
+| G1: a term no longer appears in code or docs (grep, case-insensitive, including common inflections) | Remove |
+| G2: duplicate terms or synonyms | Merge, listing the alias as "also: …" |
+
+## 5. Finish
+1. Run `.ai-workflow/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
+2. Commit per area: `chore(cleanup): archive N finished tasks`, `docs(adr): …`, `docs(agents): compress lessons`, ….
+3. Push. `gh pr create --title "chore(cleanup): knowledge base maintenance YYYY-MM-DD"` with a body that contains: the before/after numbers, the full change log table, and items that need the user's decision.
+4. Tell the user in their language: a summary of the changes and the PR link. Nothing is final until they merge.

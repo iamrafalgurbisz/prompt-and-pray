@@ -1,0 +1,29 @@
+# Code review | Security review: {{slug}}
+
+## Round N — YYYY-MM-DD
+**Verdict:** PASS | CHANGES_REQUIRED  ·  blocker: 0 · major: 0 · minor: 0 · nit: 0
+**Diff:** `main...<branch>` @ `<sha>`  ·  **Trigger (security only):** <why>
+
+### Findings
+| ID | Severity | Location | Finding | Evidence | Suggested fix | Resolution |
+|---|---|---|---|---|---|---|
+| R-1 | major | `path:42` | | | | open / fixed in abc1234 / disputed: … |
+
+### Traceability (.ai-workflow/bin/trace-ac)
+```
+<output>
+```
+
+### Scope check
+<!-- Changed files vs plan "Affected areas"; unplanned changes; deviations logged? -->
+
+### Checklist
+- [ ] Spec conformance (every AC, edge and error case)
+- [ ] Each planned test exists and genuinely verifies its AC
+- [ ] Scope matches plan; deviations logged
+- [ ] Correctness (errors, boundaries, concurrency, resources, compatibility)
+- [ ] Quality rules AGENTS.md §6 / project rules in AGENTS.md
+- [ ] Test quality (behavior-level, boundary mocks, tier, determinism)
+- [ ] Docs (README, glossary, ADR status)
+
+<!-- Later rounds: append "## Round N"; update the Resolution column of earlier findings. -->

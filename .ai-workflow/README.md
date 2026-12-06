@@ -1,0 +1,165 @@
+# AI Workflow Starter
+
+A stack-agnostic starter for **agent-driven development with Claude Code**. Install it into a project with `sync`, run `/bootstrap` once, and every task then follows the same process: autonomous agents, two human checkpoints, controlled tests, and a knowledge base that is maintained over time.
+
+Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth. This guide is for humans.
+
+---
+
+## How it works
+
+```
+ you: /task <description | #issue>
+   │
+   ▼
+ ORCHESTRATOR (main Claude Code session; delegates, never codes)
+   ├─► researcher ─────────► research.md
+   ├─► architect ──────────► spec.md (Given/When/Then AC-n) + plan.md (test budget, phases, risks) + ADR drafts
+   ├─► plan-reviewer ──────► plan-review.md  (up to 2 revision rounds)
+   │
+   ⛔ CHECKPOINT 1: you approve the plan (/approve) or give feedback
+   │
+   ├─► developer × phase ──► test-first commits (red → green per AC)
+   ├─► verification ───────► scripts/check + .ai-workflow/bin/trace-ac
+   ├─► code-reviewer (+ security-reviewer if triggered) ─► review.md  (up to 2 fix rounds)
+   └─► PR with report.md
+   │
+   ⛔ CHECKPOINT 2: you review the PR → /address-review → you merge
+```
+
+**Between the checkpoints the agents never ask you anything.** Small decisions are made autonomously and logged. Anything that changes scope, ACs, tests, the API, dependencies or architecture stops the work and comes back to you as a revised plan (AGENTS.md §3).
+
+### Why the tests stay under control
+- Tests come from acceptance criteria, **one test per AC** by default, and you approve the list as part of the plan. It acts as a budget.
+- Each test is tagged `[<task-slug>:AC-n]`, and `.ai-workflow/bin/trace-ac` checks mechanically that spec, plan and tests match 1:1.
+- Fast and slow tests are separate: the dev loop runs only fast tests, slow ones run at verification and in CI.
+- Reviewers never delete tests. They report mismatches against objective criteria.
+
+---
+
+## Setup
+
+**Requirements:** Claude Code, `git`, `jq` (used by the safety hooks; without it they block tool use), and `gh` (authenticated, for issues and PRs).
+
+1. Install the starter into a project, new or existing. The project must be a git repository with at least one commit:
+   ```bash
+   git clone <starter-git-url> /tmp/ai-workflow
+   /tmp/ai-workflow/.ai-workflow/bin/sync --url <starter-git-url> --target ~/Projects/my-project
+   cd ~/Projects/my-project && git switch -c chore/ai-workflow && git add -A && git commit -m "chore: install ai-workflow"
+   ```
+   `sync` copies the starter files and records the installed version in `.ai-workflow/lock`. Existing project files are never overwritten (seed files are only created if missing).
+2. Start `claude` and run:
+   ```
+   /bootstrap TypeScript + Next.js + pnpm + vitest      # or whatever the stack is; it will ask about anything missing
+   ```
+   This implements `scripts/*`, fills AGENTS.md §12, sets up CI and opens a PR. Merge it.
+3. First task:
+   ```
+   /task Add a health-check endpoint returning build version
+   /task #12
+   ```
+
+## Starter vs project files, and updates
+
+| Part | Owned by | On `/update` |
+|---|---|---|
+| AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
+| AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
+| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | replaced; any local edits are 3-way merged and conflicts reported |
+| `.claude/settings.json` | both | merged: upstream entries updated, your added permissions and hooks kept |
+| `scripts/format`, `lint`, …; `docs/*`; CI workflow; `.gitignore` | project (seeded once) | created only if missing |
+| Everything else (your code, your own skills, README) | project | never touched |
+
+The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
+
+`/update [url] [ref]` previews the changes, shows the changelog, runs `.ai-workflow/bin/sync`, resolves or reports conflicts, verifies, and opens a PR. Restart Claude Code after merging it.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/task <text \| #issue>` | Start a task: research → spec & plan → plan review → **stops for your approval** |
+| `/approve [slug] [notes]` | Approve the plan; implementation, verification, review and PR then run autonomously |
+| `/address-review [PR]` | Process your PR comments, fix, re-verify, re-review, apply ticked lessons, update the PR |
+| `/resume [slug]` | Continue an unfinished or blocked task (new session, after `/clear`, after a blocker) |
+| `/status` | All tasks: status, branch, PR state, next action, and whether cleanup is due |
+| `/adr <title>` | Record an architecture decision made outside a task |
+| `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
+| `/bootstrap [stack]` | One-time stack setup of the commands contract |
+| `/update [url] [ref]` | Pull a newer starter version: merges only starter-owned parts, delivered as a PR |
+
+You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
+
+### Parallel tasks
+```bash
+.ai-workflow/bin/worktree feat/discount-codes     # creates ../<repo>--discount-codes on a new branch
+cd ../<repo>--discount-codes && claude          # then /task …
+```
+Run one Claude Code session per worktree. `git worktree remove <path>` after merge.
+
+---
+
+## Repository map
+
+```
+AGENTS.md                         rules for all agents: §1–§11 starter block (read-only) + §12–§13 project
+.ai-workflow/
+  manifest                        which files belong to the starter and how /update treats them
+  VERSION, CHANGELOG.md           starter version
+  lock                            (in projects) installed upstream url/ref/commit/version
+  templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
+  bin/                            new-task, trace-ac, tasks, worktree, cleanup-check, sync
+  README.md                       this guide
+.claude/
+  settings.json                   permissions + hooks
+  agents/                         researcher, architect, plan-reviewer, developer, code-reviewer, security-reviewer
+  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update
+  hooks/
+    guard-bash.sh                 blocks push/commit to main, force push, --no-verify, reset --hard, rm -rf of
+                                  dangerous targets, sudo, curl|sh, gh pr merge, reading .env/keys
+    guard-files.sh                blocks reading/editing secret files, editing .git internals and starter-managed files
+    post-edit-format.sh           runs scripts/format on each edited file (no-op until bootstrapped)
+    session-start.sh              injects branch, active tasks, bootstrap and cleanup reminders
+scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
+docs/
+  tasks/                          one folder per task (+ archive/, HISTORY.md)
+  decisions/                      ADRs (+ archive/, README index)
+  domain/glossary.md              ubiquitous language
+.github/                          CI (runs scripts/check), PR template, issue template
+```
+
+### A task folder
+```
+docs/tasks/2026-12-05-discount-codes/
+  task.md          status (the resume point), branch, issue, PR
+  research.md      facts, patterns, sources
+  spec.md          goals, assumptions A-n, acceptance criteria AC-n
+  plan.md          approach, risk flags, test plan (budget), phases and steps
+  plan-review.md   plan validation rounds
+  progress.md      dev log (red evidence), deviations, blockers, follow-ups, verification
+  review.md        code review rounds   (security-review.md when triggered)
+  report.md        the PR body
+```
+
+---
+
+## Knowledge lifecycle
+
+| Kind | Created by | Used by | Pruned by |
+|---|---|---|---|
+| ADRs | architect (in a task), `/adr` | researcher, architect, reviewers | `/cleanup`: superseded or deprecated → archive (never deleted) |
+| Glossary | architect and developer, in the same PR | everyone, for naming | `/cleanup`: unused terms |
+| Task log | every task | researcher (HISTORY.md first) | `/cleanup`: finished more than 14 days ago → archive plus a HISTORY.md line |
+| Lessons (AGENTS.md "Project rules & lessons learned") | proposed in the PR report, **applied only when you tick them** | all agents | `/cleanup`: duplicates, stale, mechanically enforced, over budget |
+
+The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check` reports it is due: 10+ tasks since the last cleanup, AGENTS.md over 300 lines, more than 40 lessons, or 5+ finished tasks not yet archived.
+
+---
+
+## Customizing
+
+- **Models per agent:** the `model:` field in `.claude/agents/*.md`. Defaults: opus for the architect and reviewers (judgment), sonnet for the researcher and developer (volume).
+- **Loop limits** (plan revisions, fix rounds, review rounds): `.claude/skills/task/SKILL.md`.
+- **Deviation policy, test policy, quality rules:** AGENTS.md §3, §4, §6 (in the starter repository; per project, override them in §13).
+- **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.
+- **Safety rules:** `.claude/hooks/guard-*.sh`. These are best-effort pattern matching, a safety net and not a sandbox. Keep the Claude Code permission mode appropriate for your environment.

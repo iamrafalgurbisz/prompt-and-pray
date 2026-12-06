@@ -1,0 +1,52 @@
+---
+name: bootstrap
+description: One-time setup of a new project created from this starter - pick or detect the stack, implement the scripts/* commands contract, fill AGENTS.md section 12, CI, permissions and gitignore.
+argument-hint: "[stack description, e.g. 'TypeScript + Next.js + pnpm + vitest']"
+disable-model-invocation: true
+---
+
+Arguments: `$ARGUMENTS`
+
+This is a setup task, **not** a `/task`. Asking the user questions is allowed here.
+
+## 1. Determine the stack
+1. Detect what is already in the repo: `package.json`, lockfiles, `pyproject.toml`, `requirements*.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `Gemfile`, `composer.json`, `mix.exs`, `deno.json`, `Dockerfile`, and existing linter/formatter/test configs.
+2. Combine what you found with `$ARGUMENTS`. If anything is still missing (language/runtime version, package manager, framework, test runner, formatter, linter, type checker, build), ask the user **in one message**. Recommend current, mainstream defaults for that ecosystem so they can just accept.
+3. Look up the current official docs for each chosen tool and its recommended setup for the version in use. Do not rely on memory for config formats.
+
+## 2. Propose and confirm
+Show one table and wait for a single confirmation:
+
+| Contract | Command | Notes |
+|---|---|---|
+| `scripts/format [files…]` / `--check` | … | |
+| `scripts/lint` | … | |
+| `scripts/typecheck` | … or `SKIP: n/a for <stack>` | |
+| `scripts/test-fast [paths…]` | … | how slow tests are excluded |
+| `scripts/test` | … | |
+| `scripts/build` | … or `SKIP: n/a` | |
+| Slow-test marker | e.g. pytest `@pytest.mark.slow`, vitest `*.slow.test.ts`, Go `testing.Short()` | |
+| AC tag example | e.g. `it("applies discount [my-task:AC-1]", …)` | |
+
+Also list any packages and config files you will add.
+
+## 3. Implement (branch `chore/bootstrap`)
+1. If on `main`, run `git switch -c chore/bootstrap` (an empty repo first needs an initial commit by the user: tell them).
+2. Install the tools and add their config, keeping config minimal.
+3. Implement each `scripts/*` and keep its contract (AGENTS.md §9):
+   - remove the `NOT_CONFIGURED` marker line
+   - keep `set -euo pipefail` and `cd "$(dirname "$0")/.."`
+   - `format` with file args formats only those files (used by the post-edit hook; must be fast and quiet on success). With `--check` it only verifies.
+   - `test-fast` with paths runs only those; without paths, runs all fast tests. It excludes slow tests.
+   - A script that genuinely does not apply prints `SKIP: not applicable (<reason>)` and exits 0, without the marker.
+   - Every script must exit 0 on a fresh project with no source or tests yet (for example, "no tests found" counts as success).
+4. **Verify**: run every script plus `scripts/check`, and show their output. Fix until they pass.
+5. Replace the `BOOTSTRAP:SETUP` line in `.github/workflows/check.yml` with toolchain setup, a dependency cache and install steps. Pin actions to major versions.
+6. Extend `.gitignore` for the stack (build output, dependency directories, caches, coverage).
+7. Replace the body of the **Stack & commands** section of AGENTS.md (keep the heading) with:
+   - stack and versions, package manager, how to install, run and debug the app locally
+   - the slow-test marker and the AC tag example in this language
+   - project layout conventions, if any are decided
+   - extra **security-sensitive paths** for the review trigger (e.g. `src/auth/**`, `migrations/**`)
+8. Propose `permissions.allow` entries in `.claude/settings.json` for the stack's tools (package manager, test runner). This needs the user's confirmation; it is an `ask` path.
+9. Commit in logical steps (`chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.

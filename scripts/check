@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Commands contract (AGENTS.md §9): the quality gate. Verification and CI run exactly this.
+# Stack-agnostic: do not put stack logic here, implement the individual scripts instead.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+
+fail=0
+skipped=()
+run() {
+  local name=$1; shift
+  echo "==> scripts/$name $*"
+  local out
+  if out=$("./scripts/$name" "$@" 2>&1); then
+    printf '%s\n' "$out"
+    grep -q '^SKIP:' <<<"$out" && skipped+=("$name")
+  else
+    printf '%s\n' "$out"
+    echo "FAIL: scripts/$name"
+    fail=1
+  fi
+}
+
+run format --check
+run lint
+run typecheck
+run test
+run build
+
+echo
+if [ ${#skipped[@]} -gt 0 ]; then echo "SKIPPED (report these): ${skipped[*]}"; fi
+if [ $fail -eq 0 ]; then echo "CHECK: PASS"; else echo "CHECK: FAIL"; fi
+exit $fail

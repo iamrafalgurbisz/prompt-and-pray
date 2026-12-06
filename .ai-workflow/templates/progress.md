@@ -1,0 +1,32 @@
+# Progress: {{slug}}
+
+## Log
+<!-- Append-only, written by developers. One entry per step:
+- YYYY-MM-DD step 1.1 — red: `<one-line failure excerpt>` — green ✔ — commit abc1234
+-->
+
+## Deviations
+<!-- Minor deviations decided autonomously (AGENTS.md §3):
+- [step 1.2] <what changed vs plan> — why: <reason>
+-->
+
+## Blockers
+<!-- Major deviations or repeated failures that stopped work:
+- [step 2.1] <what> — decision needed: <options>
+-->
+
+## Follow-ups
+<!-- Out-of-scope findings (bugs, debt, ideas) — never fixed silently. -->
+
+## Verification
+<!-- Written by the orchestrator, one block per run:
+### Run N (YYYY-MM-DD, commit abc1234)
+| Check | Result |
+|---|---|
+| format --check | pass / FAIL / SKIP |
+| lint | |
+| typecheck | |
+| test | |
+| build | |
+| trace-ac | |
+-->

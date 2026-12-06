@@ -1,0 +1,271 @@
+#!/usr/bin/env bash
+# Install or update the ai-workflow starter files from an upstream git repository.
+#
+# Usage: .ai-workflow/bin/sync [--url <git-url>] [--ref <branch|tag|sha>] [--target <dir>] [--dry-run] [--force]
+#
+#   --url     upstream repository (default: url= from .ai-workflow/lock)
+#   --ref     branch, tag or commit to sync to (default: ref= from lock, else main)
+#   --target  project directory (default: the git root of the current directory)
+#   --dry-run show what would change; write nothing
+#   --force   sync even if the upstream commit equals the installed one
+#
+# What it does (rules from the UPSTREAM .ai-workflow/manifest):
+#   managed  replace; if the project modified the file, 3-way merge (installed version = base).
+#            Merge conflicts are written with conflict markers and reported.
+#   block    replace only the AI-WORKFLOW:BEGIN..END block, keep everything outside it.
+#   json     merge: upstream entries updated, project-added entries kept.
+#   seed     create only if missing.
+#   Files that were managed in the installed version and are gone upstream are deleted if unmodified.
+#   Then writes .ai-workflow/lock (url, ref, commit, version, date).
+#
+# Exit codes: 0 ok / up to date, 1 error, 3 finished with conflicts or items that need a human.
+# Requires: git, jq.
+set -euo pipefail
+
+die() { echo "sync: error: $*" >&2; exit 1; }
+command -v git >/dev/null || die "git is required"
+command -v jq  >/dev/null || die "jq is required"
+
+url=""; ref=""; target=""; dry=false; force=false
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --url) url=${2:?}; shift 2 ;;
+    --ref) ref=${2:?}; shift 2 ;;
+    --target) target=${2:?}; shift 2 ;;
+    --dry-run) dry=true; shift ;;
+    --force) force=true; shift ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    *) die "unknown argument: $1" ;;
+  esac
+done
+
+[ -n "$target" ] || target=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository (use --target)"
+target=$(cd "$target" && pwd)
+[ -e "$target/.ai-workflow/IS_UPSTREAM" ] && die "$target is the upstream starter itself; sync runs in projects only"
+
+lockf="$target/.ai-workflow/lock"
+lock_get() { [ -f "$lockf" ] && sed -n "s/^$1=//p" "$lockf" | head -1 || true; }
+[ -n "$url" ] || url=$(lock_get url)
+[ -n "$url" ] || die "no upstream URL: pass --url (it is then remembered in .ai-workflow/lock)"
+[ -n "$ref" ] || ref=$(lock_get ref)
+[ -n "$ref" ] || ref=main
+old=$(lock_get commit)
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/ai-workflow-sync.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+up() { git --git-dir="$tmp/up.git" "$@"; }
+
+echo "sync: fetching $url ($ref)…"
+git clone --quiet --bare "$url" "$tmp/up.git" || die "cannot clone $url"
+new=$(up rev-parse --verify --quiet "$ref^{commit}" || up rev-parse --verify --quiet "origin/$ref^{commit}" || true)
+[ -n "$new" ] || die "ref '$ref' not found in $url"
+if [ -n "$old" ] && ! up cat-file -e "$old^{commit}" 2>/dev/null; then
+  echo "sync: warning: installed commit $old not found upstream; treating as a first install (no 3-way merge)"
+  old=""
+fi
+new_version=$(up show "$new:.ai-workflow/VERSION" 2>/dev/null | tr -d '[:space:]' || echo "?")
+old_version=$(lock_get version)
+
+if [ "$new" = "$old" ] && ! $force; then
+  echo "sync: already up to date (${new_version}, ${new:0:12})."
+  exit 0
+fi
+echo "sync: ${old_version:-not installed}${old:+ (${old:0:12})} → ${new_version} (${new:0:12})$($dry && echo '   [dry run]')"
+
+up show "$new:.ai-workflow/manifest" > "$tmp/manifest.new" 2>/dev/null || die "upstream has no .ai-workflow/manifest"
+if [ -n "$old" ]; then up show "$old:.ai-workflow/manifest" > "$tmp/manifest.old" 2>/dev/null || : > "$tmp/manifest.old"; fi
+
+# classify <path> <manifest-file> → prints managed|block|json|seed|exclude|none
+classify() {
+  local p=$1 kind pat
+  while read -r kind pat _; do
+    case "$kind" in ''|\#*) continue ;; esac
+    # shellcheck disable=SC2053
+    if [[ "$p" == $pat ]]; then echo "$kind"; return; fi
+  done < "$2"
+  echo none
+}
+
+needs_human=0
+declare -a report=()
+say() { report+=("$(printf '%-11s %s' "$1" "$2")"); }
+
+put() {  # put <src-file> <dest-path> <mode>
+  $dry && return 0
+  mkdir -p "$(dirname "$2")"
+  cp "$1" "$2"
+  [ "$3" = "100755" ] && chmod +x "$2" || true
+}
+
+extract_block() {  # extract_block <file> <out>: the managed block, from the "<!--" line opening the
+  # BEGIN marker comment to the "-->" line closing the END marker comment (empty if no markers).
+  awk '
+    { lines[NR]=$0 }
+    END {
+      b=0; e=0
+      for (i=1;i<=NR;i++) { if (lines[i] ~ /AI-WORKFLOW:BEGIN/ && !b) b=i; if (lines[i] ~ /AI-WORKFLOW:END/) e=i }
+      if (!b || !e || e<b) exit
+      while (b>1 && lines[b] !~ /<!--/) b--
+      while (e<NR && lines[e] !~ /-->/) e++
+      for (i=b;i<=e;i++) print lines[i]
+    }' "$1" > "$2"
+}
+
+replace_block() {  # replace_block <local-file> <new-block-file> <out-file>
+  awk -v blockfile="$2" '
+    { lines[NR]=$0 }
+    END {
+      b=0; e=0
+      for (i=1;i<=NR;i++) { if (lines[i] ~ /AI-WORKFLOW:BEGIN/ && !b) b=i; if (lines[i] ~ /AI-WORKFLOW:END/) e=i }
+      while (b>1 && lines[b] !~ /<!--/) b--
+      while (e<NR && lines[e] !~ /-->/) e++
+      for (i=1;i<b;i++) print lines[i]
+      while ((getline l < blockfile) > 0) print l
+      for (i=e+1;i<=NR;i++) print lines[i]
+    }' "$1" > "$3"
+}
+
+has_block() { grep -q 'AI-WORKFLOW:BEGIN' "$1" && grep -q 'AI-WORKFLOW:END' "$1"; }
+
+merge_json() {  # merge_json <old|-> <new> <local> <out>
+  local o=$1
+  [ "$o" = "-" ] && o=$2
+  jq -n --slurpfile o "$o" --slurpfile n "$2" --slurpfile l "$3" '
+    ($o[0]) as $o | ($n[0]) as $n | ($l[0]) as $l |
+    def minus(a; b): [ (a // [])[] as $x | select(((b // []) | any(.[]; . == $x)) | not) | $x ];
+    def dedupe: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
+    ($l * $n)
+    | .permissions = (($l.permissions // {}) * ($n.permissions // {}))
+    | reduce ("allow","ask","deny","additionalDirectories") as $k (.;
+        if ($n.permissions[$k] != null) or ($l.permissions[$k] != null) then
+          .permissions[$k] = ((($n.permissions[$k] // []) + minus($l.permissions[$k]; $o.permissions[$k])) | dedupe)
+        else . end)
+    | .hooks = (reduce ((($n.hooks // {}) + ($l.hooks // {})) | keys[]) as $e ({};
+        .[$e] = ((($n.hooks[$e] // []) + minus($l.hooks[$e]; $o.hooks[$e])) | dedupe)))
+    | if (.hooks | length) == 0 then del(.hooks) else . end
+  ' > "$4"
+}
+
+# ---------------------------------------------------------------------------------------------
+# 1. Files present upstream
+while IFS=$'\t' read -r meta path; do
+  mode=${meta%% *}
+  kind=$(classify "$path" "$tmp/manifest.new")
+  case "$kind" in none|exclude) continue ;; esac
+
+  newf="$tmp/new.file"; up show "$new:$path" > "$newf"
+  loc="$target/$path"
+  oldf=""
+  if [ -n "$old" ] && up cat-file -e "$old:$path" 2>/dev/null; then
+    oldf="$tmp/old.file"; up show "$old:$path" > "$oldf"
+  fi
+
+  case "$kind" in
+    seed)
+      if [ ! -e "$loc" ]; then put "$newf" "$loc" "$mode"; say "SEEDED" "$path"; fi
+      ;;
+
+    managed)
+      if [ ! -e "$loc" ]; then
+        put "$newf" "$loc" "$mode"; say "ADDED" "$path"
+      elif cmp -s "$loc" "$newf"; then
+        :
+      elif [ -n "$oldf" ] && cmp -s "$loc" "$oldf"; then
+        put "$newf" "$loc" "$mode"; say "UPDATED" "$path"
+      elif [ -n "$oldf" ]; then
+        cp "$loc" "$tmp/local.file"
+        set +e
+        git merge-file -L "project" -L "installed ${old:0:12}" -L "upstream ${new:0:12}" "$tmp/local.file" "$oldf" "$newf"
+        rc=$?
+        set -e
+        put "$tmp/local.file" "$loc" "$mode"
+        if [ $rc -eq 0 ]; then say "MERGED" "$path (project edits kept)"
+        else say "CONFLICT" "$path ($rc conflict(s): resolve the <<<<<<< markers)"; needs_human=1; fi
+      else
+        $dry || cp "$loc" "$loc.local"
+        put "$newf" "$loc" "$mode"; say "REPLACED" "$path (no installed base to merge; project version saved as $path.local)"
+        needs_human=1
+      fi
+      ;;
+
+    block)
+      extract_block "$newf" "$tmp/newblock"
+      [ -s "$tmp/newblock" ] || die "upstream $path has no AI-WORKFLOW block"
+      if [ ! -e "$loc" ]; then
+        put "$newf" "$loc" "$mode"; say "ADDED" "$path"
+      elif ! has_block "$loc"; then
+        $dry || cp "$newf" "$loc.ai-workflow-new"
+        say "MANUAL" "$path has no AI-WORKFLOW markers; upstream version saved as $path.ai-workflow-new"
+        needs_human=1
+      else
+        extract_block "$loc" "$tmp/locblock"
+        if cmp -s "$tmp/locblock" "$tmp/newblock"; then
+          :
+        else
+          if [ -n "$oldf" ]; then
+            extract_block "$oldf" "$tmp/oldblock"
+            if ! cmp -s "$tmp/locblock" "$tmp/oldblock"; then
+              $dry || cp "$loc" "$loc.local"
+              say "OVERWROTE" "$path block had project edits (not allowed); previous file saved as $path.local: move them below AI-WORKFLOW:END"
+              needs_human=1
+            fi
+          fi
+          replace_block "$loc" "$tmp/newblock" "$tmp/merged.block"
+          put "$tmp/merged.block" "$loc" "$mode"; say "UPDATED" "$path (AI-WORKFLOW block only)"
+        fi
+      fi
+      ;;
+
+    json)
+      if [ ! -e "$loc" ]; then
+        put "$newf" "$loc" "$mode"; say "ADDED" "$path"
+      else
+        jq -e . "$loc" >/dev/null 2>&1 || { say "MANUAL" "$path is not valid JSON; not merged"; needs_human=1; continue; }
+        merge_json "${oldf:--}" "$newf" "$loc" "$tmp/merged.json"
+        if ! jq -S . "$loc" | cmp -s - <(jq -S . "$tmp/merged.json"); then
+          put "$tmp/merged.json" "$loc" "$mode"; say "MERGED" "$path (upstream entries updated, project entries kept)"
+        fi
+      fi
+      ;;
+  esac
+done < <(up ls-tree -r "$new")
+
+# 2. Managed files removed upstream
+if [ -n "$old" ]; then
+  while IFS=$'\t' read -r _ path; do
+    [ "$(classify "$path" "$tmp/manifest.old")" = managed ] || continue
+    up cat-file -e "$new:$path" 2>/dev/null && continue
+    loc="$target/$path"
+    [ -e "$loc" ] || continue
+    up show "$old:$path" > "$tmp/old.file"
+    if cmp -s "$loc" "$tmp/old.file"; then
+      $dry || rm -f -- "$loc"
+      say "DELETED" "$path (removed upstream)"
+    else
+      say "KEPT" "$path (removed upstream but modified in project: decide manually)"
+      needs_human=1
+    fi
+  done < <(up ls-tree -r "$old")
+fi
+
+# 3. Lock
+if ! $dry; then
+  mkdir -p "$target/.ai-workflow"
+  cat > "$lockf" <<EOF
+# Written by .ai-workflow/bin/sync. Records which upstream version this project has installed.
+url=$url
+ref=$ref
+commit=$new
+version=$new_version
+updated=$(date +%F)
+EOF
+fi
+
+echo
+if [ ${#report[@]} -eq 0 ]; then echo "sync: no file changes."; else printf '%s\n' "${report[@]}"; fi
+echo
+if [ "$needs_human" -ne 0 ]; then
+  echo "sync: DONE WITH ITEMS NEEDING ATTENTION (CONFLICT/REPLACED/OVERWROTE/MANUAL/KEPT above)."
+  exit 3
+fi
+echo "sync: OK$($dry && echo ' (dry run, nothing written)')"

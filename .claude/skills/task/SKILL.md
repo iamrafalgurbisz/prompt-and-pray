@@ -1,0 +1,117 @@
+---
+name: task
+description: Start a new task through the full agent workflow (research, spec and plan, plan review, user approval, phased implementation, verification, review, PR). The orchestrator procedure.
+argument-hint: "<task description> | #<issue-number> | <issue URL>"
+disable-model-invocation: true
+---
+
+# Orchestrator procedure
+
+You are the **orchestrator** (AGENTS.md §1). You run this procedure, delegate every stage to subagents with the Agent tool, enforce the gates, and talk to the user. You never write production code, tests, specs or plans yourself.
+
+Request: `$ARGUMENTS`
+
+**General rules for every stage**
+- Before each stage, set `status:` in `task.md` and append a line to `## Status history` (`- YYYY-MM-DD <status>`).
+- Brief each subagent with the task folder path and the stage-specific inputs listed below. Point it at the files; do not paste their contents. It already reads AGENTS.md and its role file.
+- Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
+- Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
+- Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
+
+---
+
+## Stage 0: Intake
+1. Parse the request:
+   - `#N` or an issue URL: run `gh issue view N --json number,title,body,labels,comments,url`. Source = the issue.
+   - free text: source = chat.
+   - empty: ask the user what the task is and stop.
+2. Choose `type` (feat | fix | refactor | perf | chore | docs | test) and a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
+3. Preflight git:
+   - `git status --porcelain` must be empty. If it is not, ask the user how to proceed (commit, stash, or work in a worktree) and stop.
+   - If on `main`/`master`: `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
+   - If already on a fresh branch or worktree created for this task (`.ai-workflow/bin/worktree`), use it.
+   - If on another task's branch: stop and suggest a worktree or switching branches.
+4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--issue N]`. Fill in `task.md`: the request verbatim (or the issue title, body and relevant comments) and the source.
+5. Tell the user in one line: task folder, branch, "starting research".
+
+## Stage 1: Research (`status: research`)
+Delegate to **researcher**: "Task folder: `<dir>`. Write research.md."
+→ Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the architect will reflect it as an assumption or non-goal.
+
+## Stage 2: Spec & plan (`status: planning`)
+Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create."
+
+## Stage 3: Plan review (`status: plan-review`)
+Delegate to **plan-reviewer**: "Task folder: `<dir>`. Round: N."
+- `REVISE`: delegate to **architect** (mode revise, reason: `plan-review.md` round N), then review again.
+- **Limit: 2 revision rounds.** Blocker or major findings that remain go into the checkpoint message as "Open points".
+
+## Stage 4: ⛔ Checkpoint 1: plan approval (`status: awaiting-approval`)
+Present to the user, in their language, concisely:
+
+```
+Plan ready: <title>  (docs/tasks/<dir>/)
+Approach: <2–3 sentences>
+Acceptance criteria: AC-1 <name>, AC-2 <name>, …
+Tests (budget): <n> tests — <AC → test level/tier, compact>
+Phases: 1. <name> (<k> steps), 2. …
+Risk flags: <only those not "no"/"none">   Security review: required/not required
+ADRs: <drafts or none>
+Assumptions to confirm: A-1 …, A-2 …
+Open points: <if any left from plan review>
+Files: spec.md · plan.md · research.md
+→ /approve to start implementation, or tell me what to change.
+```
+Then **stop and wait**.
+
+- **Feedback**: delegate to **architect** (mode revise, reason: the user's feedback quoted verbatim). Re-run plan review if ACs, the test plan or the architecture changed. Present again.
+- **Approval** (`/approve`, or explicit approval in words such as "approve", "ok, go", "zatwierdzam"):
+  1. Set `approved_at:` in `task.md`, and set `security_review: required|not-required` from the plan's risk flags.
+  2. Set the spec's status to Approved.
+  3. Commit the artifacts: `git add docs/ && git commit -m "docs(task): spec and plan for <slug>" -m "Task: <slug>"`.
+  4. Continue with Stage 5 without waiting.
+
+## Stage 5: Implementation (`status: implementing`)
+For each phase in `plan.md`, **sequentially**:
+Delegate to a **fresh developer**: "Task folder: `<dir>`. Mode: phase. Phase: K."
+- `DONE`: check `git log` (the phase's commits exist) and continue to the next phase.
+- `BLOCKED` (major deviation): set status `blocked`, then delegate to **architect** (mode revise, reason: the developer's blocker from `progress.md`), then **plan review**, then go back to **Checkpoint 1** with a message that explains what changed and why. Completed phases stay committed.
+- `FAILED`: delegate once more to a fresh developer with the failure notes ("previous attempt failed: …"). If it fails again, set status `blocked` and report to the user with the options you see.
+
+## Stage 6: Verification (`status: verifying`)
+You run this yourself (it is deterministic):
+1. `scripts/check`
+2. `.ai-workflow/bin/trace-ac docs/tasks/<dir>`
+3. Record the results in `progress.md → Verification` (pass/fail/SKIP per script, plus a short excerpt of each failure).
+
+On failure: delegate to a **fresh developer** (mode fix, findings = the failure output), then re-run verification. **Limit: 3 fix rounds**, then set status `blocked`.
+
+## Stage 7: Review (`status: reviewing`)
+1. Decide whether a security review is needed: `security_review: required` in `task.md` **or** the diff (`git diff main...HEAD --name-only`) hits the trigger list in AGENTS.md §4 and §12. If it is triggered only by the diff, note this in `task.md`.
+2. Delegate, **in parallel**: **code-reviewer** ("Task folder, base `main`, round N") and, if needed, **security-reviewer** ("…, triggered because: …").
+3. If either verdict is `CHANGES_REQUIRED`: delegate to a **fresh developer** (mode fix, findings = the blocker and major IDs, plus the minor ones that are cheap to fix). Then Stage 6 verification, then a **delta** review (round N+1).
+   - `DISPUTED` findings: decide yourself, using the spec and plan as the arbiter. Record the decision in `review.md` and the report.
+   - A finding that requires a test outside the plan, or a scope change, is a major deviation: handle it as in Stage 5 `BLOCKED`.
+   - **Limit: 2 review rounds.** Blocker or major findings that are still open put the task in status `blocked` and you report to the user.
+4. Leftover minor findings and nits go into the report.
+
+## Stage 8: PR (`status: in-review`)
+1. Run `.ai-workflow/bin/cleanup-check`.
+2. Write `<dir>/report.md` from `.ai-workflow/templates/report.md`, using the artifacts as the source of truth:
+   - AC → test → result table (from trace-ac and the test run)
+   - deviations (from progress.md), verification table (including every SKIP), review summary
+   - manual test steps a human can follow
+   - **proposed lessons learned**: at most 3. A lesson must be a reusable rule that would have prevented a real problem or rework in this task, phrased as an imperative one-liner with its evidence. Skip anything task-specific or already in AGENTS.md. "None" is a fine answer.
+   - follow-ups, and the cleanup-check line if it says it is due.
+3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
+4. Push: `git push -u origin <branch>`.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:` and commit and push that change too.
+   - No remote, or `gh` is not authenticated: skip the PR and tell the user which branch is ready and what to run.
+
+## Stage 9: Handoff (⛔ Checkpoint 2)
+Tell the user, in their language:
+- the PR link, with a 2–3 sentence summary
+- what deserves their attention: deviations, assumptions, open minor findings, risks
+- "Tick the lessons you approve in the PR description (or tell me), comment on the PR, then run `/address-review`."
+
+Stop. The user reviews and merges. Agents never merge.

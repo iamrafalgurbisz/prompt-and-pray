@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# SessionStart: inject a short workflow context (stdout is added to the session context).
+set -uo pipefail
+root=${CLAUDE_PROJECT_DIR:-$(pwd)}
+cd "$root" 2>/dev/null || exit 0
+
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "not a git repo")
+
+echo "## Workflow context (from .claude/hooks/session-start.sh)"
+echo "- You are the ORCHESTRATOR (AGENTS.md §1): delegate stages to subagents; code changes go through /task."
+echo "- Current branch: $branch"
+if [ -e .ai-workflow/IS_UPSTREAM ]; then
+  echo "- This is the ai-workflow STARTER repository itself: starter files are editable here; bump .ai-workflow/VERSION and CHANGELOG.md for releases."
+elif [ -f .ai-workflow/lock ]; then
+  echo "- ai-workflow $(sed -n 's/^version=//p' .ai-workflow/lock) installed ($(sed -n 's/^updated=//p' .ai-workflow/lock)). Starter-managed files and the AI-WORKFLOW block of AGENTS.md are read-only; /update changes them."
+else
+  echo "- ai-workflow: no .ai-workflow/lock yet (installed by copying). Starter-managed files are read-only; run /update <starter-git-url> once to link this project to the upstream."
+fi
+
+if ! command -v jq >/dev/null 2>&1; then
+  echo "- WARNING: 'jq' is not installed; safety hooks will block Bash/file tools until it is. Tell the user."
+fi
+
+if grep -lq 'NOT_CONFIGURED' scripts/* 2>/dev/null; then
+  echo "- Stack NOT configured: scripts/* are stubs (print SKIP). Suggest /bootstrap before the first /task."
+fi
+
+if [ -x .ai-workflow/bin/tasks ]; then
+  active=$(.ai-workflow/bin/tasks --active 2>/dev/null)
+  if [ -n "$active" ]; then
+    echo "- Active tasks (resume with /resume <slug>):"
+    printf '%s\n' "$active" | sed 's/^/  /'
+  fi
+fi
+
+if [ -x .ai-workflow/bin/cleanup-check ]; then
+  .ai-workflow/bin/cleanup-check --quiet 2>/dev/null | sed 's/^/- /'
+fi
+exit 0

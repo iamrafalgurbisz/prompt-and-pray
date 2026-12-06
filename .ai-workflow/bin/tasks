@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# List workflow tasks from docs/tasks/*/task.md.
+# Usage: .ai-workflow/bin/tasks [--active]   (--active: hide done tasks)
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+
+active=false
+[ "${1:-}" = "--active" ] && active=true
+
+field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/[[:space:]]+#.*$//'; }
+
+shopt -s nullglob
+found=false
+for f in docs/tasks/*/task.md; do
+  st=$(field status "$f")
+  $active && [ "$st" = "done" ] && continue
+  if ! $found; then
+    printf '%-40s %-18s %-30s %s\n' "TASK" "STATUS" "BRANCH" "PR"
+    found=true
+  fi
+  printf '%-40s %-18s %-30s %s\n' "$(basename "$(dirname "$f")")" "${st:-?}" "$(field branch "$f")" "$(field pr "$f")"
+done
+$found || { $active || echo "No tasks."; }
+exit 0

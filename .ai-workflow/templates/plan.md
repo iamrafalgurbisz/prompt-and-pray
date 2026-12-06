@@ -1,0 +1,53 @@
+# Plan: {{title}}
+
+> Task: `{{slug}}` · Spec: [spec.md](spec.md) · Research: [research.md](research.md)
+
+## Approach
+<!-- The chosen design in a few short paragraphs. Reference research findings and ADRs. -->
+
+## Alternatives considered
+| Option | Why not |
+|---|---|
+
+## Affected areas
+| Path / module | Change |
+|---|---|
+
+## Risk flags
+| Flag | Value | Notes |
+|---|---|---|
+| Security-sensitive | no | <!-- AGENTS.md §4 trigger list --> |
+| Public API / contract change | no | |
+| Data schema / migration | no | <!-- reversible? --> |
+| New dependencies | none | <!-- name@version — purpose, alternatives, licence, maintenance --> |
+| Breaking change | no | |
+
+## Decisions
+<!-- ADR drafts (status Proposed) created for this task, or "None". -->
+None
+
+## Test plan
+<!-- The test budget the user approves. One row per test; default ONE test per AC.
+     Every test is tagged [{{slug}}:AC-n] exactly once. Level: unit | integration | e2e. Tier: fast | slow. -->
+| AC | Test name | Level | Tier | Location |
+|---|---|---|---|---|
+| AC-1 | | integration | fast | |
+
+Justified exceptions (> 1 test per AC): none
+
+## Implementation phases
+<!-- One fresh developer per phase. Every phase leaves the codebase green. ≤ 5 steps per phase, one commit per step.
+     A behavior step starts by writing its AC test and watching it fail (red → green). -->
+
+### Phase 1: <name>
+- [ ] 1.1 <what> — ACs: AC-1 — files: `…` — commit: `feat(<scope>): …`
+- [ ] 1.2
+
+## Documentation updates
+- [ ] README: n/a
+- [ ] Glossary: n/a
+- [ ] ADR status → Accepted: n/a
+
+## Rollback / safety
+<!-- How to undo: "revert the PR" for simple changes; feature flag; migration down-path. -->
+Revert the PR.
