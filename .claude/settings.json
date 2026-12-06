@@ -33,7 +33,6 @@
       "Bash(git rev-parse:*)",
       "Bash(git worktree:*)",
       "Bash(git grep:*)",
-      "Bash(gh issue view:*)",
       "Bash(gh pr view:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr edit:*)",

@@ -23,8 +23,8 @@ section "Tools"
 command -v git >/dev/null && out PASS GIT-1 "git installed" || out FAIL GIT-1 "git is not installed"
 command -v jq  >/dev/null && out PASS SAFE-1 "jq installed (needed by safety hooks)" || out FAIL SAFE-1 "jq is not installed: safety hooks block all tool use without it"
 if command -v gh >/dev/null; then
-  gh auth status >/dev/null 2>&1 && out PASS GIT-6 "gh installed and authenticated" || out WARN GIT-6 "gh is not authenticated: PRs and issues will not work (gh auth login)"
-else out WARN GIT-6 "gh is not installed: PRs and issues will not work"; fi
+  gh auth status >/dev/null 2>&1 && out PASS GIT-6 "gh installed and authenticated" || out WARN GIT-6 "gh is not authenticated: PRs cannot be opened (gh auth login)"
+else out WARN GIT-6 "gh is not installed: PRs cannot be opened"; fi
 [ "${BASH_VERSINFO[0]}" -ge 4 ] && out PASS CMD-4 "bash ${BASH_VERSION%%(*} (>= 4)" || out WARN CMD-4 "bash ${BASH_VERSION} < 4: some agent tools (trace-ac) need bash 4+"
 
 # ------------------------------------------------------------------------------------------
@@ -188,7 +188,7 @@ for a in researcher architect plan-reviewer developer code-reviewer security-rev
   [ -f "$f" ] && grep -q "^name: $a$" "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
 done
 out PASS ROLE-2 "agents checked"
-for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics triage; do
+for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics backlog; do
   [ -f ".claude/skills/$k/SKILL.md" ] || out FAIL ROLE-1 "skill missing: /$k"
 done
 out PASS ROLE-1 "skills checked"
@@ -198,6 +198,8 @@ section "Knowledge base & tasks"
 for f in docs/decisions/README.md docs/domain/glossary.md docs/tasks/HISTORY.md; do
   [ -f "$f" ] && out PASS KB-6 "$f present" || out WARN KB-6 "$f missing"
 done
+bids=$(ls docs/backlog 2>/dev/null | grep -oE '^B-[0-9]+' | sed -E 's/^B-0*//' | sort | uniq -d | tr '\n' ' ')
+[ -z "$bids" ] && out PASS FLOW-8 "backlog IDs unique" || out FAIL FLOW-8 "duplicate backlog IDs: $bids"
 adrnums=$(ls docs/decisions 2>/dev/null | grep -oE '^[0-9]{4}' | sort | uniq -d | tr '\n' ' ')
 [ -z "$adrnums" ] && out PASS KB-6 "ADR numbers unique" || out WARN KB-6 "duplicate ADR numbers: $adrnums"
 valid='intake|research|planning|plan-review|awaiting-approval|implementing|verifying|reviewing|in-review|done|blocked'

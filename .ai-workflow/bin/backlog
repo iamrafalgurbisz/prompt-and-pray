@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+# Backlog in the repo (FLOW-8): one file per item, docs/backlog/B-NNN-<slug>.md.
+# Usage:
+#   .ai-workflow/bin/backlog list                  items by priority (high → normal → low), then ID
+#   .ai-workflow/bin/backlog new <slug> [--type T] [--priority P] [--source S] [--title "Title"]
+#                                                  create an item with the next free ID; prints its path
+#   .ai-workflow/bin/backlog path <B-n>            path of an item (exit 1 if not found)
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+dir=docs/backlog
+
+field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/(^|[[:space:]]+)#.*$//'; }
+num() { sed -E 's/^B-0*([0-9]+).*/\1/' <<<"$1"; }
+
+find_item() {
+  local n; n=$(num "$1")
+  [[ "$n" =~ ^[0-9]+$ ]] || return 1
+  # IDs are global: an item that became a task lives on as `backlog: B-n` in its task.md
+  local f
+  for f in "$dir"/B-*.md; do
+    [ -f "$f" ] && [ "$(num "$(basename "$f")")" = "$n" ] && { echo "$f"; return 0; }
+  done
+  return 1
+}
+
+next_id() {
+  local max=0 n
+  for n in $( { ls "$dir"/B-*.md 2>/dev/null | xargs -r -n1 basename;
+                grep -rhoE '^backlog:[[:space:]]*B-[0-9]+' docs/tasks 2>/dev/null | grep -oE 'B-[0-9]+'; } \
+              | grep -oE '^B-[0-9]+' | sed -E 's/^B-0*//'); do
+    [ "${n:-0}" -gt "$max" ] && max=$n
+  done
+  printf 'B-%03d' $((max+1))
+}
+
+cmd=${1:-list}; shift || true
+case "$cmd" in
+  list)
+    shopt -s nullglob; files=("$dir"/B-*.md)
+    [ ${#files[@]} -eq 0 ] && { echo "Backlog is empty."; exit 0; }
+    printf '| ID | Priority | Type | Title | PRD | Added |\n|---|---|---|---|---|---|\n'
+    for f in "${files[@]}"; do
+      p=$(field priority "$f"); case "$p" in high) r=1 ;; low) r=3 ;; *) r=2; p=${p:-normal} ;; esac
+      t=$(sed -n 's/^# //p' "$f" | head -1)
+      printf '%s\t%s\t| %s | %s | %s | %s | %s | %s |\n' "$r" "$(num "$(basename "$f")")" \
+        "$(field id "$f")" "$p" "$(field type "$f")" "$t" "$(field prd "$f")" "$(field added "$f")"
+    done | sort -t$'\t' -k1,1n -k2,2n | cut -f3-
+    ;;
+  new)
+    slug=${1:?usage: backlog new <slug> [--type T] [--priority P] [--source S] [--title T]}; shift
+    type=feat; prio=normal; src=user; title=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        --type) type=${2:?}; shift 2 ;; --priority) prio=${2:?}; shift 2 ;;
+        --source) src=${2:?}; shift 2 ;; --title) title=${2:?}; shift 2 ;;
+        *) echo "backlog: unknown argument $1" >&2; exit 1 ;;
+      esac
+    done
+    [[ "$slug" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] || { echo "backlog: slug must be kebab-case: $slug" >&2; exit 1; }
+    case "$type" in feat|fix|refactor|perf|chore|docs|test) ;; *) echo "backlog: bad type: $type" >&2; exit 1 ;; esac
+    case "$prio" in high|normal|low) ;; *) echo "backlog: priority must be high|normal|low" >&2; exit 1 ;; esac
+    [ -n "$title" ] || title=$(sed -E 's/-/ /g; s/^./\U&/' <<<"$slug")
+    id=$(next_id); mkdir -p "$dir"; f="$dir/$id-$slug.md"
+    sed -e "s|{{id}}|$id|g" -e "s|{{type}}|$type|g" -e "s|{{priority}}|$prio|g" -e "s|{{source}}|$src|g" \
+        -e "s|{{date}}|$(date +%F)|g" -e "s|{{title}}|$title|g" .ai-workflow/templates/backlog-item.md > "$f"
+    echo "$f"
+    ;;
+  path) find_item "${1:?usage: backlog path <B-n>}" || { echo "backlog: $1 not found in $dir/" >&2; exit 1; } ;;
+  *) sed -n '2,7p' "$0" >&2; exit 1 ;;
+esac

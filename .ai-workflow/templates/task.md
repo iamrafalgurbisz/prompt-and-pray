@@ -3,7 +3,7 @@ slug: {{slug}}
 type: {{type}}
 status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | in-review | done | blocked
 branch: {{branch}}
-issue: {{issue}}
+backlog: {{backlog}}           # B-n if started from the backlog
 pr:
 fixes:                    # slug of an earlier, merged task whose defect this task fixes (escaped defect); empty otherwise
 created: {{date}}
@@ -14,7 +14,7 @@ security_review: pending  # pending | required | not-required (+ reason if trigg
 # Task: {{title}}
 
 ## Request
-<!-- The request verbatim (chat) or the issue title + body + relevant comments. Do not paraphrase. -->
+<!-- The request verbatim (chat), or the whole backlog item. Do not paraphrase. -->
 
 ## Source
 {{source}}

@@ -5,10 +5,11 @@ Semver: MAJOR = breaking change to the workflow, the commands contract or file l
 MINOR = new capability; PATCH = fixes and wording.
 
 ## 1.4.0 — 2026-12-06
-- **Issue mirror** (GIT-7): issue tasks get a comment when the plan is ready, when blocked, and when the PR opens.
-- **`/triage`** (KB-11): checks open issues against the PRD (goal/capability/flow served, non-goal or flow conflicts, missing info) and labels/comments only after confirmation.
-- **Follow-ups → issues** (AUTO-6): follow-ups are checkboxes in the report; ticked ones are filed as issues by `/address-review`, or by `/cleanup` once the PR is merged.
-- Issue template gains a "PRD link" section.
+- **Repo-only task tracking** (FLOW-8, [ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md)): GitHub issues are no longer used. Work not started yet is a backlog item in `docs/backlog/B-NNN-<slug>.md` (one file per item), managed with `/backlog` and `.ai-workflow/bin/backlog`. `/task B-n` starts an item and removes its file.
+- Backlog items are checked against the PRD when added (KB-11); `/backlog check` re-checks them after PRD changes.
+- Follow-ups are checkboxes in the report; ticked ones become backlog items (AUTO-6) via `/address-review`, or `/cleanup` after merge.
+- `/status` shows the top of the backlog.
+- Removed: `/task #N`, the issue template, `Closes #N` / `Refs #N`.
 
 ## 1.3.0 — 2026-12-06
 - **Workflow metrics** (FLOW-7): `/metrics` and `.ai-workflow/bin/metrics` derive flow times, first-pass rates, rework, escaped defects and size from artifacts, `events.log`, git and GitHub. No self-reported numbers. Every PR report includes the task's metrics.

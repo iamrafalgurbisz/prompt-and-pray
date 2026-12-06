@@ -33,10 +33,9 @@ managed  .claude/skills/adr/*
 managed  .claude/skills/update/*
 managed  .claude/skills/healthcheck/*
 managed  .claude/skills/metrics/*
-managed  .claude/skills/triage/*
+managed  .claude/skills/backlog/*
 managed  .claude/hooks/*
 managed  scripts/check
-managed  .github/ISSUE_TEMPLATE/task.md
 
 block    AGENTS.md
 
@@ -51,6 +50,8 @@ seed     scripts/build
 seed     docs/decisions/README.md
 seed     docs/decisions/0001-record-architecture-decisions.md
 seed     docs/decisions/0002-agent-driven-development-workflow.md
+seed     docs/decisions/0003-repo-only-task-tracking.md
+seed     docs/backlog/.gitkeep
 seed     docs/decisions/archive/.gitkeep
 seed     docs/PRD.md
 seed     docs/architecture.md

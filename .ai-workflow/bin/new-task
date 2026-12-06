@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Scaffold a task folder from .ai-workflow/templates.
-# Usage: .ai-workflow/bin/new-task <slug> [--type feat|fix|refactor|perf|chore|docs|test] [--issue N] [--title "Title"]
+# Usage: .ai-workflow/bin/new-task <slug> [--type feat|fix|refactor|perf|chore|docs|test] [--backlog B-n] [--title "Title"]
 # Prints the created folder path.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
@@ -8,11 +8,11 @@ cd "$(dirname "$0")/../.."
 usage() { sed -n '2,4p' "$0" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 slug=$1; shift
-type=feat; issue=""; title=""
+type=feat; backlog=""; title=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --type) type=${2:?}; shift 2 ;;
-    --issue) issue=${2:?}; shift 2 ;;
+    --backlog) backlog=${2:?}; shift 2 ;;
     --title) title=${2:?}; shift 2 ;;
     *) usage ;;
   esac
@@ -32,14 +32,14 @@ dir="docs/tasks/$date-$slug"
 [ -n "$title" ] || title=$(sed -E 's/-/ /g; s/^./\U&/' <<<"$slug")
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 source="chat"
-[ -n "$issue" ] && source="GitHub issue #$issue"
+[ -n "$backlog" ] && source="backlog item $backlog"
 
 mkdir -p "$dir"
 for f in task progress; do
   sed -e "s|{{slug}}|$slug|g" -e "s|{{type}}|$type|g" -e "s|{{date}}|$date|g" \
-      -e "s|{{branch}}|$branch|g" -e "s|{{issue}}|$issue|g" -e "s|{{source}}|$source|g" \
+      -e "s|{{branch}}|$branch|g" -e "s|{{backlog}}|$backlog|g" -e "s|{{source}}|$source|g" \
       -e "s|{{title}}|$title|g" \
       ".ai-workflow/templates/$f.md" > "$dir/$f.md"
 done
-.ai-workflow/bin/task-event "$dir" started "type=$type${issue:+ issue=$issue}" 
+.ai-workflow/bin/task-event "$dir" started "type=$type${backlog:+ backlog=$backlog}"
 echo "$dir"

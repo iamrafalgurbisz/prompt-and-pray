@@ -1,7 +1,7 @@
 ## Summary
 <!-- 2–4 sentences: what changed and why, from the user's perspective. -->
 
-Closes #N <!-- or: Task from chat --> · Task: `docs/tasks/<dir>/`
+Source: backlog B-n | chat · Task: `docs/tasks/<dir>/`
 
 ## Acceptance criteria → tests
 | AC | Behavior | Test | Result |
@@ -50,7 +50,7 @@ None
 None
 
 ## Follow-ups
-<!-- Out-of-scope findings (AUTO-6). Tick the ones that should become GitHub issues; /address-review (or /cleanup after merge) files them. -->
+<!-- Out-of-scope findings (AUTO-6). Tick the ones that should go to the backlog; /address-review (or /cleanup after merge) adds them. -->
 - [ ] <title> — <one-sentence why, with evidence>
 
 ## Maintenance

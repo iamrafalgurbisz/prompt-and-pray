@@ -9,7 +9,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 ## How it works
 
 ```
- you: /task <description | #issue>
+ you: /task <description | B-n>
    │
    ▼
  ORCHESTRATOR (main Claude Code session; delegates, never codes)
@@ -39,7 +39,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 
 ## Setup
 
-**Requirements:** Claude Code, `git`, `jq` (used by the safety hooks; without it they block tool use), and `gh` (authenticated, for issues and PRs).
+**Requirements:** Claude Code, `git`, `jq` (used by the safety hooks; without it they block tool use), and `gh` (authenticated, for PRs).
 
 1. Install the starter into a project, new or existing. The project must be a git repository with at least one commit:
    ```bash
@@ -78,7 +78,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 
 | Command | What it does |
 |---|---|
-| `/task <text \| #issue>` | Start a task: research → spec & plan → plan review → **stops for your approval** |
+| `/task <text \| B-n>` | Start a task: research → spec & plan → plan review → **stops for your approval** |
 | `/approve [slug] [notes]` | Approve the plan; implementation, verification, review and PR then run autonomously |
 | `/address-review [PR]` | Process your PR comments, fix, re-verify, re-review, apply ticked lessons, update the PR |
 | `/resume [slug]` | Continue an unfinished or blocked task (new session, after `/clear`, after a blocker) |
@@ -88,7 +88,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
 | `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
-| `/triage [--all \| #N …]` | Check open issues against the PRD (goal/flow served, non-goal conflicts, missing info); labels and comments only after you confirm |
+| `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
@@ -131,13 +131,13 @@ docs/
   tasks/                          one folder per task (+ archive/, HISTORY.md)
   decisions/                      ADRs (+ archive/, README index)
   domain/glossary.md              ubiquitous language
-.github/                          CI (runs scripts/check), PR template, issue template
+.github/                          CI (runs scripts/check), PR template
 ```
 
 ### A task folder
 ```
 docs/tasks/2026-12-05-discount-codes/
-  task.md          status (the resume point), branch, issue, PR
+  task.md          status (the resume point), branch, backlog item, PR
   research.md      facts, patterns, sources
   spec.md          goals, assumptions A-n, acceptance criteria AC-n
   plan.md          approach, risk flags, test plan (budget), phases and steps
@@ -189,15 +189,26 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 
 Each PR report also contains that task's metrics block.
 
-## PRD, specs and GitHub issues
+## Where work lives: backlog, tasks, PRD
 
-| | `docs/PRD.md` | GitHub issue | `spec.md` |
+Everything is in the repo; GitHub issues are not used ([ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md), FLOW-8). Each piece of work is in exactly one place:
+
+```
+docs/backlog/B-007-archive-offers.md   not started   (/backlog add)
+        │ /task B-7  (item file is removed, its content goes into task.md)
+        ▼
+docs/tasks/2026-12-06-archive-offers/  in progress   (spec, plan, progress, report)
+        │ PR merged, /cleanup
+        ▼
+docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md)
+```
+
+| | `docs/PRD.md` | Backlog item | `spec.md` |
 |---|---|---|---|
-| Level | Product: why, for whom, which flows | One request in the backlog | Contract for one task: ACs, assumptions, tests |
-| Owner | You (agents never edit it) | Anyone | Architect; you approve it |
+| Level | Product: why, for whom, which flows | One request, not started | Contract for one task: ACs, assumptions, tests |
+| Owner | You (agents never edit it) | You add it with `/backlog add` | Architect; you approve it |
 
-- **`/triage`** checks the backlog against the PRD and labels issues `prd:fits` (+ `prd:F-n`), `prd:non-goal`, `prd:breaks-flow`, `prd:outside` or `prd:needs-info` after you confirm (KB-11).
-- **`/task #N`** copies the issue verbatim into `task.md`; the spec turns it into ACs linked to PRD goals and flow steps; conflicts with the PRD become assumptions you confirm.
-- **The issue mirrors progress** (GIT-7): a comment when the plan is ready, when the task is blocked, and when the PR opens; `Closes #N` closes it on merge.
-- **Follow-ups you tick** in the PR report become new issues (AUTO-6), each linking back to the task.
+- Each backlog item is checked against the PRD when added (KB-11): `fits <goal/flow step>`, `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks everything after you change the PRD.
+- Follow-ups you tick in a PR report become backlog items (AUTO-6).
+- `/status` shows active tasks and the top of the backlog.
 

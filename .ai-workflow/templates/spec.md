@@ -1,6 +1,6 @@
 # Spec: {{title}}
 
-> Task: `{{slug}}` · Status: Draft | Approved · Source: chat | issue #N
+> Task: `{{slug}}` · Status: Draft | Approved · Source: chat | backlog B-n
 
 ## Problem
 <!-- What is wrong or missing, for whom, why it matters. 2–5 sentences. -->

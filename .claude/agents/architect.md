@@ -18,7 +18,7 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
 1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `<task>/task.md`, `<task>/research.md`. Check the code yourself where research left an unknown that affects the design.
 2. Write `<task>/spec.md` from `.ai-workflow/templates/spec.md`:
    - Problem, goals (`G-n`), non-goals. Tie them to `docs/PRD.md`: which PRD goals and capabilities this serves, and **which user-flow steps** it implements or changes (e.g. "F1 steps 2–3"). The ACs describe those steps precisely.
-   - If the request touches a PRD **non-goal** or contradicts the PRD, do not silently comply or refuse. State it as an explicit assumption (`A-n`) and flag it in the plan's PRD alignment section, so the user decides at the checkpoint. A `prd:` label on the issue (from `/triage`, listed in `task.md → Source`) is a hint, not a verdict: check the PRD yourself.
+   - If the request touches a PRD **non-goal** or contradicts the PRD, do not silently comply or refuse. State it as an explicit assumption (`A-n`) and flag it in the plan's PRD alignment section, so the user decides at the checkpoint. A `prd:` verdict on the backlog item (copied into `task.md`) is a hint, not a verdict: check the PRD yourself.
    - **Assumptions** (`A-n`) for everything the request leaves open, each with the default you chose. These replace questions to the user.
    - **Acceptance criteria** `AC-n` in Given/When/Then. Each must be observable from outside the implementation and testable. Put data variants in an examples table.
    - Edge cases and errors: each one is either covered by an AC or listed as out of scope.
