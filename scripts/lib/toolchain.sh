@@ -5,7 +5,7 @@
 
 # Version-manager init scripts are not written for `set -eu`; relax it while they load.
 _aw_e=; _aw_u=; case $- in *e*) _aw_e=1 ;; esac; case $- in *u*) _aw_u=1 ;; esac
-_aw_pf=$(shopt -po pipefail)
+_aw_pf=$(shopt -po pipefail || true)   # exits 1 when pipefail is off
 set +eu
 
 _aw_path() { [ -d "$1" ] && case ":$PATH:" in *":$1:"*) ;; *) PATH="$1:$PATH" ;; esac; }
