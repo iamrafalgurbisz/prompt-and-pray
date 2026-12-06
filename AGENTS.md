@@ -112,7 +112,7 @@ Before approval, unknowns are not questions either. The architect writes them in
 
 | What | Where | Rules |
 |---|---|---|
-| Product requirements | `docs/PRD.md` | **Required, owned by the user.** Read it at the start of every task. Plans must serve its goals and capabilities and must not implement a non-goal unless an explicit assumption flags it for the user. Agents never edit it; they propose changes in the PR report ("Proposed PRD changes"). |
+| Product requirements | `docs/PRD.md` | **Required, owned by the user.** Read it at the start of every task. Plans must serve its goals and capabilities and must not implement a non-goal unless an explicit assumption flags it for the user. Its **user flows** (`F-n`, steps joined by →) are the end-to-end journeys: specs say which flow steps a task implements, and no task may break an existing flow without saying so. Agents never edit it; they propose changes in the PR report ("Proposed PRD changes"). |
 | Current architecture | `docs/architecture.md` | **Maintained by agents.** It describes the system *as it is now*. It starts empty and grows with each task (see below). |
 | Architecture decisions | `docs/decisions/NNNN-title.md` (index: `docs/decisions/README.md`) | Read the relevant ADRs during research. Never contradict an Accepted ADR without a new ADR that supersedes it. Once Accepted, an ADR's content is immutable; only its status changes. |
 | Domain glossary | `docs/domain/glossary.md` | The source of names. Keep it current. |

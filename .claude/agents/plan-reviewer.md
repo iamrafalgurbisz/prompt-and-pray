@@ -20,7 +20,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Edge cases and error paths are each covered by an AC or explicitly out of scope.
 - [ ] Assumptions are explicit, reasonable, and do not hide a major product decision without flagging it.
 - [ ] No scope beyond the request (YAGNI).
-- [ ] PRD alignment: the plan serves PRD goals or capabilities, and it implements no PRD non-goal unless that is flagged as an explicit assumption. An unflagged non-goal is a **blocker**.
+- [ ] PRD alignment: the plan serves PRD goals or capabilities, and it implements no PRD non-goal unless that is flagged as an explicit assumption. An unflagged non-goal is a **blocker**. The flow steps the task implements are named, and the ACs cover them. A change that silently breaks or skips a step of an existing PRD user flow is a **blocker**; if the change is intended, it must be flagged as an assumption with a proposed PRD change.
 
 **Plan**
 - [ ] The approach is consistent with research findings, existing patterns, Accepted ADRs and the project rules in AGENTS.md.

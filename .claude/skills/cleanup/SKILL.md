@@ -48,7 +48,7 @@ The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by t
 |---|---|
 | R1: architecture.md references a path, module or integration that no longer exists (verify with grep or ls) | Remove or correct the reference |
 | R2: architecture.md has more than 250 lines | Compress wording, keeping the meaning. Move rationale to ADR links |
-| R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability or non-goal is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
+| R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability, non-goal or user-flow step is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
 
 ## 5. Glossary (`docs/domain/glossary.md`)
 | Criterion | Action |

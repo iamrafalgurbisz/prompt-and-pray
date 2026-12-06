@@ -6,6 +6,7 @@ MINOR = new capability; PATCH = fixes and wording.
 
 ## 1.1.0 — 2026-12-06
 - **PRD required:** `docs/PRD.md` is written with the user in `/bootstrap`, together with the stack. `/task` refuses to start without it (`.ai-workflow/bin/preflight`). Agents read the PRD on every task, the plan has a "PRD alignment" section, unflagged non-goals are blockers, and agents only *propose* PRD changes.
+- **PRD user flows (required):** a "User flows" section (`F-n`, steps joined by →) is checked by preflight. Specs name the flow steps they implement; plan review blocks changes that silently break a flow.
 - **docs/architecture.md:** starts empty. The architect adds an "Update docs/architecture.md" step as the last implementation step on structural changes; the developer writes it before verification and review; the code-reviewer checks it against the diff; `/cleanup` removes stale references.
 - **`/update` is forced:** starter files and the AI-WORKFLOW block are always overwritten with upstream. Removed: preview/dry-run, changelog comparison, 3-way merge, `.local` backups and conflict handling.
 

@@ -56,7 +56,7 @@ Approach: <2–3 sentences>
 Acceptance criteria: AC-1 <name>, AC-2 <name>, …
 Tests (budget): <n> tests — <AC → test level/tier, compact>
 Phases: 1. <name> (<k> steps), 2. …
-PRD: serves <G-/C- ids>; non-goal conflicts: <none | list>
+PRD: serves <G-/C- ids> · flow steps <F-n steps>; non-goal or flow conflicts: <none | list>
 Risk flags: <only those not "no"/"none">   Security review: required/not required
 Architecture doc: <sections to update | no structural change>
 ADRs: <drafts or none>

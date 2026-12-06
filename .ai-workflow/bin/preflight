@@ -12,7 +12,7 @@ if [ ! -f "$prd" ]; then
 elif grep -q 'PRD:TEMPLATE' "$prd"; then
   fails+=("docs/PRD.md is still the template (the PRD:TEMPLATE line is present)")
 else
-  for h in "Problem" "Target users" "Goals & success metrics" "Non-goals" "Core capabilities"; do
+  for h in "Problem" "Target users" "Goals & success metrics" "Non-goals" "Core capabilities" "User flows"; do
     n=$(awk -v h="## $h" '
       $0 == h { s=1; next }
       s && /^## / { exit }

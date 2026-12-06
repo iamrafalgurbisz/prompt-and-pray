@@ -20,6 +20,13 @@
 <!-- What the product does, as capabilities rather than tasks. One line each:
      "C1 [must|should|could]: <capability> — <one-sentence description>" -->
 
+## User flows
+<!-- Required. Key end-to-end journeys at the user's level (3–10). One flow per item, steps joined with →.
+     No validation rules or error cases (task specs), no endpoints or services (architecture.md), no status (issues).
+     Example: "F1 Recruiter publishes an offer: logs in → creates offer (title, salary, location) → previews → publishes → offer appears on the public board"
+     For products without end users (library, CLI, background service): describe the main usage paths of the caller instead,
+     e.g. "F1 Developer parses a file: imports the package → calls parse(path) → gets a typed result or a clear error". -->
+
 ## Constraints
 <!-- Optional: platforms, compliance/legal, budget, deadlines, integrations that are given. -->
 

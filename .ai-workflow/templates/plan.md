@@ -23,8 +23,9 @@
 | Breaking change | no | |
 
 ## PRD alignment
-<!-- PRD goals/capabilities this serves (G-/C- ids from docs/PRD.md); non-goal conflicts (each must be an explicit assumption in the spec); proposed PRD changes or "none". -->
+<!-- PRD goals/capabilities this serves (G-/C- ids from docs/PRD.md); user-flow steps implemented or changed (F-n); non-goal conflicts (each must be an explicit assumption in the spec); proposed PRD changes or "none". -->
 - Serves:
+- Flow steps implemented/changed: <F-n steps> / none
 - Non-goal conflicts: none
 - Proposed PRD changes: none
 
