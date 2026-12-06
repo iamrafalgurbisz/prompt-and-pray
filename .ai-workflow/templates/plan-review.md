@@ -13,7 +13,7 @@
 - [ ] ACs unambiguous, observable, testable
 - [ ] Edge cases / errors covered or out of scope
 - [ ] Assumptions explicit and reasonable
-- [ ] No scope beyond the request
+- [ ] No scope beyond the request; PRD-aligned, no unflagged non-goal
 - [ ] Consistent with research, patterns, ADRs, project rules (AGENTS.md)
 - [ ] Every AC implemented by a step; every step justified
 - [ ] Test plan 1:1 with ACs, right level and tier, exceptions justified

@@ -21,6 +21,7 @@ Request: `$ARGUMENTS`
 ---
 
 ## Stage 0: Intake
+0. Run `.ai-workflow/bin/preflight`. If it fails, show its reasons, tell the user to run `/bootstrap` (it creates the PRD together with the stack), and **stop**. Do not offer to skip this.
 1. Parse the request:
    - `#N` or an issue URL: run `gh issue view N --json number,title,body,labels,comments,url`. Source = the issue.
    - free text: source = chat.
@@ -35,7 +36,7 @@ Request: `$ARGUMENTS`
 5. Tell the user in one line: task folder, branch, "starting research".
 
 ## Stage 1: Research (`status: research`)
-Delegate to **researcher**: "Task folder: `<dir>`. Write research.md."
+Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads `docs/PRD.md` and `docs/architecture.md` first)
 → Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the architect will reflect it as an assumption or non-goal.
 
 ## Stage 2: Spec & plan (`status: planning`)
@@ -55,7 +56,9 @@ Approach: <2–3 sentences>
 Acceptance criteria: AC-1 <name>, AC-2 <name>, …
 Tests (budget): <n> tests — <AC → test level/tier, compact>
 Phases: 1. <name> (<k> steps), 2. …
+PRD: serves <G-/C- ids>; non-goal conflicts: <none | list>
 Risk flags: <only those not "no"/"none">   Security review: required/not required
+Architecture doc: <sections to update | no structural change>
 ADRs: <drafts or none>
 Assumptions to confirm: A-1 …, A-2 …
 Open points: <if any left from plan review>

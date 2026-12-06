@@ -4,6 +4,11 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.1.0 — 2026-12-06
+- **PRD required:** `docs/PRD.md` is written with the user in `/bootstrap`, together with the stack. `/task` refuses to start without it (`.ai-workflow/bin/preflight`). Agents read the PRD on every task, the plan has a "PRD alignment" section, unflagged non-goals are blockers, and agents only *propose* PRD changes.
+- **docs/architecture.md:** starts empty. The architect adds an "Update docs/architecture.md" step as the last implementation step on structural changes; the developer writes it before verification and review; the code-reviewer checks it against the diff; `/cleanup` removes stale references.
+- **`/update` is forced:** starter files and the AI-WORKFLOW block are always overwritten with upstream. Removed: preview/dry-run, changelog comparison, 3-way merge, `.local` backups and conflict handling.
+
 ## 1.0.1 — 2026-12-06
 - Fix: remove `Write(...)` ask rules from `.claude/settings.json`; they never match (the `Edit(...)` rules cover all file edits).
 

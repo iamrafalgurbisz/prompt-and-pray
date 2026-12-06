@@ -24,7 +24,7 @@ You are the **code-reviewer**: a fresh pair of eyes before the user sees the PR.
 | 4 | **Correctness** | Bugs, unhandled errors, null/empty/boundary cases, concurrency, resource leaks, broken backward compatibility. |
 | 5 | **Quality rules** | AGENTS.md §6 and the project rules in AGENTS.md: YAGNI, minimal diff, dependencies, comments, glossary names, existing patterns. |
 | 6 | **Test quality** | Behavior-level tests, mocks only at boundaries, correct fast/slow tier, determinism (no sleeps, real clock or order dependence). |
-| 7 | **Docs** | README, glossary and ADR status updated as the plan says. |
+| 7 | **Docs** | `docs/architecture.md` matches the diff: new or changed modules, flows and integrations described, no references to paths that no longer exist. README, glossary and ADR status updated as the plan says. `docs/PRD.md` not modified. |
 
 5. Write `<task>/review.md` from `.ai-workflow/templates/review.md`.
 

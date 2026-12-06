@@ -11,7 +11,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - The task folder path and the review round number.
 
 ## Procedure
-1. Read `AGENTS.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
+1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
 2. Check the following, verifying against the code where needed:
 
 **Spec**
@@ -20,6 +20,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Edge cases and error paths are each covered by an AC or explicitly out of scope.
 - [ ] Assumptions are explicit, reasonable, and do not hide a major product decision without flagging it.
 - [ ] No scope beyond the request (YAGNI).
+- [ ] PRD alignment: the plan serves PRD goals or capabilities, and it implements no PRD non-goal unless that is flagged as an explicit assumption. An unflagged non-goal is a **blocker**.
 
 **Plan**
 - [ ] The approach is consistent with research findings, existing patterns, Accepted ADRs and the project rules in AGENTS.md.
@@ -28,6 +29,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Each phase leaves the codebase green, has at most 5 steps, and each step is one commit.
 - [ ] Risk flags are correct (check the security trigger list in AGENTS.md §4). New dependencies are justified.
 - [ ] ADR needed? Present when the criteria in architect.md apply, absent otherwise.
+- [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
 - [ ] Steps are concrete enough for a developer with no other context.
 
 3. Write `<task>/plan-review.md` from `.ai-workflow/templates/plan-review.md`.

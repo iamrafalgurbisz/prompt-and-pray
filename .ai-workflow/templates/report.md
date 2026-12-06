@@ -42,6 +42,10 @@ None
 <!-- Tick to approve; /address-review applies ticked items to AGENTS.md "Project rules & lessons learned". -->
 - [ ] L: <imperative rule> — evidence: <what happened in this task>
 
+## Proposed PRD changes
+<!-- Only if this task showed the PRD is wrong/outdated. The user edits docs/PRD.md; agents never do. "None" otherwise. -->
+None
+
 ## Follow-ups
 <!-- Out-of-scope findings for future tasks. -->
 

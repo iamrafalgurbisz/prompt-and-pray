@@ -52,7 +52,7 @@ Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth
    ```
    /bootstrap TypeScript + Next.js + pnpm + vitest      # or whatever the stack is; it will ask about anything missing
    ```
-   This implements `scripts/*`, fills AGENTS.md §12, sets up CI and opens a PR. Merge it.
+   First it writes the **required** `docs/PRD.md` with you: problem, users, goals and metrics, non-goals, capabilities. Then it implements `scripts/*`, fills AGENTS.md §12, sets up CI and opens a PR. Merge it. `/task` refuses to start until the PRD and the stack exist (`.ai-workflow/bin/preflight`).
 3. First task:
    ```
    /task Add a health-check endpoint returning build version
@@ -65,14 +65,14 @@ Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | replaced; any local edits are 3-way merged and conflicts reported |
+| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
 | `.claude/settings.json` | both | merged: upstream entries updated, your added permissions and hooks kept |
-| `scripts/format`, `lint`, …; `docs/*`; CI workflow; `.gitignore` | project (seeded once) | created only if missing |
+| `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own skills, README) | project | never touched |
 
 The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
 
-`/update [url] [ref]` previews the changes, shows the changelog, runs `.ai-workflow/bin/sync`, resolves or reports conflicts, verifies, and opens a PR. Restart Claude Code after merging it.
+`/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It runs `.ai-workflow/bin/sync`, checks that things still run, and opens a PR containing only starter files. Restart Claude Code after merging it.
 
 ## Commands
 
@@ -85,8 +85,8 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/status` | All tasks: status, branch, PR state, next action, and whether cleanup is due |
 | `/adr <title>` | Record an architecture decision made outside a task |
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
-| `/bootstrap [stack]` | One-time stack setup of the commands contract |
-| `/update [url] [ref]` | Pull a newer starter version: merges only starter-owned parts, delivered as a PR |
+| `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
+| `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
 
@@ -108,7 +108,7 @@ AGENTS.md                         rules for all agents: §1–§11 starter block
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            new-task, trace-ac, tasks, worktree, cleanup-check, sync
+  bin/                            preflight, new-task, trace-ac, tasks, worktree, cleanup-check, sync
   README.md                       this guide
 .claude/
   settings.json                   permissions + hooks
@@ -122,6 +122,8 @@ AGENTS.md                         rules for all agents: §1–§11 starter block
     session-start.sh              injects branch, active tasks, bootstrap and cleanup reminders
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
 docs/
+  PRD.md                          product requirements (required, written by the user via /bootstrap)
+  architecture.md                 current architecture (starts empty, updated by agents in each task)
   tasks/                          one folder per task (+ archive/, HISTORY.md)
   decisions/                      ADRs (+ archive/, README index)
   domain/glossary.md              ubiquitous language
@@ -147,6 +149,8 @@ docs/tasks/2026-12-05-discount-codes/
 
 | Kind | Created by | Used by | Pruned by |
 |---|---|---|---|
+| PRD | the user (`/bootstrap`; agents only propose changes in the PR report) | researcher, architect, plan-reviewer (goals and non-goals as scope criteria) | `/cleanup` only lists contradictions; it never edits |
+| Architecture overview | developer: the last plan step before verification and review | everyone (the researcher reads it first) | `/cleanup`: stale path references, over 250 lines |
 | ADRs | architect (in a task), `/adr` | researcher, architect, reviewers | `/cleanup`: superseded or deprecated → archive (never deleted) |
 | Glossary | architect and developer, in the same PR | everyone, for naming | `/cleanup`: unused terms |
 | Task log | every task | researcher (HISTORY.md first) | `/cleanup`: finished more than 14 days ago → archive plus a HISTORY.md line |

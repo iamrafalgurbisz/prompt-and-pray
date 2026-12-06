@@ -1,9 +1,9 @@
 # ai-workflow manifest: which files belong to the starter and how /update treats them.
 # Read from the UPSTREAM version on every /update. Format: <kind> <glob>   (* matches across "/")
 #
-#   managed  starter-owned file: replaced on update; local edits are 3-way merged (conflicts reported).
+#   managed  starter-owned file: always overwritten on update (local edits are discarded).
 #            Read-only in projects (enforced by .claude/hooks/guard-files.sh).
-#   block    only the part between "AI-WORKFLOW:BEGIN" and "AI-WORKFLOW:END" markers is replaced;
+#   block    only the part between "AI-WORKFLOW:BEGIN" and "AI-WORKFLOW:END" markers is overwritten;
 #            everything outside the markers belongs to the project.
 #   json     JSON settings: upstream keys/entries updated, project-added entries kept.
 #   seed     created only if missing (projects customize it afterwards).
@@ -48,6 +48,8 @@ seed     docs/decisions/README.md
 seed     docs/decisions/0001-record-architecture-decisions.md
 seed     docs/decisions/0002-agent-driven-development-workflow.md
 seed     docs/decisions/archive/.gitkeep
+seed     docs/PRD.md
+seed     docs/architecture.md
 seed     docs/domain/glossary.md
 seed     docs/tasks/HISTORY.md
 seed     docs/tasks/archive/.gitkeep

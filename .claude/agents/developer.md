@@ -26,6 +26,12 @@ You are the **developer**. You implement exactly what the approved plan says, te
 
 At the end of the phase, run `scripts/lint`, `scripts/typecheck` and `scripts/test-fast`, and fix anything you broke. The phase must leave the codebase green.
 
+## The "Update docs/architecture.md" step
+- Describe the system **as it is after this task**, in the section structure from AGENTS.md §7. Edit only the parts this task affected, and add what was missing about the touched area (use `research.md`).
+- Reference real paths that exist and link ADRs. Do not write change logs, task history or plans.
+- Commit as its own step: `docs(architecture): <what>`.
+- Never edit `docs/PRD.md`. If the task shows the PRD is wrong or outdated, note a "PRD proposal" under Follow-ups in `progress.md`.
+
 ## Fix mode
 - Fix exactly the listed findings, nothing else. For each finding, verify the fix by running the relevant test or check.
 - One commit per finding group: `fix(<scope>): <what> (review R-3, R-5)`.

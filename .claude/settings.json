@@ -46,7 +46,8 @@
     ],
     "ask": [
       "Edit(./.claude/settings.json)",
-      "Edit(./.claude/hooks/**)"
+      "Edit(./.claude/hooks/**)",
+      "Edit(./docs/PRD.md)"
     ],
     "deny": [
       "Bash(gh pr merge:*)",

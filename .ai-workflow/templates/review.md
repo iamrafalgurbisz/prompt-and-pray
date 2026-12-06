@@ -24,6 +24,6 @@
 - [ ] Correctness (errors, boundaries, concurrency, resources, compatibility)
 - [ ] Quality rules AGENTS.md §6 / project rules in AGENTS.md
 - [ ] Test quality (behavior-level, boundary mocks, tier, determinism)
-- [ ] Docs (README, glossary, ADR status)
+- [ ] Docs (docs/architecture.md matches the diff, README, glossary, ADR status; PRD untouched)
 
 <!-- Later rounds: append "## Round N"; update the Resolution column of earlier findings. -->

@@ -1,6 +1,6 @@
 ---
 name: bootstrap
-description: One-time setup of a new project created from this starter - pick or detect the stack, implement the scripts/* commands contract, fill AGENTS.md section 12, CI, permissions and gitignore.
+description: One-time setup of a project that uses this starter - write the required PRD (docs/PRD.md) with the user, pick or detect the stack, implement the scripts/* commands contract, fill AGENTS.md section 12, CI, permissions and gitignore.
 argument-hint: "[stack description, e.g. 'TypeScript + Next.js + pnpm + vitest']"
 disable-model-invocation: true
 ---
@@ -9,9 +9,18 @@ Arguments: `$ARGUMENTS`
 
 This is a setup task, **not** a `/task`. Asking the user questions is allowed here.
 
+## 0. PRD (required: docs/PRD.md)
+`/task` will not start without a filled-in PRD (`.ai-workflow/bin/preflight`). The PRD and the stack are decided together, because the product shapes the stack choice.
+1. If `docs/PRD.md` is already filled in (no `PRD:TEMPLATE` line), read it, confirm with the user in one line that it is current, and continue.
+2. Otherwise, build it **with the user**. The user owns the PRD; you only ask and write down.
+   - Ask about the required sections, in one or two messages: problem, target users, goals with success metrics, non-goals, core capabilities (must/should/could). Ask about constraints and open questions too. If the user already described the product (in `$ARGUMENTS` or the conversation), draft from that and ask only about the gaps.
+   - Do not invent product facts. Anything the user leaves open goes to "Open questions", not into goals or capabilities.
+   - Write `docs/PRD.md` from the template structure, delete the `PRD:TEMPLATE` line, show it to the user, and apply their corrections. Editing the PRD asks the user for permission; that is intended.
+3. Make sure `docs/architecture.md` exists. It stays **empty**: agents fill it task by task.
+
 ## 1. Determine the stack
 1. Detect what is already in the repo: `package.json`, lockfiles, `pyproject.toml`, `requirements*.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `Gemfile`, `composer.json`, `mix.exs`, `deno.json`, `Dockerfile`, and existing linter/formatter/test configs.
-2. Combine what you found with `$ARGUMENTS`. If anything is still missing (language/runtime version, package manager, framework, test runner, formatter, linter, type checker, build), ask the user **in one message**. Recommend current, mainstream defaults for that ecosystem so they can just accept.
+2. Combine what you found with `$ARGUMENTS` and with the PRD (platforms, constraints, scale). If anything is still missing (language/runtime version, package manager, framework, test runner, formatter, linter, type checker, build), ask the user **in one message**. Recommend current, mainstream defaults for that ecosystem so they can just accept.
 3. Look up the current official docs for each chosen tool and its recommended setup for the version in use. Do not rely on memory for config formats.
 
 ## 2. Propose and confirm
@@ -49,4 +58,5 @@ Also list any packages and config files you will add.
    - project layout conventions, if any are decided
    - extra **security-sensitive paths** for the review trigger (e.g. `src/auth/**`, `migrations/**`)
 8. Propose `permissions.allow` entries in `.claude/settings.json` for the stack's tools (package manager, test runner). This needs the user's confirmation; it is an `ask` path.
-9. Commit in logical steps (`chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.
+9. Run `.ai-workflow/bin/preflight`. It must PASS.
+10. Commit in logical steps (`docs(prd): …`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.

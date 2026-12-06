@@ -43,13 +43,20 @@ Update the index in `docs/decisions/README.md` (an Active table and an Archived 
 
 The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by the starter (see `.ai-workflow/manifest`) are **never** edited here. They change only through `/update`.
 
-## 4. Glossary (`docs/domain/glossary.md`)
+## 4. Architecture (`docs/architecture.md`) and PRD
+| Criterion | Action |
+|---|---|
+| R1: architecture.md references a path, module or integration that no longer exists (verify with grep or ls) | Remove or correct the reference |
+| R2: architecture.md has more than 250 lines | Compress wording, keeping the meaning. Move rationale to ADR links |
+| R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability or non-goal is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
+
+## 5. Glossary (`docs/domain/glossary.md`)
 | Criterion | Action |
 |---|---|
 | G1: a term no longer appears in code or docs (grep, case-insensitive, including common inflections) | Remove |
 | G2: duplicate terms or synonyms | Merge, listing the alias as "also: …" |
 
-## 5. Finish
+## 6. Finish
 1. Run `.ai-workflow/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
 2. Commit per area: `chore(cleanup): archive N finished tasks`, `docs(adr): …`, `docs(agents): compress lessons`, ….
 3. Push. `gh pr create --title "chore(cleanup): knowledge base maintenance YYYY-MM-DD"` with a body that contains: the before/after numbers, the full change log table, and items that need the user's decision.
