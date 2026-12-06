@@ -213,3 +213,21 @@ docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md
 - Follow-ups you tick in a PR report become backlog items (AUTO-6).
 - `/status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. To change anything you see there, use the commands, not the files.
 
+## Parallel tasks, dependencies and contracts
+
+Run parallel tasks in separate worktrees (`.ai-workflow/bin/worktree <type>/<slug>`, then Claude Code there). A worktree that already has an unfinished task refuses a second `/task` (GIT-2).
+
+**When task 2 must wait for task 1** (FLOW-10): put `depends_on: <slug | B-n>` in the backlog item, or say "after X" in the request. Two gates enforce it:
+
+| Task 2 wants to… | Needs task 1 to be… |
+|---|---|
+| plan (research, spec, plan) | plan approved: its contracts are frozen |
+| implement | merged into main |
+
+Until then task 2 is `waiting`; `/resume` re-checks, and `/board` shows what it waits for. Checked by `.ai-workflow/bin/deps`, and at the prompt by the task-gate hook.
+
+**Contracts** (FLOW-11): task 1's spec lists what others may build on (`### C-n:` with the exact API, event or schema). Task 2 lists what it relies on in `consumes: task-1:C-2`; its fingerprint is pinned before approval. If task 1 changes that contract later, task 2 is blocked and re-planned instead of building on something that no longer exists.
+
+**Footprint** (FLOW-12): each plan names the modules and contracts it changes; `.ai-workflow/bin/overlap` compares that with every other active task and shows overlaps at plan approval, where you decide to sequence them or accept.
+
+**Syncing** (GIT-7): task branches merge main before verification and again before the PR. Backlog IDs and ADR numbers are allocated across all worktrees and branches (`next-id`), so parallel tasks never collide.

@@ -5,7 +5,7 @@ argument-hint: "[add <request> | list | priority B-n high|normal|low | drop B-n 
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** FLOW-8, KB-11, KB-1, KB-2, KB-3, GIT-1. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** FLOW-8, KB-11, KB-1, KB-2, KB-3, GIT-1, FLOW-10. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS` (no arguments = `list`)
 
@@ -27,10 +27,11 @@ Run `.ai-workflow/bin/backlog list` and show the table. Mention items marked `ne
 | `outside` | Not covered by the PRD at all |
 | `needs-info` | Too vague to tell; list what is missing |
 
-   Also note a likely duplicate (same goal and flow step as another item).
+   Also note a likely duplicate (same goal and flow step as another item). If the user says it must wait for other work ("after B-3", "once login is done"), set `depends_on:` (FLOW-10).
 4. Several items given at once: add each one.
 
-## priority B-n <p> · drop B-n
+## priority B-n <p> · drop B-n · after B-n <B-m | slug>
+`after` sets or extends `depends_on:`; refuse it if that would create a cycle (`.ai-workflow/bin/deps B-n --stage plan --no-fetch` reports CYCLE).
 Change `priority:`, or `git rm` the item file. The user decides; do not reprioritize or drop on your own.
 
 ## check

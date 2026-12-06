@@ -38,17 +38,20 @@ Enforcement tags: ⚙ hook · 🔒 permission · 🧪 script check · 📋 proce
       ─► Implement (phase by phase) ─► Verify ─► Review (+ security) ─► PR ─► ⛔ USER REVIEWS PR
       ─► /address-review (repeat until merged by the user)
 ```
-Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake → research → planning → plan-review → awaiting-approval → implementing → verifying → reviewing → in-review → done`, plus `blocked`.
+Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake → research → planning → plan-review → awaiting-approval → implementing → verifying → reviewing → in-review → done`, plus `blocked` (needs a decision) and `waiting` (on another task, FLOW-10).
 
 - **FLOW-1** Every code change goes through `/task`. Only the user can waive the workflow, explicitly, for a specific change. 📋
 - **FLOW-2** `/task` starts only when `.ai-workflow/bin/preflight` passes: `docs/PRD.md` is complete (KB-1) and the stack is configured (CMD-3). ⚙ `task-gate` hook · 🧪 preflight · 📋 `/task` Stage 0
 - **FLOW-3** Never skip a stage. Scale each artifact to the task instead: a one-line fix gets a five-line spec. 📋 👁
 - **FLOW-4** Task artifacts live in `docs/tasks/<YYYY-MM-DD>-<slug>/`, created from `.ai-workflow/templates/` (`.ai-workflow/bin/new-task`). 🧪
 - **FLOW-5** `task.md` always holds the current status. It is how any session resumes (`/resume`). 📋
-- **FLOW-6** Workflow events (`started`, `plan_ready`, `plan_feedback`, `approved`, `blocked`, `unblocked`, `phase_done`, `pr_opened`, `review_feedback`) are recorded with `.ai-workflow/bin/task-event` the moment they happen. `events.log` is append-only and never edited by hand. 🧪 · 📋
+- **FLOW-6** Workflow events (`started`, `plan_ready`, `plan_feedback`, `approved`, `blocked`, `waiting`, `unblocked`, `phase_done`, `pr_opened`, `review_feedback`) are recorded with `.ai-workflow/bin/task-event` the moment they happen. `events.log` is append-only and never edited by hand. 🧪 · 📋
 - **FLOW-7** Workflow metrics are derived only from artifacts, `events.log`, git and GitHub (`.ai-workflow/bin/metrics`), never from agents' self-assessment. Every PR report includes the task's metrics. Use them to compare trends over time, not to judge single tasks. 🧪 · 📋
-- **FLOW-8** Tasks live only in the repo; GitHub issues are not used ([ADR-0003](docs/decisions/0003-repo-only-task-tracking.md)). Work not started yet is a backlog item, one file per item in `docs/backlog/` (`/backlog`). `/task B-n` starts an item and removes its file, so each piece of work is in exactly one place: the backlog, an active task folder, or the archive. 📋 🧪
+- **FLOW-8** Tasks live only in the repo; GitHub issues are not used ([ADR-0003](docs/decisions/0003-repo-only-task-tracking.md)). Work not started yet is a backlog item, one file per item in `docs/backlog/` (`/backlog`). `/task B-n` starts an item and removes its file, so each piece of work is in exactly one place: the backlog, an active task folder, or the archive. Backlog IDs come from `.ai-workflow/bin/next-id backlog`, which looks at all worktrees and branches, so parallel tasks never reuse one. 📋 🧪
 - **FLOW-9** The board (`.ai-workflow/bin/board`, `/board`) is a **read-only** view of `docs/backlog/` and `docs/tasks/` across all worktrees and local branches. It writes nothing to the repo; work changes only through `/backlog`, `/task`, the checkpoints and git. 🧪
+- **FLOW-10** **Task dependencies.** A task that must wait for another lists it in `depends_on` (backlog item or `task.md`; slugs or `B-n`), set from the request or proposed by the architect and confirmed at plan approval. Two gates, checked by `.ai-workflow/bin/deps`: a task may be **planned** only once each dependency's plan is approved (its contracts are frozen), and **implemented** only once each dependency is merged into main. Until then its status is `waiting`; `/resume` re-checks. Cycles are refused. ⚙ task-gate · 🧪 deps · 📋
+- **FLOW-11** **Contracts.** A spec lists the interfaces other tasks may build on under "Contracts provided" (`C-n`: public API, event, schema, file or config format), with their exact definition. They are frozen at plan approval; changing one afterwards is a major deviation (AUTO-5). Every provided contract is covered by an AC. A task that relies on one lists it in `consumes` (`<slug>:C-n`), and `deps --pin` records its fingerprint before approval. If the provider's contract changes later, the consumer is blocked and re-planned. 🧪 deps · 👁
+- **FLOW-12** **Footprint.** Each plan declares its footprint: the modules (paths) and contracts it changes. `.ai-workflow/bin/overlap` compares it with every other active task, across worktrees and branches. Overlaps are shown at plan approval. Two tasks changing the same contract without a `depends_on` between them need the user's decision there: sequence them or accept the conflict. 🧪 overlap · 👁
 
 ## 3. Autonomy, checkpoints, deviations
 
@@ -56,7 +59,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **AUTO-2** Between the checkpoints, work autonomously, ask the user nothing, decide per AUTO-4/AUTO-5, and log every decision. 📋
 - **AUTO-3** Before approval, unknowns are not questions either. The architect records them in the spec as assumptions (`A-n`) with a chosen default, and the user confirms them at the checkpoint. 📋 👁
 - **AUTO-4** **Minor deviations:** decide yourself, log them in `progress.md → Deviations`, and surface them in the report. Minor means internal naming, file placement within planned modules, helpers, private signatures, step order within a phase, or fixing a defect in code you are already changing without changing planned behavior. 📋 👁
-- **AUTO-5** **Major deviations: stop.** Set status `blocked` and return `BLOCKED`; the architect revises the plan and the user re-approves it. Major means any change to ACs or scope, a public API, contract, schema or migration not in the plan, a new dependency not in the plan, an architecture different from the plan or against an Accepted ADR, dropping, weakening or adding tests outside the test plan, an unflagged security-sensitive change, or the same step failing after 3 genuine attempts. 📋 👁
+- **AUTO-5** **Major deviations: stop.** Set status `blocked` and return `BLOCKED`; the architect revises the plan and the user re-approves it. Major means any change to ACs or scope, a public API, contract, schema or migration not in the plan, a new dependency not in the plan, an architecture different from the plan or against an Accepted ADR, a change to a frozen contract (FLOW-11), a contract change outside the footprint (FLOW-12), dropping, weakening or adding tests outside the test plan, an unflagged security-sensitive change, or the same step failing after 3 genuine attempts. 📋 👁
 - **AUTO-6** Out-of-scope findings (bugs, debt, ideas) go to "Follow-ups" in the report as checkboxes. Never fix them silently. Follow-ups the user ticks become backlog items (`/address-review`, or `/cleanup` once the PR is merged), with `source: follow-up from <slug>`. 📋 👁
 
 ## 4. Testing: BDD with traceability
@@ -75,11 +78,12 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 ## 5. Git & pull requests
 
 - **GIT-1** Never commit to `main`/`master`. Use one branch per task, `<type>/<slug>`, where type is one of `feat fix refactor perf chore docs test`. ⚙ guard-bash
-- **GIT-2** Parallel work uses one git worktree per task (`.ai-workflow/bin/worktree <type>/<slug>`) and one Claude Code session per worktree. 🧪
+- **GIT-2** Parallel work uses one git worktree per task (`.ai-workflow/bin/worktree <type>/<slug>`) and one Claude Code session per worktree. A worktree with an unfinished task cannot start another. ⚙ task-gate · 🧪
 - **GIT-3** Commits are atomic, one per plan step, in Conventional Commits format `type(scope): summary` (imperative, ≤ 72 chars). The body explains *why*; the footer has `Task: <slug>`. 👁
 - **GIT-4** Never force push, skip git hooks (`--no-verify`), rewrite pushed history, or delete other people's branches. ⚙ guard-bash
 - **GIT-5** Agents never merge PRs. ⚙ guard-bash · 🔒 deny `gh pr merge`
 - **GIT-6** The orchestrator opens the PR with `report.md` as the body, and a Conventional Commit title. 📋
+- **GIT-7** A task branch is synced with main by **merging** main into it (never rebasing pushed work, GIT-4): before verification, and again before the PR if main moved since. Conflicts go to a developer fix round (mode sync); if they cannot be resolved without changing planned behavior, the task is `blocked`. 📋
 
 ## 6. Code quality
 
@@ -98,7 +102,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **KB-3** User flows (`F-n`, steps joined by →) are the end-to-end journeys. Specs name the flow steps they implement. A change that breaks or skips a step of an existing flow without flagging it (assumption plus proposed PRD change) is a plan-review blocker. 👁
 - **KB-4** `docs/architecture.md` describes the system **as it is now**, not its history. It starts empty. Sections, added when first relevant: *Overview, Modules (path → responsibility), Data flow, Data storage, External integrations, Runtime & deployment, Cross-cutting concerns*. It links ADRs instead of repeating them and stays under about 250 lines. 👁
 - **KB-5** When a task changes structure (modules, data flow, storage, integrations, runtime, cross-cutting concerns), or touches an area architecture.md does not cover yet, the plan's last step is "Update docs/architecture.md". The developer writes it **before verification and review**, and the code-reviewer checks it against the diff. 📋 👁
-- **KB-6** ADRs (`docs/decisions/NNNN-title.md`, index in `README.md`) record significant decisions: hard to reverse, cross-module or convention-setting, a significant dependency, or a deviation from a convention. Read the relevant ones in research. Never contradict an Accepted ADR without a superseding ADR. Once Accepted, an ADR's content is immutable; only its status changes. 👁
+- **KB-6** ADRs (`docs/decisions/NNNN-title.md`, index in `README.md`) record significant decisions: hard to reverse, cross-module or convention-setting, a significant dependency, or a deviation from a convention. Read the relevant ones in research. Never contradict an Accepted ADR without a superseding ADR. ADR numbers come from `.ai-workflow/bin/next-id adr` (unique across worktrees and branches). Once Accepted, an ADR's content is immutable; only its status changes. 👁
 - **KB-7** `docs/domain/glossary.md` is the source of names (CODE-6). 👁
 - **KB-8** The task log is `docs/tasks/` (active) plus `docs/tasks/archive/` and `docs/tasks/HISTORY.md`. Read HISTORY.md first, and archived tasks only when relevant. 📋
 - **KB-9** Lessons learned are proposed in the PR report and added to §13 only after user approval (a ticked checkbox or an explicit instruction). 📋
@@ -130,7 +134,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-1** Agents run project tooling only through these scripts. 📋 👁
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
 
 ## 10. Safety
 

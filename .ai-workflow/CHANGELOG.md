@@ -11,6 +11,11 @@ MINOR = new capability; PATCH = fixes and wording.
 - `/status` shows the top of the backlog.
 - **`/board`** (FLOW-9): read-only local HTML board of the backlog and all tasks across worktrees and branches, with a live mode (`--watch`). No dependencies beyond bash and git; the page is written outside the repo.
 - Fixed: titles containing `&`, `|` or `\` were corrupted by `new-task` and `backlog new`.
+- **Task dependencies** (FLOW-10): `depends_on` in backlog items and tasks; planning waits for the dependency's approved plan, implementation for its merge. New status `waiting`; enforced by `.ai-workflow/bin/deps` and the task-gate hook (`/task B-n`, `/resume`).
+- **Contracts** (FLOW-11): specs declare "Contracts provided" (`C-n`, exact definitions, frozen at approval); consumers list `consumes` with pinned fingerprints; a changed contract blocks the consumer.
+- **Footprint & overlap** (FLOW-12): plans declare modules and contracts they change; `.ai-workflow/bin/overlap` reports overlaps with other active tasks at plan approval.
+- **Parallel safety:** one task per worktree (GIT-2, enforced by the hook); task branches merge main before verification and the PR, with a developer sync mode for conflicts (GIT-7); `/bootstrap` offers "require branches up to date"; backlog and ADR numbers are allocated across all worktrees and branches (`.ai-workflow/bin/next-id`).
+- Shared task discovery (`.ai-workflow/bin/lib-tasks.sh`) used by the board, deps, overlap and next-id.
 - Removed: `/task #N`, the issue template, `Closes #N` / `Refs #N`.
 
 ## 1.3.0 — 2026-12-06

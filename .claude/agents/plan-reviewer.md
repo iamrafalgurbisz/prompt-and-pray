@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 
-> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, CODE-1, CODE-3. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, CODE-1, CODE-3, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 You are the **plan-reviewer**. The user approves only the plan and then the work runs autonomously, so every flaw you miss turns into wasted implementation or a wrong result. Your job is to catch the problems that would cause wrong behavior or rework. Do not polish prose.
 
@@ -33,6 +33,8 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] ADR needed? Present when the criteria in architect.md apply, absent otherwise.
 - [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
 - [ ] Steps are concrete enough for a developer with no other context.
+- [ ] Contracts (FLOW-11): each provided contract has an exact definition (types, fields, status codes), not prose, and is covered by an AC. Consumed contracts are quoted exactly as `.ai-workflow/bin/deps --contracts <task>` prints them, and listed in `task.md → consumes` with a matching `depends_on`. A design that relies on another active task's work without `depends_on` is a **blocker**.
+- [ ] Footprint (FLOW-12): present, and consistent with the affected areas and the phases. Run `.ai-workflow/bin/overlap <task>`: an unsequenced contract overlap that the plan does not mention is a **major** finding.
 
 3. Write `<task>/plan-review.md` from `.ai-workflow/templates/plan-review.md`.
 

@@ -12,6 +12,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 root=$(pwd)
+. .ai-workflow/bin/lib-tasks.sh
 
 watch=""; open=false; out=""
 while [ $# -gt 0 ]; do
@@ -43,7 +44,7 @@ link() {  # link <label> <abs path> → <a> if the file exists
 render() {
   local tmp; tmp=$(mktemp)
   local cards; cards=$(mktemp)        # lines: <column>\t<sort key>\t<html>
-  local seen=" " started=" "
+  local started=" "
 
   # ---- tasks: worktrees first (live files), then local branches not checked out anywhere
   task_card() {  # task_card <task.md text> <events text> <dir name> <where label> <abs dir or "">
@@ -58,6 +59,7 @@ render() {
       implementing|verifying|reviewing) col=building ;;
       in-review) col=review; hint="→ review the PR, then /address-review" ;;
       blocked) col=blocked; hint="→ /resume $slug" ;;
+      waiting) col=blocked; hint="⏳ waits for: $(fieldt depends_on <<<"$t") → /resume $slug when ready" ;;
       done) col=done ;;
       *) col=planning ;;
     esac
@@ -71,6 +73,7 @@ render() {
       printf '<div class="card s-%s"><div class="top"><span class="tag">%s</span><span class="st">%s</span></div>' "$(esc "$status")" "$(esc "$type")" "$(esc "$status")"
       printf '<div class="title">%s</div><div class="meta">%s · %s</div>' "$(esc "${title:-$slug}")" "$(esc "$slug")" "$(esc "$where")"
       [ -n "$bl" ] && printf '<div class="meta">from %s</div>' "$(esc "$bl")"
+      [ -n "$(fieldt depends_on <<<"$t")" ] && [ "$status" != waiting ] && printf '<div class="meta">after: %s</div>' "$(esc "$(fieldt depends_on <<<"$t")")"
       [ -n "$last" ] && printf '<div class="ev">%s · %s</div>' "$(esc "$last")" "$when"
       [ -n "$pr" ] && printf '<div class="meta"><a href="%s">PR</a></div>' "$(esc "$pr")"
       [ -n "$hint" ] && printf '<div class="hint">%s</div>' "$(esc "$hint")"
@@ -81,42 +84,11 @@ render() {
     } >> "$cards"
   }
 
-  local wt branches_in_wt=" "
-  while read -r wt; do
-    branches_in_wt="$branches_in_wt$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) "
-    local wtb; wtb=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null)
-    for d in "$wt"/docs/tasks/*/; do
-      d=${d%/}; [ -f "$d/task.md" ] || continue
-      local name; name=$(basename "$d"); [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}- ]] || continue
-      [[ "$seen" == *" $name "* ]] && continue
-      local tt; tt=$(cat "$d/task.md")
-      # a task folder that also exists on main but belongs to another branch is shown from its own branch
-      [ "$(fieldt status <<<"$tt")" != done ] && [ "$(fieldt branch <<<"$tt")" != "$wtb" ] && [ "$wt" != "$root" ] && continue
-      seen="$seen$name "
-      task_card "$tt" "$(cat "$d/events.log" 2>/dev/null)" "$name" "${wtb}$([ "$wt" != "$root" ] && echo " (worktree)")" "$d"
-    done
-  done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | { echo "$root"; grep -vxF "$root"; })
-
-  local br
-  while read -r br; do
-    [[ "$branches_in_wt" == *" $br "* ]] && continue
-    while read -r p; do
-      local name; name=$(basename "$p"); [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}- ]] || continue
-      [[ "$seen" == *" $name "* ]] && continue
-      local tt; tt=$(git show "$br:$p/task.md" 2>/dev/null) || continue
-      seen="$seen$name "
-      task_card "$tt" "$(git show "$br:$p/events.log" 2>/dev/null)" "$name" "$br (branch)" ""
-    done < <(git ls-tree -d --name-only "$br" docs/tasks/ 2>/dev/null)
-  done < <(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
-
-  # ---- recently archived (done)
-  local n=0 a
-  for a in $(ls -d docs/tasks/archive/*/*/ 2>/dev/null | sort -r); do
-    [ $n -ge 8 ] && break; a=${a%/}; [ -f "$a/task.md" ] || continue
-    local name; name=$(basename "$a"); [[ "$seen" == *" $name "* ]] && continue
-    seen="$seen$name "; n=$((n+1))
-    task_card "$(cat "$a/task.md")" "" "$name" "archived" "$root/$a"
-  done
+  local name loc label narch=0
+  while IFS=$'\t' read -r name loc label; do
+    if [ "$label" = archived ]; then [ $narch -ge 8 ] && continue; narch=$((narch+1)); fi
+    task_card "$(aw_read "$loc" task.md)" "$(aw_read "$loc" events.log)" "$name" "$label" "$([[ "$loc" == git:* ]] || echo "$loc")"
+  done < <(aw_tasks)
 
   # ---- backlog (current checkout), minus items already started on some branch
   local f
@@ -133,6 +105,7 @@ render() {
       printf '<div class="card"><div class="top"><span class="tag">%s</span><span class="pr-%s">%s</span></div>' "$(esc "$type")" "$prio" "$prio"
       printf '<div class="title">%s</div><div class="meta">%s</div>' "$(esc "$title")" "$(esc "$(fieldt id <<<"$bt")")"
       printf '<div class="v %s">PRD: %s</div>' "$vcls" "$(esc "${verdict:-not checked}")"
+      [ -n "$(fieldt depends_on <<<"$bt")" ] && printf '<div class="meta">after: %s</div>' "$(esc "$(fieldt depends_on <<<"$bt")")"
       printf '<div class="hint">→ /task %s</div><div class="links">%s</div></div>\n' "$(esc "$(fieldt id <<<"$bt")")" "$(link item "$root/$f")"
     } >> "$cards"
   done
@@ -156,7 +129,7 @@ header{padding:12px 16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wr
 .hint{font-size:12px;color:var(--acc);margin-top:4px;font-family:ui-monospace,monospace}
 .v{font-size:12px;margin-top:2px}.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
 .pr-high{color:var(--bad);font-weight:600}.pr-low{color:var(--mut)}
-.s-blocked{border-left:3px solid var(--bad)}.s-awaiting-approval,.s-in-review{border-left:3px solid var(--acc)}
+.s-blocked{border-left:3px solid var(--bad)}.s-waiting{border-left:3px solid var(--warn)}.s-awaiting-approval,.s-in-review{border-left:3px solid var(--acc)}
 .empty{color:var(--mut);font-size:12px;margin:4px}
 </style></head><body>
 <header><h1>$(esc "$(basename "$root")")</h1>
@@ -164,7 +137,7 @@ header{padding:12px 16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wr
 <div class="board">
 EOF
     local c label sortflag
-    for c in backlog:Backlog planning:Planning approval:"Awaiting approval" building:Implementing review:"In review" blocked:Blocked done:Done; do
+    for c in backlog:Backlog planning:Planning approval:"Awaiting approval" building:Implementing review:"In review" blocked:"Blocked / waiting" done:Done; do
       label=${c#*:}; c=${c%%:*}
       # backlog: priority then ID; done: newest first; others: most recent activity first
       case "$c" in backlog) sortflag="-k2,2" ;; *) sortflag="-k2,2nr" ;; esac

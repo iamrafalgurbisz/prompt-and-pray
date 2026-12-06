@@ -3,6 +3,7 @@ id: {{id}}
 type: {{type}}
 priority: {{priority}}      # high | normal | low
 prd:                        # fits <goal/capability/F-n step> | non-goal | breaks-flow | outside | needs-info  (KB-11)
+depends_on:                 # slugs or B-n this must wait for (FLOW-10); empty if none
 source: {{source}}          # user | follow-up from <task-slug>
 added: {{date}}
 ---
