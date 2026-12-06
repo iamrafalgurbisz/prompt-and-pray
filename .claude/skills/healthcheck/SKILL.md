@@ -20,6 +20,8 @@ disable-model-invocation: true
 | Hook or permission rule missing in `.claude/settings.json` | `/update` (settings are merged from the starter) |
 | Undefined rule IDs referenced, §13 overriding unknown rules | Fix the reference in the project-owned file or in §13; if it is in a starter file, report it as a starter bug |
 | Cleanup due, AGENTS.md or architecture.md too long | `/cleanup` |
+| Glossary never synced or PRD changed since the last sync (KB-7) | `/glossary sync` |
+| Glossary rows malformed or duplicate, unused terms, stale code names, implemented tasks' terms missing (KB-7) | `/glossary check` lists the fixes; unused terms and stale code names also go away with `/cleanup` |
 | Blocked tasks | `/resume <slug>` |
 | `.gitignore` incomplete, knowledge-base files missing | Small project-owned fix: offer to do it |
 

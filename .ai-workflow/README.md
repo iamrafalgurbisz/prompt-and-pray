@@ -89,6 +89,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
 | `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
 | `/board [live]` | Read-only local board (Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done) across all worktrees and branches; `live` refreshes it while agents work |
+| `/glossary [sync \| check \| add <term> — <definition>]` | Keep the domain glossary current outside tasks: `sync` after you change the PRD, `check` to see what is stale |
 | `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
@@ -112,18 +113,18 @@ AGENTS.md                         THE rulebook: §1–§11 workflow rules with I
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            preflight, healthcheck, new-task, trace-ac, tasks, worktree, cleanup-check, sync
+  bin/                            preflight, healthcheck, new-task, trace-ac, glossary, tasks, worktree, cleanup-check, sync, …
   README.md                       this guide
 .claude/
   settings.json                   permissions + hooks
   agents/                         researcher, architect, plan-reviewer, developer, code-reviewer, security-reviewer
-  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update /healthcheck
+  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update /healthcheck /glossary /backlog /board /metrics
   hooks/
     guard-bash.sh                 blocks push/commit to main, force push, --no-verify, reset --hard, rm -rf of
                                   dangerous targets, sudo, curl|sh, gh pr merge, reading .env/keys
     guard-files.sh                blocks reading/editing secret files, editing .git internals and starter-managed files
     post-edit-format.sh           runs scripts/format on each edited file (no-op until bootstrapped)
-    session-start.sh              injects branch, active tasks, bootstrap and cleanup reminders
+    session-start.sh              injects branch, active tasks, bootstrap, glossary and cleanup reminders
     task-gate.sh                  blocks a /task prompt while preflight fails (FLOW-2)
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
 docs/
@@ -157,7 +158,7 @@ docs/tasks/2026-12-05-discount-codes/
 | PRD | the user (`/bootstrap`; agents only propose changes in the PR report) | researcher, architect, plan-reviewer (goals and non-goals as scope criteria) | `/cleanup` only lists contradictions; it never edits |
 | Architecture overview | developer: the last plan step before verification and review | everyone (the researcher reads it first) | `/cleanup`: stale path references, over 250 lines |
 | ADRs | architect (in a task), `/adr` | researcher, architect, reviewers | `/cleanup`: superseded or deprecated → archive (never deleted) |
-| Glossary | architect and developer, in the same PR | everyone, for naming | `/cleanup`: unused terms |
+| Glossary | `/bootstrap` and `/glossary sync` (from the PRD, stamped with its fingerprint); in a task, the architect lists terms in the spec and the developer adds the new ones in a plan step | everyone, for naming: backlog items, specs, code, tests | `/cleanup`: unused terms, stale code names. `glossary check` (in `/healthcheck`, the session start and every task's verification) flags a PRD changed since the last sync, malformed rows and missing task terms |
 | Task log | every task | researcher (HISTORY.md first) | `/cleanup`: finished more than 14 days ago → archive plus a HISTORY.md line |
 | Lessons (AGENTS.md "Project rules & lessons learned") | proposed in the PR report, **applied only when you tick them** | all agents | `/cleanup`: duplicates, stale, mechanically enforced, over budget |
 

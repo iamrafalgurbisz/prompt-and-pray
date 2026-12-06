@@ -5,7 +5,7 @@ argument-hint: "<task description> | B-<n> (backlog item)"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7, KB-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -36,7 +36,7 @@ Request: `$ARGUMENTS`
    - If already on a fresh branch or worktree created for this task (`.ai-workflow/bin/worktree`), use it.
    - If on another task's branch: stop and suggest a worktree or switching branches.
 4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
-5. Tell the user in one line: task folder, branch, "starting research".
+5. Tell the user in one line: task folder, branch, "starting research". If `.ai-workflow/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the architect marks this task's missing terms `(new)`).
 
 ## Stage 1: Research (`status: research`)
 Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads `docs/PRD.md` and `docs/architecture.md` first)
@@ -101,7 +101,8 @@ Delegate to a **fresh developer**: "Task folder: `<dir>`. Mode: phase. Phase: K.
 You run the rest yourself (it is deterministic):
 1. `scripts/check`
 2. `.ai-workflow/bin/trace-ac docs/tasks/<dir>`
-3. Record the results in `progress.md → Verification` (pass/fail/SKIP per script, plus a short excerpt of each failure).
+3. `.ai-workflow/bin/glossary check docs/tasks/<dir>` (KB-7)
+4. Record the results in `progress.md → Verification` (pass/fail/SKIP per script, plus a short excerpt of each failure).
 
 On failure: delegate to a **fresh developer** (mode fix, findings = the failure output), then re-run verification. **Limit: 3 fix rounds**, then set status `blocked`.
 

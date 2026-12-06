@@ -92,7 +92,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CODE-3** A new dependency is a decision: justify it in the plan (purpose, alternatives, maintenance, licence, size), and give significant ones an ADR. Prefer the standard library and existing dependencies. 👁
 - **CODE-4** Comments explain *why*, not *what*. No commented-out code, and no `TODO` without a backlog item or follow-up. 👁
 - **CODE-5** Follow existing codebase patterns over personal preference. 👁
-- **CODE-6** Name things with the terms in `docs/domain/glossary.md`, and add new domain terms to it in the same PR. 👁
+- **CODE-6** Name things with the terms in `docs/domain/glossary.md` (identifiers use its code names), and add new domain terms to it in the same PR (KB-7). 👁
 - **CODE-7** Handle errors explicitly; never swallow them. No secrets, credentials or real personal data in code, logs, tests or fixtures. 👁 (SEC-1)
 
 ## 7. Knowledge base
@@ -103,7 +103,11 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **KB-4** `docs/architecture.md` describes the system **as it is now**, not its history. It starts empty. Sections, added when first relevant: *Overview, Modules (path → responsibility), Data flow, Data storage, External integrations, Runtime & deployment, Cross-cutting concerns*. It links ADRs instead of repeating them and stays under about 250 lines. 👁
 - **KB-5** When a task changes structure (modules, data flow, storage, integrations, runtime, cross-cutting concerns), or touches an area architecture.md does not cover yet, the plan's last step is "Update docs/architecture.md". The developer writes it **before verification and review**, and the code-reviewer checks it against the diff. 📋 👁
 - **KB-6** ADRs (`docs/decisions/NNNN-title.md`, index in `README.md`) record significant decisions: hard to reverse, cross-module or convention-setting, a significant dependency, or a deviation from a convention. Read the relevant ones in research. Never contradict an Accepted ADR without a superseding ADR. ADR numbers come from `.ai-workflow/bin/next-id adr` (unique across worktrees and branches). Once Accepted, an ADR's content is immutable; only its status changes. 👁
-- **KB-7** `docs/domain/glossary.md` is the source of names (CODE-6). 👁
+- **KB-7** **Glossary.** `docs/domain/glossary.md` is the source of names (CODE-6), and is kept current wherever terms appear, not only in `/task`:
+  - **Read it** before naming anything: the researcher, architect, developer and both reviewers read it; backlog items use its terms.
+  - **Tasks:** the spec lists every domain term it uses under *Domain terms*, new ones marked `(new)` with a definition. A plan with new terms has a glossary step, and by verification every listed term is in the glossary (`glossary check <task>`).
+  - **PRD:** the glossary records the PRD fingerprint it was last synced with. `/bootstrap` seeds it from the PRD; after any PRD change, `/glossary sync` adds the new domain terms and re-stamps it.
+  - **Health:** `.ai-workflow/bin/glossary check` reports malformed or duplicate rows, a PRD changed since the last sync, terms used nowhere, code names that no longer exist, and implemented tasks whose terms never reached the glossary. 🧪 glossary · 📋 · 👁
 - **KB-8** The task log is `docs/tasks/` (active) plus `docs/tasks/archive/` and `docs/tasks/HISTORY.md`. Read HISTORY.md first, and archived tasks only when relevant. 📋
 - **KB-9** Lessons learned are proposed in the PR report and added to §13 only after user approval (a ticked checkbox or an explicit instruction). 📋
 - **KB-10** Knowledge-base maintenance is `/cleanup`, run manually, using objective criteria only, delivered as a PR. The report suggests it when `.ai-workflow/bin/cleanup-check` says it is due. 🧪
@@ -114,7 +118,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **DOD-1** A PR is handed to the user only when all of the following hold. 👁
   - All plan steps are done, or each deviation is handled per AUTO-4/AUTO-5.
   - `scripts/check` passes; every `SKIP` is listed in the report (CMD-2).
-  - `trace-ac` passes (TEST-3).
+  - `trace-ac` passes (TEST-3), and `glossary check <task>` passes (KB-7).
   - Code review, plus security review if SEC-1 triggers, has no open blocker or major findings.
   - Affected docs are updated: architecture.md (KB-5), README, ADR status, glossary. The PRD is unchanged (KB-1).
   - The PR report contains: what and why, AC → tests, deviations, verification, risks, manual test steps, proposed lessons and PRD changes, follow-ups.
@@ -134,7 +138,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-1** Agents run project tooling only through these scripts. 📋 👁
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `glossary`, `sync`. 🧪
 
 ## 10. Safety
 

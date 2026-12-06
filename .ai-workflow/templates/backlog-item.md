@@ -17,4 +17,5 @@ added: {{date}}
 <!-- One line quoting the PRD: which goal, capability or flow step this serves, or why it conflicts / is not covered. For needs-info: what is missing. -->
 
 ## Notes
-<!-- Optional: context, links, evidence (for follow-ups: what was found and where). -->
+<!-- Optional: context, links, evidence (for follow-ups: what was found and where).
+     "New terms: <term> (meaning)" for domain terms the request uses that are not in docs/domain/glossary.md (KB-7). -->

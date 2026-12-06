@@ -35,6 +35,14 @@ if [ -x .ai-workflow/bin/tasks ]; then
   fi
 fi
 
+if [ ! -e .ai-workflow/IS_UPSTREAM ] && [ -x .ai-workflow/bin/glossary ]; then
+  g=$(.ai-workflow/bin/glossary check --quiet 2>/dev/null)
+  if [ -n "$g" ]; then
+    echo "- Glossary needs attention (KB-7); tell the user and suggest /glossary sync or /glossary check:"
+    printf '%s\n' "$g" | sed 's/^/  /'
+  fi
+fi
+
 if [ -x .ai-workflow/bin/cleanup-check ]; then
   .ai-workflow/bin/cleanup-check --quiet 2>/dev/null | sed 's/^/- /'
 fi

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 
-> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, CODE-1, CODE-3, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, KB-7, CODE-1, CODE-3, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 You are the **plan-reviewer**. The user approves only the plan and then the work runs autonomously, so every flaw you miss turns into wasted implementation or a wrong result. Your job is to catch the problems that would cause wrong behavior or rework. Do not polish prose.
 
@@ -13,7 +13,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - The task folder path and the review round number.
 
 ## Procedure
-1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
+1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `docs/domain/glossary.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
 2. Check the following, verifying against the code where needed:
 
 **Spec**
@@ -32,6 +32,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Risk flags are correct (check the security trigger list in AGENTS.md §4). New dependencies are justified.
 - [ ] ADR needed? Present when the criteria in architect.md apply, absent otherwise.
 - [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
+- [ ] Glossary (KB-7): *Domain terms* lists the domain terms the spec uses; each one is either in the glossary (same spelling) or marked `(new)` with a definition; no new term is a synonym of an existing one. New terms have a glossary step. A missing step for new terms is **major**.
 - [ ] Steps are concrete enough for a developer with no other context.
 - [ ] Contracts (FLOW-11): each provided contract has an exact definition (types, fields, status codes), not prose, and is covered by an AC. Consumed contracts are quoted exactly as `.ai-workflow/bin/deps --contracts <task>` prints them, and listed in `task.md → consumes` with a matching `depends_on`. A design that relies on another active task's work without `depends_on` is a **blocker**.
 - [ ] Footprint (FLOW-12): present, and consistent with the affected areas and the phases. Run `.ai-workflow/bin/overlap <task>`: an unsequenced contract overlap that the plan does not mention is a **major** finding.

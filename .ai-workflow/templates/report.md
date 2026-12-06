@@ -27,6 +27,7 @@ None
 | tests (full) | |
 | build | |
 | AC traceability | |
+| Glossary (KB-7) | |
 
 ## Review
 - Code review: PASS after N round(s) — open minor findings: none

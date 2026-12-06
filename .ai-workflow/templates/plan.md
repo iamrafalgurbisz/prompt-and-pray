@@ -60,7 +60,7 @@ Justified exceptions (> 1 test per AC): none
 ## Documentation updates
 - [ ] docs/architecture.md: <section(s) to update — last step of the last phase> / no structural change (reason)
 - [ ] README: n/a
-- [ ] Glossary: n/a
+- [ ] Glossary: add <(new) terms from the spec> in step <n.m> / n/a (no new terms)
 - [ ] ADR status → Accepted: n/a
 
 ## Rollback / safety

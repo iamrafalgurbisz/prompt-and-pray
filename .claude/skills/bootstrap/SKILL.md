@@ -5,7 +5,7 @@ argument-hint: "[stack description, e.g. 'TypeScript + Next.js + pnpm + vitest']
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** KB-1, KB-3, KB-4, CMD-3, FLOW-2. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** KB-1, KB-3, KB-4, KB-7, CMD-3, FLOW-2. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS`
 
@@ -19,6 +19,7 @@ This is a setup task, **not** a `/task`. Asking the user questions is allowed he
    - Do not invent product facts. Anything the user leaves open goes to "Open questions", not into goals or capabilities.
    - Write `docs/PRD.md` from the template structure, delete the `PRD:TEMPLATE` line, show it to the user, and apply their corrections. Editing the PRD asks the user for permission; that is intended.
 3. Make sure `docs/architecture.md` exists. It stays **empty**: agents fill it task by task.
+4. **Glossary (KB-7):** seed `docs/domain/glossary.md` from the PRD exactly as `/glossary sync` does (its steps 2–4: domain terms with the PRD's definitions, `glossary stamp`, `glossary check`). Show the terms to the user together with the PRD; they correct names now, before code uses them.
 
 ## 1. Determine the stack
 1. Detect what is already in the repo: `package.json`, lockfiles, `pyproject.toml`, `requirements*.txt`, `go.mod`, `Cargo.toml`, `pom.xml`, `build.gradle*`, `*.csproj`/`*.sln`, `Gemfile`, `composer.json`, `mix.exs`, `deno.json`, `Dockerfile`, and existing linter/formatter/test configs.
@@ -62,4 +63,4 @@ Also list any packages and config files you will add.
 8. Propose `permissions.allow` entries in `.claude/settings.json` for the stack's tools (package manager, test runner). This needs the user's confirmation; it is an `ask` path.
 9. If there is a GitHub remote, offer to require branches to be up to date before merging (GIT-7), so two parallel PRs are always tested together. This changes repository settings, so do it only after the user agrees: `gh api -X PUT repos/{owner}/{repo}/branches/main/protection` with `required_status_checks.strict=true` and the `check` workflow as the required check. On a plan where this is unavailable, tell the user and skip it.
 10. Run `.ai-workflow/bin/preflight`. It must PASS.
-11. Commit in logical steps (`docs(prd): …`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.
+11. Commit in logical steps (`docs(prd): …`, `docs(glossary): seed from the PRD`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.

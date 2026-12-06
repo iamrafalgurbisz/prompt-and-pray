@@ -5,7 +5,7 @@ argument-hint: "[optional focus: adr | lessons | tasks | glossary]"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-9, KB-10, SAFE-4, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-7, KB-9, KB-10, SAFE-4, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS` (empty means all areas)
 
@@ -53,10 +53,15 @@ The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by t
 | R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability, non-goal or user-flow step is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
 
 ## 5. Glossary (`docs/domain/glossary.md`)
+Run `.ai-workflow/bin/glossary check` first; its WARN/FAIL lines are the candidates.
+
 | Criterion | Action |
 |---|---|
-| G1: a term no longer appears in code or docs (grep, case-insensitive, including common inflections) | Remove |
+| G1: a term no longer appears in code or docs (reported "used nowhere"; confirm with a case-insensitive grep including common inflections) | Remove |
+| G1b: a code name no longer exists (reported "not found") | If the identifier was renamed (find it in `git log -S<name>`), correct it; otherwise clear the cell |
 | G2: duplicate terms or synonyms | Merge, listing the alias as "also: …" |
+| G3: an implemented task's spec term is missing (reported) | Add it from that spec's *Domain terms* |
+| G4: the PRD changed since the last sync (reported) | Do `/glossary sync` (steps 2–4) in this PR |
 
 ## 6. Finish
 1. Run `.ai-workflow/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
