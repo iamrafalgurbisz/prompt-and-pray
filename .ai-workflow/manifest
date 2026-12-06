@@ -35,6 +35,7 @@ managed  .claude/skills/healthcheck/*
 managed  .claude/skills/metrics/*
 managed  .claude/skills/backlog/*
 managed  .claude/skills/board/*
+managed  .claude/skills/glossary/*
 managed  .claude/hooks/*
 managed  scripts/check
 

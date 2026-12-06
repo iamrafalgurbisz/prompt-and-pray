@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Glossary checks (AGENTS.md KB-7, CODE-6). Deterministic and read-only, except `stamp`.
+#
+# Usage:
+#   .ai-workflow/bin/glossary check [--quiet]   project-wide: format, duplicates, PRD sync, unused terms,
+#                                               terms of tasks past implementation. --quiet: only WARN/FAIL.
+#   .ai-workflow/bin/glossary check <task-dir>  every term in the task's spec "Domain terms" is in the glossary
+#   .ai-workflow/bin/glossary terms             list terms: <term> TAB <code names>
+#   .ai-workflow/bin/glossary stamp             record the current PRD fingerprint (after /glossary sync)
+#
+# Output lines: "PASS|WARN|FAIL  <message>". Exit 1 if any FAIL (task mode: any missing term), 2 on usage errors.
+#
+# The glossary is the table in docs/domain/glossary.md: | Term | Definition | Code name(s) | Also / not … |
+#   - Code name(s): backticked identifiers that exist in the code. Leave empty until the term is implemented;
+#     a listed code name that no longer appears anywhere is reported as stale.
+#   - The marker "<!-- GLOSSARY:PRD-SYNC <fingerprint> <date> -->" records the PRD version the glossary was
+#     last synced with. A different PRD fingerprint means the PRD changed since: run /glossary sync.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 2
+
+G=docs/domain/glossary.md
+PRD=docs/PRD.md
+LATE='verifying|reviewing|in-review|done'   # statuses by which a task's new terms must be in the glossary
+
+nfail=0; quiet=false
+say() {  # say <PASS|WARN|FAIL> <message>
+  [ "$1" = FAIL ] && nfail=$((nfail+1))
+  [ "$1" = PASS ] && $quiet && return
+  printf '%-4s  %s\n' "$1" "$2"
+}
+norm() { sed -E 's/\*\*|`//g; s/^[[:space:]]+//; s/[[:space:]]+$//' | tr '[:upper:]' '[:lower:]'; }
+sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+prd_fp() { sha "$PRD" | cut -c1-12; }
+
+# Table rows after the "| Term |" header (separator and HTML comments skipped).
+# Prints: <line-no> TAB <cell count> TAB <term> TAB <code-names cell>
+rows() {
+  awk '
+    /<!--/ { c=1 } c { if (/-->/) c=0; next }
+    /^\|[[:space:]]*Term[[:space:]]*\|/ { h=1; next }
+    h && /^\|[[:space:]]*-/ { next }
+    h && /^\|/ {
+      line=$0; sub(/^\|/, "", line); sub(/\|[[:space:]]*$/, "", line)
+      n=split(line, cell, "|")
+      t=cell[1]; gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
+      printf "%d\t%d\t%s\t%s\n", NR, n, t, cell[3]
+      next
+    }
+    h && !/^[[:space:]]*$/ { h=0 }
+  ' "$G"
+}
+
+terms_norm() { rows | cut -f3 | norm | sort -u; }
+
+# Terms listed in a spec's "## Domain terms" section: "- Term", "- Term (new) — definition".
+spec_terms() {
+  awk '
+    /^## Domain terms/ { s=1; next }
+    s && /^## / { exit }
+    !s { next }
+    /<!--/ { c=1 } c { if (/-->/) c=0; next }
+    /^[[:space:]]*[-*][[:space:]]+/ {
+      t=$0; sub(/^[[:space:]]*[-*][[:space:]]+/, "", t)
+      sub(/[[:space:]]*\((new|New|NEW)\).*$/, "", t)
+      sub(/[[:space:]]+(—|–|-)[[:space:]].*$/, "", t)
+      sub(/:.*$/, "", t)
+      gsub(/\*\*|`/, "", t); gsub(/^[[:space:]]+|[[:space:]]+$/, "", t)
+      if (t != "" && tolower(t) != "none") print t
+    }
+  ' "$1"
+}
+
+# Terms of a task's spec that are missing from the glossary (one per line, original spelling).
+missing_terms() {
+  local known; known=$(terms_norm)
+  while IFS= read -r t; do
+    [ -n "$t" ] || continue
+    grep -qxF -- "$(norm <<<"$t")" <<<"$known" || echo "$t"
+  done < <(spec_terms "$1")
+}
+
+in_repo() {  # in_repo <fixed-string> [-w|-i]: present outside the glossary and the task log?
+  git grep -q --untracked -F ${2:-} -e "$1" -- . ":(exclude)$G" ':(exclude)docs/tasks/**' 2>/dev/null
+}
+
+check_task() {
+  local dir=${1%/} spec
+  spec="$dir/spec.md"
+  [ -f "$spec" ] || { echo "error: $spec not found" >&2; exit 2; }
+  mapfile -t listed < <(spec_terms "$spec")
+  if [ ${#listed[@]} -eq 0 ]; then say PASS "$(basename "$dir"): spec lists no domain terms"; return; fi
+  mapfile -t miss < <(missing_terms "$spec")
+  if [ ${#miss[@]} -eq 0 ]; then say PASS "$(basename "$dir"): all ${#listed[@]} domain terms are in $G"
+  else say FAIL "$(basename "$dir"): spec domain terms missing from $G: $(IFS=,; echo "${miss[*]}" | sed 's/,/, /g')"; fi
+}
+
+check_project() {
+  if [ ! -f "$G" ]; then say FAIL "$G missing (it may contain only the empty table)"; return; fi
+  if ! grep -qE '^\|[[:space:]]*Term[[:space:]]*\|' "$G"; then
+    say FAIL "$G has no '| Term | Definition | Code name(s) | Also … |' table header"; return
+  fi
+
+  # Format: 4 cells, term and definition filled.
+  local bad=() n=0 ln cells term codes def
+  while IFS=$'\t' read -r ln cells term codes; do
+    n=$((n+1))
+    def=$(sed -n "${ln}p" "$G" | awk -F'|' '{print $3}' | tr -d '[:space:]')
+    if [ "$cells" -ne 4 ] || [ -z "$term" ] || [ -z "$def" ]; then bad+=("line $ln"); fi
+  done < <(rows)
+  [ ${#bad[@]} -eq 0 ] && say PASS "$n terms, rows well-formed" || say FAIL "malformed glossary rows (need 4 cells, term and definition): ${bad[*]}"
+
+  local dups; dups=$(rows | cut -f3 | norm | sort | uniq -d | paste -sd, - | sed 's/,/, /g')
+  [ -z "$dups" ] && say PASS "terms unique" || say FAIL "duplicate terms: $dups (merge them, alias under 'Also')"
+
+  # PRD sync.
+  if [ ! -f "$PRD" ]; then say WARN "$PRD missing: glossary cannot be synced with it"
+  elif grep -q 'PRD:TEMPLATE' "$PRD"; then say PASS "PRD is still the template: nothing to sync"
+  else
+    local mark fp; mark=$(grep -oE 'GLOSSARY:PRD-SYNC [0-9a-f]+' "$G" | awk '{print $2}' | head -1); fp=$(prd_fp)
+    if [ -z "$mark" ]; then say WARN "glossary never synced with the PRD: run /glossary sync"
+    elif [ "$mark" != "$fp" ]; then say WARN "PRD changed since the glossary was last synced with it: run /glossary sync"
+    else say PASS "glossary synced with the current PRD"; fi
+    [ "$n" -eq 0 ] && [ -n "$mark" ] && [ "$mark" = "$fp" ] && say PASS "no domain terms (confirmed by the last PRD sync)"
+  fi
+
+  # Unused terms and stale code names (needs git).
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    local unused=() stale=() c
+    while IFS=$'\t' read -r ln cells term codes; do
+      [ -n "$term" ] || continue
+      term=$(sed -E 's/\*\*//g' <<<"$term")
+      mapfile -t names < <(grep -oE '`[^`]+`' <<<"$codes" | tr -d '`')
+      for c in "${names[@]}"; do in_repo "$c" -w || stale+=("$c ($term)"); done
+      if [ ${#names[@]} -eq 0 ]; then in_repo "$term" "-w -i" || unused+=("$term"); fi
+    done < <(rows)
+    [ ${#unused[@]} -eq 0 ] && say PASS "every term is used outside the glossary" \
+      || say WARN "terms used nowhere outside the glossary and task log: $(IFS=,; echo "${unused[*]}" | sed 's/,/, /g') (/cleanup G1)"
+    [ ${#stale[@]} -eq 0 ] && say PASS "every listed code name exists" \
+      || say WARN "code names not found in the repo: $(IFS=,; echo "${stale[*]}" | sed 's/,/, /g') (fix the row or /cleanup G1)"
+  fi
+
+  # Tasks past implementation whose spec terms never reached the glossary.
+  shopt -s nullglob
+  local late=() t d st
+  for t in docs/tasks/*/task.md; do
+    d=$(dirname "$t"); st=$(sed -n 's/^status:[[:space:]]*//p' "$t" | head -1 | awk '{print $1}')
+    [[ "$st" =~ ^($LATE)$ ]] && [ -f "$d/spec.md" ] || continue
+    mapfile -t miss < <(missing_terms "$d/spec.md")
+    [ ${#miss[@]} -eq 0 ] || late+=("$(basename "$d"): $(IFS=,; echo "${miss[*]}" | sed 's/,/, /g')")
+  done
+  [ ${#late[@]} -eq 0 ] && say PASS "terms of implemented tasks are in the glossary" \
+    || say WARN "implemented tasks whose spec terms are missing from the glossary: $(printf '%s; ' "${late[@]}" | sed 's/; $//')"
+}
+
+stamp() {
+  [ -f "$G" ] || { echo "error: $G not found" >&2; exit 2; }
+  [ -f "$PRD" ] && ! grep -q 'PRD:TEMPLATE' "$PRD" || { echo "error: $PRD missing or still the template" >&2; exit 2; }
+  local line tmp; line="<!-- GLOSSARY:PRD-SYNC $(prd_fp) $(date +%F) -->"; tmp=$(mktemp)
+  if grep -q 'GLOSSARY:PRD-SYNC' "$G"; then
+    awk -v l="$line" '/GLOSSARY:PRD-SYNC/ { print l; next } { print }' "$G" > "$tmp"
+  else
+    awk -v l="$line" '!done && /^\|[[:space:]]*Term[[:space:]]*\|/ { print l; print ""; done=1 } { print }' "$G" > "$tmp"
+  fi
+  cat "$tmp" > "$G"; rm -f "$tmp"
+  echo "glossary: stamped with PRD fingerprint $(prd_fp)"
+}
+
+case "${1:-}" in
+  check)
+    shift
+    if [ "${1:-}" = "--quiet" ]; then quiet=true; shift; fi
+    if [ -n "${1:-}" ]; then check_task "$1"; else check_project; fi
+    [ "$nfail" -eq 0 ] ;;
+  terms) [ -f "$G" ] && rows | cut -f3,4 | sed -E "s/\*\*//g; s/\t[[:space:]]*/\t/; s/[[:space:]]+$//" ;;
+  stamp) stamp ;;
+  *) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2 ;;
+esac

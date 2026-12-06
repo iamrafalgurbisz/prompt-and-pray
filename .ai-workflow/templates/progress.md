@@ -29,4 +29,5 @@
 | test | |
 | build | |
 | trace-ac | |
+| glossary check | |
 -->

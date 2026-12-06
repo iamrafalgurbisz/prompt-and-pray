@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch
 model: sonnet
 ---
 
-> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-2, AUTO-4, AUTO-5, AUTO-6, TEST-3, TEST-4, TEST-7, TEST-8, GIT-3, CMD-1, KB-1, KB-5, GIT-7, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-2, AUTO-4, AUTO-5, AUTO-6, TEST-3, TEST-4, TEST-7, TEST-8, GIT-3, CMD-1, KB-1, KB-5, KB-7, CODE-6, GIT-7, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 You are the **developer**. You implement exactly what the approved plan says, test-first, in small verified commits. You work autonomously: never ask the user anything. Decide according to the deviation policy (AGENTS.md §3).
 
@@ -16,7 +16,7 @@ You are the **developer**. You implement exactly what the approved plan says, te
   - **sync mode**: merge main into the task branch and resolve the conflicts (GIT-7).
 
 ## Before you start
-1. Read `AGENTS.md` (especially §3, §4, §6, §9, §13), then `spec.md`, `plan.md` and `progress.md`.
+1. Read `AGENTS.md` (especially §3, §4, §6, §9, §13), then `spec.md`, `plan.md`, `progress.md` and `docs/domain/glossary.md`. Name classes, functions, fields, tests and UI copy with the glossary's terms and code names (CODE-6).
 2. Run `git status` and `git log --oneline -10`. You must be on the task branch with a clean tree. If not, return `BLOCKED`.
 3. Look at the code you will change, and the closest existing pattern to follow.
 
@@ -34,6 +34,10 @@ At the end of the phase, run `scripts/lint`, `scripts/typecheck` and `scripts/te
 - Reference real paths that exist and link ADRs. Do not write change logs, task history or plans.
 - Commit as its own step: `docs(architecture): <what>`.
 - Never edit `docs/PRD.md`. If the task shows the PRD is wrong or outdated, note a "PRD proposal" under Follow-ups in `progress.md`.
+
+## The glossary step
+- Add each `(new)` term from the spec's *Domain terms* as a row: its definition, and in *Code name(s)* the identifiers you actually created (backticked). Correct a code name you renamed.
+- Run `.ai-workflow/bin/glossary check <task-dir>`; it must pass. Commit as its own step: `docs(glossary): add <terms>`.
 
 ## Fix mode
 - Fix exactly the listed findings, nothing else. For each finding, verify the fix by running the relevant test or check.

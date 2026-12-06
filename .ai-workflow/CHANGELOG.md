@@ -4,6 +4,15 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.6.0 — 2026-12-06
+- **Glossary kept current everywhere, not only in `/task`** (KB-7, CODE-6):
+  - New `.ai-workflow/bin/glossary`: `check` (row format, duplicates, PRD changed since the last sync, terms used nowhere, code names that no longer exist, implemented tasks whose spec terms never reached the glossary), `check <task>` (every term in the spec's *Domain terms* is in the glossary), `terms`, `stamp` (records the PRD fingerprint).
+  - New **`/glossary`** skill: `sync` after a PRD change, `check`, `add`.
+  - `/bootstrap` seeds the glossary from the PRD; `/backlog add` names items with glossary terms and notes new ones; `/backlog check` runs the glossary sync when the PRD changed; `/cleanup` uses the check's findings (G1–G4).
+  - In `/task`: the researcher, architect, developer and both reviewers read the glossary; specs list domain terms in a checkable format (`- Term` / `- Term (new) — definition`); new terms get a plan step; verification runs `glossary check <task>`, which is part of the Definition of Done (DOD-1).
+  - `/healthcheck` reports every glossary finding under KB-7; the session start reminds you when the glossary needs attention.
+- Projects updating from 1.5.0: the glossary has no PRD sync marker yet, so healthcheck warns once. Run `/glossary sync`.
+
 ## 1.5.0 — 2026-12-06
 - **Task dependencies** (FLOW-10): `depends_on` in backlog items and tasks; planning waits for the dependency's approved plan, implementation for its merge. New status `waiting`; enforced by `.ai-workflow/bin/deps` and the task-gate hook (`/task B-n`, `/resume`).
 - **Contracts** (FLOW-11): specs declare "Contracts provided" (`C-n`, exact definitions, frozen at approval); consumers list `consumes` with pinned fingerprints; a changed contract blocks the consumer.

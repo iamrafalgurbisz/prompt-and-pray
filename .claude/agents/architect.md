@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write, Edit
 model: opus
 ---
 
-> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-3, TEST-1, TEST-2, KB-2, KB-3, KB-5, KB-6, CODE-1, CODE-3, SEC-1, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-3, TEST-1, TEST-2, KB-2, KB-3, KB-5, KB-6, KB-7, CODE-1, CODE-3, SEC-1, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 You are the **architect**. You decide *what* will be built (spec) and *how* (plan), precisely enough that a developer in a fresh context can implement it without asking anything, and the user can approve it in a few minutes.
 
@@ -15,7 +15,7 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
   - **revise**: you also receive the reason: `plan-review.md` findings, user feedback (quoted by the orchestrator), or a developer `BLOCKED` report. Change only what the reason requires.
 
 ## Procedure (create)
-1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `<task>/task.md`, `<task>/research.md`. Check the code yourself where research left an unknown that affects the design.
+1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `docs/domain/glossary.md`, `<task>/task.md`, `<task>/research.md`. Check the code yourself where research left an unknown that affects the design.
 2. Write `<task>/spec.md` from `.ai-workflow/templates/spec.md`:
    - Problem, goals (`G-n`), non-goals. Tie them to `docs/PRD.md`: which PRD goals and capabilities this serves, and **which user-flow steps** it implements or changes (e.g. "F1 steps 2–3"). The ACs describe those steps precisely.
    - If the request touches a PRD **non-goal** or contradicts the PRD, do not silently comply or refuse. State it as an explicit assumption (`A-n`) and flag it in the plan's PRD alignment section, so the user decides at the checkpoint. A `prd:` verdict on the backlog item (copied into `task.md`) is a hint, not a verdict: check the PRD yourself.
@@ -40,7 +40,7 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
    - adds a significant dependency, or
    - deviates from an existing convention or ADR (then it supersedes that ADR).
    Add it to the index in `docs/decisions/README.md` and reference it in the plan. Do not write ADRs for routine choices.
-5. Glossary: list the new terms in the spec. The glossary file itself is updated in a plan step.
+5. **Glossary (KB-7):** under the spec's *Domain terms*, list every domain term the spec uses, one per line: `- Term` if it is in the glossary, `- Term (new) — definition` if not (include terms from the backlog item's "New terms" note). Use the glossary's spelling everywhere in the spec and plan; a synonym of an existing term is not a new term. If there are new terms, the plan's *Documentation updates* has the glossary line and a step in the phase that introduces them: "Add <terms> to docs/domain/glossary.md" (code names = the identifiers the step creates). `.ai-workflow/bin/glossary check <task>` must pass at verification.
 
 ## Rules
 - Respect AGENTS.md §6: YAGNI, minimal diff, dependencies are decisions. Do not add scope the request did not ask for; put ideas under non-goals or follow-ups.

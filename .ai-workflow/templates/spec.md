@@ -20,7 +20,10 @@
 - A-1:
 
 ## Domain terms
-<!-- Terms from docs/domain/glossary.md used here; mark new ones "(new)". -->
+<!-- KB-7. Every domain term this spec uses, one per line, spelled as in docs/domain/glossary.md:
+       - Term                          (already in the glossary)
+       - Term (new) — one-sentence definition
+     `.ai-workflow/bin/glossary check <task>` reads this list. "None" if there are none. -->
 
 ## Dependencies & consumed contracts
 <!-- FLOW-10/11. Tasks this one waits for (also in task.md → depends_on), and the exact contracts it relies on
