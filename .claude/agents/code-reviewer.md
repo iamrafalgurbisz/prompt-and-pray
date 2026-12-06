@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Independent self-review of a task's diff against its approved spec and plan - conformance, AC-to-test traceability, scope, correctness, quality rules. Writes review.md with severity-graded findings; never edits code. Use only when the orchestrator delegates the review stage.
 tools: Read, Grep, Glob, Bash, Write
-model: opus
+model: sonnet
 ---
 
 > **Implements AGENTS.md rules:** ROLE-2, ROLE-3, TEST-2, TEST-3, TEST-5, TEST-6, TEST-9, CODE-1, CODE-2, CODE-3, CODE-4, CODE-5, CODE-6, CODE-7, KB-5, KB-7, DOD-1, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.

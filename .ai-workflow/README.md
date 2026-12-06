@@ -164,7 +164,16 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 
 ## Customizing
 
-- **Models per agent:** the `model:` field in `.claude/agents/*.md`. Defaults: opus for the architect and reviewers (judgment), sonnet for the researcher and developer (volume).
+- **Models (budget setup):** each agent's `model:` field in `.claude/agents/*.md`, and `"model"` in `.claude/settings.json` for the main session (orchestrator).
+  | Role | Model | Why |
+  |---|---|---|
+  | main session | sonnet | follows the `/task` procedure; its context grows over the whole task |
+  | researcher | haiku | reads the most; the architect catches gaps in research |
+  | architect | opus | every later stage builds on the plan |
+  | plan-reviewer, code-reviewer, developer | sonnet | checked by later stages, tests and you |
+  | security-reviewer | opus | runs rarely; a miss is costly |
+
+  For design or open-ended sessions, switch with `/model opus`. To change the main-session default for yourself, set `"model"` in `.claude/settings.local.json` (personal, kept by `/update`). Watch `/metrics`: if "PR merged without your change requests" drops, move the main session back to opus; if the first-pass rates for verification or code review drop, move the developer or code-reviewer up.
 - **Loop limits** (plan revisions, fix rounds, review rounds): `.claude/skills/task/SKILL.md`.
 - **Deviation policy, test policy, quality rules:** AGENTS.md §3, §4, §6 (in the starter repository; per project, override them in §13).
 - **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.

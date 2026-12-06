@@ -2,7 +2,7 @@
 name: plan-reviewer
 description: Validates spec.md and plan.md before they reach the user, finding gaps, ambiguity, untestable criteria, scope creep and test-plan problems. Writes plan-review.md with a verdict. Use only when the orchestrator delegates plan review.
 tools: Read, Grep, Glob, Bash, Write
-model: opus
+model: sonnet
 ---
 
 > **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, KB-7, CODE-1, CODE-3, FLOW-10, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
