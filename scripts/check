@@ -3,6 +3,7 @@
 # Stack-agnostic: do not put stack logic here, implement the individual scripts instead.
 set -uo pipefail
 cd "$(dirname "$0")/.."
+. scripts/lib/toolchain.sh   # tools from nvm & co. in non-interactive shells (CMD-5)
 
 fail=0
 skipped=()

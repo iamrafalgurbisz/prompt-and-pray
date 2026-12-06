@@ -4,6 +4,13 @@ set -uo pipefail
 root=${CLAUDE_PROJECT_DIR:-$(pwd)}
 cd "$root" 2>/dev/null || exit 0
 
+# CMD-5: give every later Bash call (orchestrator and subagents) the toolchain PATH that
+# non-interactive shells miss (nvm & co. are only loaded by ~/.bashrc).
+if [ -n "${CLAUDE_ENV_FILE:-}" ] && [ -f scripts/lib/toolchain.sh ]; then
+  tc_path=$( . scripts/lib/toolchain.sh >/dev/null 2>&1; printf '%s' "$PATH" )
+  [ -n "$tc_path" ] && printf 'export PATH=%q\n' "$tc_path" >> "$CLAUDE_ENV_FILE"
+fi
+
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "not a git repo")
 
 echo "## Workflow context (from .claude/hooks/session-start.sh)"

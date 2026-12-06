@@ -127,10 +127,12 @@ for s in format lint typecheck test-fast test build check; do
   if [ ! -f "$f" ]; then out FAIL CMD-3 "$f missing"; continue; fi
   [ -x "$f" ] || { out FAIL CMD-3 "$f not executable (chmod +x)"; continue; }
   bash -n "$f" 2>/dev/null || { out FAIL CMD-3 "$f has a syntax error"; continue; }
+  grep -q 'scripts/lib/toolchain.sh' "$f" || out WARN CMD-5 "$f does not source scripts/lib/toolchain.sh: tools from nvm & co. may be missing in agents' shells (add '. scripts/lib/toolchain.sh' after its cd line)"
   if grep -q NOT_CONFIGURED "$f"; then
     $upstream && out PASS CMD-3 "$f stub (correct for the starter)" || out WARN CMD-3 "$f not configured (run /bootstrap)"
   else out PASS CMD-3 "$f ready"; fi
 done
+[ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /update)"
 for t in preflight healthcheck new-task task-event metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary sync; do
   [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /update)"
 done

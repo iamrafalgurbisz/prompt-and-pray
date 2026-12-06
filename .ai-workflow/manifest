@@ -38,6 +38,7 @@ managed  .claude/skills/board/*
 managed  .claude/skills/glossary/*
 managed  .claude/hooks/*
 managed  scripts/check
+managed  scripts/lib/toolchain.sh
 
 block    AGENTS.md
 

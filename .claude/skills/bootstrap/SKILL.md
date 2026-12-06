@@ -44,15 +44,15 @@ Also list any packages and config files you will add.
 
 ## 3. Implement (branch `chore/bootstrap`)
 1. If on `main`, run `git switch -c chore/bootstrap` (an empty repo first needs an initial commit by the user: tell them).
-2. Install the tools and add their config, keeping config minimal.
+2. Install the tools and add their config, keeping config minimal. Pin the toolchain version in the stack's version file (`.nvmrc`, `.python-version`, `rust-toolchain.toml`, …) so scripts, agents and CI all use the same version (CMD-5).
 3. Implement each `scripts/*` and keep its contract (AGENTS.md §9):
    - remove the `NOT_CONFIGURED` marker line
-   - keep `set -euo pipefail` and `cd "$(dirname "$0")/.."`
+   - keep `set -euo pipefail`, `cd "$(dirname "$0")/.."` and the `. scripts/lib/toolchain.sh` line (CMD-5). If the stack's tools come from a version manager it does not cover, add that setup to the scripts themselves, not to `~/.bashrc`.
    - `format` with file args formats only those files (used by the post-edit hook; must be fast and quiet on success). With `--check` it only verifies.
    - `test-fast` with paths runs only those; without paths, runs all fast tests. It excludes slow tests.
    - A script that genuinely does not apply prints `SKIP: not applicable (<reason>)` and exits 0, without the marker.
    - Every script must exit 0 on a fresh project with no source or tests yet (for example, "no tests found" counts as success).
-4. **Verify**: run every script plus `scripts/check`, and show their output. Fix until they pass.
+4. **Verify**: run every script plus `scripts/check`, and show their output. Fix until they pass. Then run it the way agents and CI do, without your interactive shell setup (CMD-5): `env -i HOME="$HOME" PATH=/usr/local/bin:/usr/bin:/bin bash --noprofile --norc -c scripts/check`. It must pass too; a "command not found" here means the toolchain is not reachable from `scripts/lib/toolchain.sh`.
 5. Replace the `BOOTSTRAP:SETUP` line in `.github/workflows/check.yml` with toolchain setup, a dependency cache and install steps. Pin actions to major versions.
 6. Extend `.gitignore` for the stack (build output, dependency directories, caches, coverage).
 7. Replace the body of the **Stack & commands** section of AGENTS.md (keep the heading) with:

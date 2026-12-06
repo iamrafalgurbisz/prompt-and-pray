@@ -65,7 +65,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
+| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check`, `scripts/lib/toolchain.sh` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
 | `.claude/settings.json` | both | merged: upstream entries updated, your added permissions and hooks kept |
 | `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own skills, README) | project | never touched |
@@ -122,7 +122,7 @@ AGENTS.md                         THE rulebook: §1–§11 workflow rules with I
     post-edit-format.sh           runs scripts/format on each edited file (no-op until bootstrapped)
     session-start.sh              injects branch, active tasks, bootstrap, glossary and cleanup reminders
     task-gate.sh                  blocks a /task prompt while preflight fails (FLOW-2)
-scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
+scripts/                          commands contract: format lint typecheck test-fast test build (project) + check, lib/toolchain.sh (starter)
 docs/
   PRD.md                          product requirements (required, written by the user via /bootstrap)
   architecture.md                 current architecture (starts empty, updated by agents in each task)
