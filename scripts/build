@@ -4,4 +4,5 @@
 # and removes this marker line.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+. scripts/lib/toolchain.sh   # tools from nvm & co. in non-interactive shells (CMD-5)
 echo "SKIP: scripts/build not configured (run /bootstrap)"

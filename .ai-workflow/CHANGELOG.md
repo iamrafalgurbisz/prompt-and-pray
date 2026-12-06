@@ -4,6 +4,13 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.8.0 — 2026-12-06
+- **Tools are found in agents' shells** (new rule CMD-5): agents and CI run non-interactive shells that never read `~/.bashrc`, so tools installed through nvm (and similar) were missing: `pnpm: command not found` in research and in the first `scripts/check`. New starter-managed `scripts/lib/toolchain.sh` loads nvm (honouring `.nvmrc`), fnm, volta, pnpm home, mise, asdf, pyenv, cargo and `~/.local/bin` when the shell did not.
+  - Every `scripts/*` sources it; the session-start hook writes the same PATH to `CLAUDE_ENV_FILE`, so agents' own commands (e.g. in research) find the tools too.
+  - `/bootstrap` keeps the line in the scripts it writes and verifies `scripts/check` in a clean environment (`env -i … bash --noprofile --norc`).
+  - `/healthcheck` warns about scripts that do not source it.
+- Projects updating from 1.7.0: `scripts/check` is updated automatically, but your own `scripts/*` are not (they are project-owned). Add `. scripts/lib/toolchain.sh` after the `cd "$(dirname "$0")/.."` line in each; healthcheck lists the ones missing it.
+
 ## 1.7.0 — 2026-12-06
 - **Worktrees are automatic** (GIT-2): you no longer run `.ai-workflow/bin/worktree` yourself or open a new session. When `/task` starts in a busy folder (another task's unfinished branch, or uncommitted changes), it creates the worktree `../<repo>--<slug>` on branch `<type>/<slug>` and moves the session into it (Claude Code's `EnterWorktree`). The other task and your uncommitted changes stay untouched.
 - The task-gate hook no longer blocks `/task` in a busy folder; it adds a GIT-2 note to Claude's context instead. `/task` also stops asking what to do with uncommitted changes.
