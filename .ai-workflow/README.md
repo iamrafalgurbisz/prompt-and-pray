@@ -88,6 +88,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
 | `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
+| `/triage [--all \| #N …]` | Check open issues against the PRD (goal/flow served, non-goal conflicts, missing info); labels and comments only after you confirm |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
@@ -187,4 +188,16 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 | Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
 
 Each PR report also contains that task's metrics block.
+
+## PRD, specs and GitHub issues
+
+| | `docs/PRD.md` | GitHub issue | `spec.md` |
+|---|---|---|---|
+| Level | Product: why, for whom, which flows | One request in the backlog | Contract for one task: ACs, assumptions, tests |
+| Owner | You (agents never edit it) | Anyone | Architect; you approve it |
+
+- **`/triage`** checks the backlog against the PRD and labels issues `prd:fits` (+ `prd:F-n`), `prd:non-goal`, `prd:breaks-flow`, `prd:outside` or `prd:needs-info` after you confirm (KB-11).
+- **`/task #N`** copies the issue verbatim into `task.md`; the spec turns it into ACs linked to PRD goals and flow steps; conflicts with the PRD become assumptions you confirm.
+- **The issue mirrors progress** (GIT-7): a comment when the plan is ready, when the task is blocked, and when the PR opens; `Closes #N` closes it on merge.
+- **Follow-ups you tick** in the PR report become new issues (AUTO-6), each linking back to the task.
 

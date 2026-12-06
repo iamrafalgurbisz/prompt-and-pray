@@ -33,6 +33,7 @@ managed  .claude/skills/adr/*
 managed  .claude/skills/update/*
 managed  .claude/skills/healthcheck/*
 managed  .claude/skills/metrics/*
+managed  .claude/skills/triage/*
 managed  .claude/hooks/*
 managed  scripts/check
 managed  .github/ISSUE_TEMPLATE/task.md

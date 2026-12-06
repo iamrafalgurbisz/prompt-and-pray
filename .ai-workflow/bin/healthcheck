@@ -188,7 +188,7 @@ for a in researcher architect plan-reviewer developer code-reviewer security-rev
   [ -f "$f" ] && grep -q "^name: $a$" "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
 done
 out PASS ROLE-2 "agents checked"
-for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics; do
+for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics triage; do
   [ -f ".claude/skills/$k/SKILL.md" ] || out FAIL ROLE-1 "skill missing: /$k"
 done
 out PASS ROLE-1 "skills checked"

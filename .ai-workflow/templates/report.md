@@ -50,7 +50,8 @@ None
 None
 
 ## Follow-ups
-<!-- Out-of-scope findings for future tasks. -->
+<!-- Out-of-scope findings (AUTO-6). Tick the ones that should become GitHub issues; /address-review (or /cleanup after merge) files them. -->
+- [ ] <title> — <one-sentence why, with evidence>
 
 ## Maintenance
 <!-- Output of .ai-workflow/bin/cleanup-check if due; otherwise omit. -->

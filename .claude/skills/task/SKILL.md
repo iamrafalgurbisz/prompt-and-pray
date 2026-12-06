@@ -5,7 +5,7 @@ argument-hint: "<task description> | #<issue-number> | <issue URL>"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, GIT-7, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -19,14 +19,15 @@ Request: `$ARGUMENTS`
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
 - Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
-- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked`. `started` is written by `new-task`. Never write `events.log` by hand.
+- **Issue mirror (GIT-7):** if the task has an `issue:`, post `gh issue comment <n> --body-file -` at three moments: plan ready, blocked, PR opened. Formats are given in the stages below. Never post anything else to the issue between the checkpoints. Without `gh` or a remote, skip silently and note it in the report.
+- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked`; for an issue task also comment `🤖 Blocked: <reason in one sentence>. Waiting for a decision.` `started` is written by `new-task`. Never write `events.log` by hand.
 
 ---
 
 ## Stage 0: Intake
 0. Run `.ai-workflow/bin/preflight`. If it fails, show its reasons, tell the user to run `/bootstrap` (it creates the PRD together with the stack), and **stop**. Do not offer to skip this.
 1. Parse the request:
-   - `#N` or an issue URL: run `gh issue view N --json number,title,body,labels,comments,url`. Source = the issue.
+   - `#N` or an issue URL: run `gh issue view N --json number,title,body,labels,comments,url`. Source = the issue, including its labels (`prd:` labels come from `/triage`).
    - free text: source = chat.
    - empty: ask the user what the task is and stop.
 2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
@@ -68,7 +69,16 @@ Open points: <if any left from plan review>
 Files: spec.md · plan.md · research.md
 → /approve to start implementation, or tell me what to change.
 ```
-Record `plan_ready`, then **stop and wait**.
+Record `plan_ready`. For an issue task, comment on the issue:
+```
+🤖 Plan ready for review (task `<slug>`, branch `<branch>`)
+Approach: <2–3 sentences>
+Acceptance criteria: AC-1 …, AC-2 …
+PRD: serves <G-/C- ids> · flow steps <F-n>; conflicts: <none | list>
+Assumptions to confirm: A-1 …
+Waiting for plan approval.
+```
+Then **stop and wait**.
 
 - **Feedback**: record `plan_feedback`, then delegate to **architect** (mode revise, reason: the user's feedback quoted verbatim). Re-run plan review if ACs, the test plan or the architecture changed. Present again.
 - **Approval** (`/approve`, or explicit approval in words such as "approve", "ok, go", "zatwierdzam"):
@@ -109,16 +119,16 @@ On failure: delegate to a **fresh developer** (mode fix, findings = the failure 
    - manual test steps a human can follow
    - **proposed lessons learned**: at most 3. A lesson must be a reusable rule that would have prevented a real problem or rework in this task, phrased as an imperative one-liner with its evidence. Skip anything task-specific or already in AGENTS.md. "None" is a fine answer.
    - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
-   - follow-ups, and the cleanup-check line if it says it is due.
+   - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
 4. Push: `git push -u origin <branch>`.
-5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, record `pr_opened`, and commit and push both.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, record `pr_opened`, and commit and push both. For an issue task, comment `🤖 PR ready for review: <url>` on the issue.
    - No remote, or `gh` is not authenticated: skip the PR and tell the user which branch is ready and what to run.
 
 ## Stage 9: Handoff (⛔ Checkpoint 2)
 Tell the user, in their language:
 - the PR link, with a 2–3 sentence summary
 - what deserves their attention: deviations, assumptions, open minor findings, risks
-- "Tick the lessons you approve in the PR description (or tell me), comment on the PR, then run `/address-review`."
+- "Tick the lessons you approve and the follow-ups that should become issues in the PR description (or tell me), comment on the PR, then run `/address-review`."
 
 Stop. The user reviews and merges. Agents never merge.

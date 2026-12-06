@@ -5,7 +5,7 @@ argument-hint: "[optional focus: adr | lessons | tasks | glossary]"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-9, KB-10, SAFE-4. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-9, KB-10, SAFE-4, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS` (empty means all areas)
 
@@ -19,7 +19,7 @@ Goal: keep the context that agents read **small, current and non-contradictory**
 ## 1. Task log (`docs/tasks/`)
 | Criterion | Action |
 |---|---|
-| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
+| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If its `report.md` has ticked follow-ups without `→ #<issue>`, file them first (as in `/address-review` §4b). If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
 | T2: PR closed without merge, or the task was abandoned (status unchanged for 30+ days and no open PR) | Same as T1, outcome "abandoned: <reason>" |
 | T3: in progress (any other status) | Do not touch |
 

@@ -8,6 +8,9 @@ labels: []
 ## Goal
 <!-- What should be possible or different when this is done, and for whom. -->
 
+## PRD link (optional)
+<!-- Goal, capability or flow step from docs/PRD.md this serves, e.g. F-2 step 3. /triage fills this in as a label. -->
+
 ## Context
 <!-- Background, links, screenshots, related issues/ADRs. -->
 

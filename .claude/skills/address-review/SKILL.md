@@ -5,7 +5,7 @@ argument-hint: "[PR number]"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS`
 
@@ -38,6 +38,12 @@ Approved lessons are:
 - `lesson` comments from the user.
 
 For each one, append to AGENTS.md "Project rules & lessons learned": `- L-NNN: <rule> (<slug>, YYYY-MM-DD)`, where NNN = highest existing + 1. Before adding, check the existing project rules in AGENTS.md and the workflow rules (§1–§11). If the rule duplicates or conflicts with an existing one, merge it into that rule instead and say so. Commit with `docs(agents): add lessons from <slug>`. In `report.md`, change applied items to `- [x] ~~…~~ applied as L-NNN`.
+
+## 4b. Follow-ups → issues (AUTO-6)
+For each `- [x]` item under "Follow-ups" in the PR body that has no issue yet:
+1. `gh issue create --title "<title>" --body-file -` using the structure of `.github/ISSUE_TEMPLATE/task.md`: Goal, Context (`Found during task <slug>, PR #<n>`, the evidence), and the PRD goal or flow it relates to, if any.
+2. In `report.md`, change the item to `- [x] <title> → #<issue>`.
+Unticked follow-ups stay as they are. Never create issues the user did not tick.
 
 ## 5. Update the PR
 1. Update `report.md`: add a "Review round N" section listing what changed and the new verification and review results. Commit and push.

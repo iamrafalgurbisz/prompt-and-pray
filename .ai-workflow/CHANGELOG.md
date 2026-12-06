@@ -4,6 +4,12 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.4.0 — 2026-12-06
+- **Issue mirror** (GIT-7): issue tasks get a comment when the plan is ready, when blocked, and when the PR opens.
+- **`/triage`** (KB-11): checks open issues against the PRD (goal/capability/flow served, non-goal or flow conflicts, missing info) and labels/comments only after confirmation.
+- **Follow-ups → issues** (AUTO-6): follow-ups are checkboxes in the report; ticked ones are filed as issues by `/address-review`, or by `/cleanup` once the PR is merged.
+- Issue template gains a "PRD link" section.
+
 ## 1.3.0 — 2026-12-06
 - **Workflow metrics** (FLOW-7): `/metrics` and `.ai-workflow/bin/metrics` derive flow times, first-pass rates, rework, escaped defects and size from artifacts, `events.log`, git and GitHub. No self-reported numbers. Every PR report includes the task's metrics.
 - **Events** (FLOW-6): `.ai-workflow/bin/task-event` appends timestamped events to `<task>/events.log`. The orchestrator records them at each checkpoint, phase, block and PR. `new-task` records `started`.

@@ -55,7 +55,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **AUTO-3** Before approval, unknowns are not questions either. The architect records them in the spec as assumptions (`A-n`) with a chosen default, and the user confirms them at the checkpoint. 📋 👁
 - **AUTO-4** **Minor deviations:** decide yourself, log them in `progress.md → Deviations`, and surface them in the report. Minor means internal naming, file placement within planned modules, helpers, private signatures, step order within a phase, or fixing a defect in code you are already changing without changing planned behavior. 📋 👁
 - **AUTO-5** **Major deviations: stop.** Set status `blocked` and return `BLOCKED`; the architect revises the plan and the user re-approves it. Major means any change to ACs or scope, a public API, contract, schema or migration not in the plan, a new dependency not in the plan, an architecture different from the plan or against an Accepted ADR, dropping, weakening or adding tests outside the test plan, an unflagged security-sensitive change, or the same step failing after 3 genuine attempts. 📋 👁
-- **AUTO-6** Out-of-scope findings (bugs, debt, ideas) go to "Follow-ups" in the report. Never fix them silently. 👁
+- **AUTO-6** Out-of-scope findings (bugs, debt, ideas) go to "Follow-ups" in the report as checkboxes. Never fix them silently. Follow-ups the user ticks become GitHub issues (`/address-review`, or `/cleanup` once the PR is merged), each linking back to its task. 📋 👁
 
 ## 4. Testing: BDD with traceability
 
@@ -78,6 +78,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **GIT-4** Never force push, skip git hooks (`--no-verify`), rewrite pushed history, or delete other people's branches. ⚙ guard-bash
 - **GIT-5** Agents never merge PRs. ⚙ guard-bash · 🔒 deny `gh pr merge`
 - **GIT-6** The orchestrator opens the PR with `report.md` as the body, a Conventional Commit title, and `Closes #<n>` for issue tasks. 📋
+- **GIT-7** For an issue task, the issue mirrors progress: the orchestrator comments on it when the plan is ready (approach, ACs, PRD link, assumptions), when the task gets blocked, and when the PR opens. Comments are summaries only: no secrets, no internal paths beyond the repo, no full artifacts. 📋
 
 ## 6. Code quality
 
@@ -100,6 +101,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **KB-7** `docs/domain/glossary.md` is the source of names (CODE-6). 👁
 - **KB-8** The task log is `docs/tasks/` (active) plus `docs/tasks/archive/` and `docs/tasks/HISTORY.md`. Read HISTORY.md first, and archived tasks only when relevant. 📋
 - **KB-9** Lessons learned are proposed in the PR report and added to §13 only after user approval (a ticked checkbox or an explicit instruction). 📋
+- **KB-11** `/triage` checks open issues against the PRD: the goal, capability or flow each one serves, conflicts with non-goals, and missing information. It proposes `prd:` labels and comments, and applies them only after the user confirms. Issues that keep pushing against the PRD become "Proposed PRD changes", never PRD edits. 📋
 - **KB-10** Knowledge-base maintenance is `/cleanup`, run manually, using objective criteria only, delivered as a PR. The report suggests it when `.ai-workflow/bin/cleanup-check` says it is due. 🧪
 
 ## 8. Definition of Done
