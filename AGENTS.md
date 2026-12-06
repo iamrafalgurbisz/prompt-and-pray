@@ -78,7 +78,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 ## 5. Git & pull requests
 
 - **GIT-1** Never commit to `main`/`master`. Use one branch per task, `<type>/<slug>`, where type is one of `feat fix refactor perf chore docs test`. ⚙ guard-bash
-- **GIT-2** Parallel work uses one git worktree per task (`.ai-workflow/bin/worktree <type>/<slug>`) and one Claude Code session per worktree. A worktree with an unfinished task cannot start another. ⚙ task-gate · 🧪
+- **GIT-2** One unfinished task per worktree. When `/task` starts in a busy folder (another task's branch or uncommitted changes), it creates a worktree for the new task (`.ai-workflow/bin/worktree <type>/<slug>`) and moves the session there; the user never has to set one up by hand. ⚙ task-gate (detects) · 🧪 · 📋
 - **GIT-3** Commits are atomic, one per plan step, in Conventional Commits format `type(scope): summary` (imperative, ≤ 72 chars). The body explains *why*; the footer has `Task: <slug>`. 👁
 - **GIT-4** Never force push, skip git hooks (`--no-verify`), rewrite pushed history, or delete other people's branches. ⚙ guard-bash
 - **GIT-5** Agents never merge PRs. ⚙ guard-bash · 🔒 deny `gh pr merge`

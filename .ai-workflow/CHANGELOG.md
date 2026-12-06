@@ -4,6 +4,11 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.7.0 — 2026-12-06
+- **Worktrees are automatic** (GIT-2): you no longer run `.ai-workflow/bin/worktree` yourself or open a new session. When `/task` starts in a busy folder (another task's unfinished branch, or uncommitted changes), it creates the worktree `../<repo>--<slug>` on branch `<type>/<slug>` and moves the session into it (Claude Code's `EnterWorktree`). The other task and your uncommitted changes stay untouched.
+- The task-gate hook no longer blocks `/task` in a busy folder; it adds a GIT-2 note to Claude's context instead. `/task` also stops asking what to do with uncommitted changes.
+- If the Claude Code version has no `EnterWorktree`, `/task` creates the worktree and tells you to open Claude Code there (the old behaviour, minus typing the script).
+
 ## 1.6.0 — 2026-12-06
 - **Glossary kept current everywhere, not only in `/task`** (KB-7, CODE-6):
   - New `.ai-workflow/bin/glossary`: `check` (row format, duplicates, PRD changed since the last sync, terms used nowhere, code names that no longer exist, implemented tasks whose spec terms never reached the glossary), `check <task>` (every term in the spec's *Domain terms* is in the glossary), `terms`, `stamp` (records the PRD fingerprint).

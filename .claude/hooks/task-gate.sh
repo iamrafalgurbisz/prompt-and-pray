@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # UserPromptSubmit hook. Blocks (exit 2, reason on stderr):
 #   /task           while preflight fails (FLOW-2)
-#   /task           when this worktree already has an active task (GIT-2: one task per worktree)
 #   /task B-n       while the item's dependencies have no approved plan yet (FLOW-10)
 #   /resume [slug]  for a waiting task whose dependencies are still not satisfied (FLOW-10, FLOW-11)
+# Notes (exit 0, stdout added to Claude's context):
+#   /task           when this worktree already has an active task (GIT-2: /task then runs it in a new worktree)
 set -uo pipefail
 command -v jq >/dev/null 2>&1 || exit 0   # guard-bash already reports missing jq
 
@@ -29,9 +30,9 @@ if [[ "$prompt" =~ ^[[:space:]]*/task([[:space:]]+(.*))?$ ]]; then
       b=$(sed -n 's/^branch:[[:space:]]*//p' "$t" | head -1 | awk '{print $1}')
       s=$(sed -n 's/^status:[[:space:]]*//p' "$t" | head -1 | awk '{print $1}')
       if [ "$b" = "$cur" ] && [ "$s" != done ]; then
-        block "BLOCKED (GIT-2): this worktree is busy with task '$(basename "$(dirname "$t")" | cut -c12-)' (status: $s) on branch $cur." \
-              "Start the new task in its own worktree: .ai-workflow/bin/worktree <type>/<slug>, then open Claude Code there." \
-              "Or, if that task is finished, switch to main first."
+        # Not a block: /task moves the new task into its own worktree (Stage 0). stdout becomes context.
+        echo "NOTE (GIT-2): this folder is busy with task '$(basename "$(dirname "$t")" | cut -c12-)' (status: $s) on branch $cur. Run the new task in its own worktree (/task Stage 0, step 3)."
+        break
       fi
     done
   fi
