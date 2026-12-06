@@ -60,5 +60,6 @@ Also list any packages and config files you will add.
    - project layout conventions, if any are decided
    - extra **security-sensitive paths** for the review trigger (e.g. `src/auth/**`, `migrations/**`)
 8. Propose `permissions.allow` entries in `.claude/settings.json` for the stack's tools (package manager, test runner). This needs the user's confirmation; it is an `ask` path.
-9. Run `.ai-workflow/bin/preflight`. It must PASS.
-10. Commit in logical steps (`docs(prd): …`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.
+9. If there is a GitHub remote, offer to require branches to be up to date before merging (GIT-7), so two parallel PRs are always tested together. This changes repository settings, so do it only after the user agrees: `gh api -X PUT repos/{owner}/{repo}/branches/main/protection` with `required_status_checks.strict=true` and the `check` workflow as the required check. On a plan where this is unavailable, tell the user and skip it.
+10. Run `.ai-workflow/bin/preflight`. It must PASS.
+11. Commit in logical steps (`docs(prd): …`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.

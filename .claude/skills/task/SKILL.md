@@ -5,7 +5,7 @@ argument-hint: "<task description> | B-<n> (backlog item)"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -19,7 +19,7 @@ Request: `$ARGUMENTS`
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
 - Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
-- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand.
+- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `waiting` (note: what it waits for) whenever you set status `waiting`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand.
 
 ---
 
@@ -29,13 +29,13 @@ Request: `$ARGUMENTS`
    - `B-n`: run `.ai-workflow/bin/backlog path B-n` and read the item. Source = the backlog item; its Request, PRD check and Notes become the request. A `prd:` verdict other than `fits` must be flagged by the architect as an assumption (KB-2, KB-3). If the item is not found on this branch, tell the user (it may sit in an unmerged `docs/backlog-*` PR) and stop.
    - free text: source = chat. (To save work for later instead of starting it now, the user runs `/backlog add`.)
    - empty: ask the user what the task is and stop.
-2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
+2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). If the user says the work must wait for another task ("after X", "once B-3 is done"), note it for `depends_on`. Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
 3. Preflight git:
    - `git status --porcelain` must be empty. If it is not, ask the user how to proceed (commit, stash, or work in a worktree) and stop.
    - If on `main`/`master`: `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
    - If already on a fresh branch or worktree created for this task (`.ai-workflow/bin/worktree`), use it.
    - If on another task's branch: stop and suggest a worktree or switching branches.
-4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, and `fixes:` if it applies. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
+4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
 5. Tell the user in one line: task folder, branch, "starting research".
 
 ## Stage 1: Research (`status: research`)
@@ -43,12 +43,15 @@ Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads
 → Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the architect will reflect it as an assumption or non-goal.
 
 ## Stage 2: Spec & plan (`status: planning`)
-Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create."
+0. **Plan gate (FLOW-10):** if `depends_on` is set, run `.ai-workflow/bin/deps <dir> --stage plan`. If it fails: set status `waiting`, record `waiting` (note: its output in one line), tell the user what the task waits for and that `/resume` continues it, and **stop**.
+1. Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create." For a task with dependencies, add: "Read the consumed contracts with `.ai-workflow/bin/deps --contracts <dir>`."
+2. If `consumes` is set, run `.ai-workflow/bin/deps --pin <dir>` (FLOW-11). If a consumed contract does not exist, send the architect back (mode revise) with that output.
 
 ## Stage 3: Plan review (`status: plan-review`)
 Delegate to **plan-reviewer**: "Task folder: `<dir>`. Round: N."
 - `REVISE`: delegate to **architect** (mode revise, reason: `plan-review.md` round N), then review again.
 - **Limit: 2 revision rounds.** Blocker or major findings that remain go into the checkpoint message as "Open points".
+- Then run `.ai-workflow/bin/overlap <dir>` (FLOW-12) and keep its output for the checkpoint. Exit 1 means a contract conflict the user must decide on.
 
 ## Stage 4: ⛔ Checkpoint 1: plan approval (`status: awaiting-approval`)
 Present to the user, in their language, concisely:
@@ -63,6 +66,9 @@ PRD: serves <G-/C- ids> · flow steps <F-n steps>; non-goal or flow conflicts: <
 Risk flags: <only those not "no"/"none">   Security review: required/not required
 Architecture doc: <sections to update | no structural change>
 ADRs: <drafts or none>
+Depends on: <slug (gate: plan ✔ · merge pending)> / none   Consumes: <slug:C-n> / none
+Contracts provided: C-1 <name>, … / none
+Overlaps: <none | overlap output, one line each; for a contract conflict: "decide: sequence (add depends_on) or accept">
 Assumptions to confirm: A-1 …, A-2 …
 Open points: <if any left from plan review>
 Files: spec.md · plan.md · research.md
@@ -78,6 +84,10 @@ Record `plan_ready`, then **stop and wait**.
   4. Continue with Stage 5 without waiting.
 
 ## Stage 5: Implementation (`status: implementing`)
+**Implementation gate (FLOW-10/11):** if `depends_on` or `consumes` is set, run `.ai-workflow/bin/deps <dir>` first.
+- `WAIT`: set status `waiting`, record `waiting`, tell the user the plan is approved and the task waits for `<dependency>` to be merged (`/resume` continues it; `/board` shows it), and **stop**.
+- `CHANGED` / `MISSING`: set status `blocked`, record `blocked`, delegate to **architect** (mode revise, reason: the deps output), then plan review and **Checkpoint 1** again.
+
 For each phase in `plan.md`, **sequentially**:
 Delegate to a **fresh developer**: "Task folder: `<dir>`. Mode: phase. Phase: K."
 - `DONE`: check `git log` (the phase's commits exist), record `phase_done phase=K`, and continue to the next phase.
@@ -85,7 +95,10 @@ Delegate to a **fresh developer**: "Task folder: `<dir>`. Mode: phase. Phase: K.
 - `FAILED`: delegate once more to a fresh developer with the failure notes ("previous attempt failed: …"). If it fails again, set status `blocked` and report to the user with the options you see.
 
 ## Stage 6: Verification (`status: verifying`)
-You run this yourself (it is deterministic):
+0. **Sync with main (GIT-7):** `git fetch` (if there is a remote), then `git merge --no-edit <origin/main or main>`.
+   - Conflicts: `git merge --abort`, then delegate to a **fresh developer** (mode sync). `BLOCKED` from it: set status `blocked` and report to the user.
+   - If `consumes` is set, run `.ai-workflow/bin/deps <dir>`; `CHANGED` is handled as in Stage 5.
+You run the rest yourself (it is deterministic):
 1. `scripts/check`
 2. `.ai-workflow/bin/trace-ac docs/tasks/<dir>`
 3. Record the results in `progress.md → Verification` (pass/fail/SKIP per script, plus a short excerpt of each failure).
@@ -111,7 +124,7 @@ On failure: delegate to a **fresh developer** (mode fix, findings = the failure 
    - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
-4. Push: `git push -u origin <branch>`.
+4. If main moved since verification (`git merge-base --is-ancestor <main ref> HEAD` fails after `git fetch`), go back to Stage 6. Then push: `git push -u origin <branch>`.
 5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, record `pr_opened`, and commit and push both.
    - No remote, or `gh` is not authenticated: skip the PR and tell the user which branch is ready and what to run.
 

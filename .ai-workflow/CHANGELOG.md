@@ -4,6 +4,13 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.5.0 — 2026-12-06
+- **Task dependencies** (FLOW-10): `depends_on` in backlog items and tasks; planning waits for the dependency's approved plan, implementation for its merge. New status `waiting`; enforced by `.ai-workflow/bin/deps` and the task-gate hook (`/task B-n`, `/resume`).
+- **Contracts** (FLOW-11): specs declare "Contracts provided" (`C-n`, exact definitions, frozen at approval); consumers list `consumes` with pinned fingerprints; a changed contract blocks the consumer.
+- **Footprint & overlap** (FLOW-12): plans declare modules and contracts they change; `.ai-workflow/bin/overlap` reports overlaps with other active tasks at plan approval.
+- **Parallel safety:** one task per worktree (GIT-2, enforced by the hook); task branches merge main before verification and the PR, with a developer sync mode for conflicts (GIT-7); `/bootstrap` offers "require branches up to date"; backlog and ADR numbers are allocated across all worktrees and branches (`.ai-workflow/bin/next-id`).
+- Shared task discovery (`.ai-workflow/bin/lib-tasks.sh`) used by the board, deps, overlap and next-id.
+
 ## 1.4.0 — 2026-12-06
 - **Repo-only task tracking** (FLOW-8, [ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md)): GitHub issues are no longer used. Work not started yet is a backlog item in `docs/backlog/B-NNN-<slug>.md` (one file per item), managed with `/backlog` and `.ai-workflow/bin/backlog`. `/task B-n` starts an item and removes its file.
 - Backlog items are checked against the PRD when added (KB-11); `/backlog check` re-checks them after PRD changes.

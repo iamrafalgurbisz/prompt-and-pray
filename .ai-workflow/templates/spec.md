@@ -22,6 +22,18 @@
 ## Domain terms
 <!-- Terms from docs/domain/glossary.md used here; mark new ones "(new)". -->
 
+## Dependencies & consumed contracts
+<!-- FLOW-10/11. Tasks this one waits for (also in task.md → depends_on), and the exact contracts it relies on
+     (task.md → consumes), quoted from `.ai-workflow/bin/deps --contracts <task>`. "None" otherwise. -->
+None
+
+## Contracts provided
+<!-- FLOW-11. Interfaces other tasks may build on: public APIs, events, schemas, CLI/config formats.
+     One "### C-n: name" block each, with the EXACT definition (signature, payload, status codes, types), not prose.
+     Frozen when the plan is approved; changing one later is a major deviation (AUTO-5). Each one is covered by an AC.
+     "None" if this task offers nothing others may depend on. -->
+None
+
 ## Acceptance criteria
 <!-- One scenario per observable behavior. Stable IDs: never renumber; removed → "~~AC-n~~ (removed: reason)".
      Data variants → an examples table inside the AC, not more ACs. -->

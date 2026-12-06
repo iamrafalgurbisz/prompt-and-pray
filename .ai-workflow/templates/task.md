@@ -1,10 +1,12 @@
 ---
 slug: {{slug}}
 type: {{type}}
-status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | in-review | done | blocked
+status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | in-review | done | blocked | waiting
 branch: {{branch}}
 backlog: {{backlog}}           # B-n if started from the backlog
 pr:
+depends_on:               # slugs or B-n this task waits for (FLOW-10): plan needs their plan approved, implementation needs them merged
+consumes:                 # <slug>:C-n@<fingerprint> contracts of a dependency this task relies on (FLOW-11; fingerprints written by deps --pin)
 fixes:                    # slug of an earlier, merged task whose defect this task fixes (escaped defect); empty otherwise
 created: {{date}}
 approved_at:

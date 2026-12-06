@@ -4,7 +4,7 @@ description: Show all workflow tasks with their status, branch, PR state, and wh
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** FLOW-5, FLOW-8, KB-10. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** FLOW-5, FLOW-8, KB-10, FLOW-10. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 1. Run `.ai-workflow/bin/tasks`.
 2. For tasks with a `pr:` URL, get the live state: `gh pr view <url> --json state,reviewDecision,statusCheckRollup --jq '{state,reviewDecision}'` (skip this if `gh` is unavailable).
@@ -13,6 +13,7 @@ disable-model-invocation: true
 5. Answer in the user's language with a compact table: task, status, branch or worktree, PR (state), next action. Next actions:
    - awaiting-approval → `/approve`
    - blocked → `/resume <slug>`
+   - waiting → what it waits for (`.ai-workflow/bin/deps <slug> --no-fetch`); `/resume <slug>` once it is ready
    - in-review with comments → `/address-review`
    - PR merged → done; it will be archived by `/cleanup`
    Then the top 5 backlog items (ID, priority, title, PRD verdict) with `/task B-n` as the next action for the first `fits` item, and the cleanup-check verdict if it is due.

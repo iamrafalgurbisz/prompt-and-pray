@@ -70,6 +70,7 @@ for d in "${dirs[@]}"; do
         plan_feedback) feedback=$((feedback+1)); [ -n "$ready_at" ] && wait=$((wait + ts - ready_at)); ready_at="" ;;
         approved) [ -n "$ready_at" ] && wait=$((wait + ts - ready_at)); ready_at=""; [ -z "$approved" ] && approved=$ts ;;
         blocked) blocked=$((blocked+1)); block_at=$ts ;;
+        waiting) block_at=$ts ;;
         unblocked) [ -n "$block_at" ] && bwait=$((bwait + ts - block_at)); block_at="" ;;
         pr_opened) [ -z "$pr_opened" ] && pr_opened=$ts ;;
         review_feedback) user_rounds=$((user_rounds+1)) ;;
@@ -123,7 +124,7 @@ for d in "${dirs[@]}"; do
 |---|---|
 | Time to plan (start → plan ready) | $(dur "$plan") |
 | Waiting for plan approval (you) | $(dur "${approved:+$wait}") |
-| Autonomous build (approval → PR, excl. blocked) | $(dur "$build") |
+| Autonomous build (approval → PR, excl. blocked/waiting) | $(dur "$build") |
 | Plan feedback rounds (checkpoint 1) | $feedback |
 | Your PR review rounds with changes requested | $user_rounds |
 | Plan-review rounds | $pr_rounds |

@@ -5,7 +5,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
-EVENTS="started research_done plan_ready plan_feedback approved blocked unblocked phase_done pr_opened review_feedback merged abandoned"
+EVENTS="started research_done plan_ready plan_feedback approved blocked waiting unblocked phase_done pr_opened review_feedback merged abandoned"
 [ $# -ge 2 ] || { echo "usage: task-event <task-dir|slug> <event> [note]   events: $EVENTS" >&2; exit 1; }
 t=$1; ev=$2; shift 2
 grep -qw -- "$ev" <<<"$EVENTS" || { echo "task-event: unknown event '$ev' (allowed: $EVENTS)" >&2; exit 1; }

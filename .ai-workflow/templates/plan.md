@@ -13,6 +13,13 @@
 | Path / module | Change |
 |---|---|
 
+## Footprint
+<!-- FLOW-12. What this task changes, compared by .ai-workflow/bin/overlap with every other active task.
+     Modules: paths from docs/architecture.md → Modules (a folder covers everything below it), comma-separated.
+     Contracts changed: existing or new public interfaces, by a stable name, separated by ";". -->
+- Modules: `…`
+- Contracts changed: none
+
 ## Risk flags
 | Flag | Value | Notes |
 |---|---|---|

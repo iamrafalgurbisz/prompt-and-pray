@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# Compare a task's footprint with every other active task, across all worktrees and branches (FLOW-12).
+# Usage: .ai-workflow/bin/overlap <task-dir | slug>
+#
+# The footprint is the "## Footprint" section of plan.md:
+#   - Modules: `src/offers/`, `src/api/routes.ts`          (paths; a folder covers everything below it)
+#   - Contracts changed: POST /offers/{id}/archive; event OfferArchived   (separated by ;)
+# Output: CONTRACT (both change the same contract) and MODULE (paths overlap) lines.
+# An overlap is "sequenced" when one task depends on the other (depends_on), which resolves it.
+# Exit 0 = no unresolved contract overlap; 1 = an unresolved contract overlap the user must decide on.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+. .ai-workflow/bin/lib-tasks.sh
+
+t=${1:?usage: overlap <task-dir | slug>}
+if [ -f "$t/task.md" ]; then loc=$(cd "$t" && pwd); else loc=$(aw_find_task "$t" | cut -f2) || true; fi
+[ -n "${loc:-}" ] || { echo "overlap: task '$t' not found" >&2; exit 2; }
+
+footprint() {  # footprint <loc> <Modules|Contracts changed> → one normalized item per line
+  aw_read "$1" plan.md | awk '/^## /{s=($0 ~ /^## Footprint/); next} s' \
+    | sed -n "s/^[-*][[:space:]]*$2:[[:space:]]*//p" | head -1 \
+    | { if [ "$2" = Modules ]; then tr ',' '\n' | tr -d '`' | sed -E 's|^[[:space:]]*(\./)?||; s/[[:space:]]+$//'
+        else tr ';' '\n' | tr -d '`' | tr '[:upper:]' '[:lower:]' | sed -E 's/[[:space:]]+/ /g; s/^ //; s/ $//'; fi; } \
+    | grep -vE '^(|none|n/a|-)$'
+}
+deps_of() { aw_read "$1" task.md | aw_field depends_on | tr ',' '\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g'; }
+
+me=$(aw_read "$loc" task.md); my_slug=$(aw_field slug <<<"$me"); my_bl=$(aw_field backlog <<<"$me")
+my_mods=$(footprint "$loc" Modules); my_cons=$(footprint "$loc" "Contracts changed")
+[ -n "$my_mods$my_cons" ] || { echo "overlap: $my_slug has no footprint in plan.md (## Footprint)"; exit 0; }
+
+lines=(); unresolved=0; n=0
+while IFS=$'\t' read -r name oloc label; do
+  [ "$label" = archived ] && continue
+  oslug=${name:11}; [ "$oslug" = "$my_slug" ] && continue
+  ometa=$(aw_read "$oloc" task.md); ost=$(aw_field status <<<"$ometa")
+  [ "$ost" = done ] && continue
+  n=$((n+1))
+  seq=""
+  if deps_of "$loc" | grep -qxE "$oslug|$(aw_field backlog <<<"$ometa" | sed 's/^$/@@/')" \
+     || deps_of "$oloc" | grep -qxE "$my_slug|${my_bl:-@@}"; then seq=" (sequenced by depends_on)"; fi
+  ocons=$(footprint "$oloc" "Contracts changed"); omods=$(footprint "$oloc" Modules)
+  while read -r c; do
+    [ -n "$c" ] && grep -qxF "$c" <<<"$ocons" && { lines+=("CONTRACT $oslug [$ost, $label] both change: $c$seq"); [ -z "$seq" ] && unresolved=1; }
+  done <<<"$my_cons"
+  while read -r a; do
+    [ -n "$a" ] || continue
+    while read -r b; do
+      [ -n "$b" ] || continue
+      case "$a" in "$b"*) ;; *) case "$b" in "$a"*) ;; *) continue ;; esac ;; esac
+      lines+=("MODULE   $oslug [$ost, $label] $a ↔ $b$seq")
+    done <<<"$omods"
+  done <<<"$my_mods"
+done < <(aw_tasks)
+
+if [ ${#lines[@]} -eq 0 ]; then echo "overlap: none with $n other active task(s)"; exit 0; fi
+echo "overlap: $my_slug overlaps with other active tasks"
+printf '  %s\n' "${lines[@]}"
+[ $unresolved -eq 0 ] || echo "  → a contract changed by two unsequenced tasks: the user decides at plan approval (add depends_on to sequence them, or accept the conflict)."
+exit $unresolved
