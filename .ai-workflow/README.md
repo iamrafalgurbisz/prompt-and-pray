@@ -96,11 +96,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
 
 ### Parallel tasks
-```bash
-.ai-workflow/bin/worktree feat/discount-codes     # creates ../<repo>--discount-codes on a new branch
-cd ../<repo>--discount-codes && claude          # then /task …
-```
-Run one Claude Code session per worktree. `git worktree remove <path>` after merge.
+Just run `/task …` again. If the current folder is busy with another task (or has uncommitted changes), `/task` creates a worktree `../<repo>--<slug>` on a new branch and moves the session there; the other task stays untouched. To go back to the first task, open Claude Code in its folder and run `/resume`. `git worktree remove <path>` after merge.
 
 ---
 
@@ -216,7 +212,7 @@ docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md
 
 ## Parallel tasks, dependencies and contracts
 
-Run parallel tasks in separate worktrees (`.ai-workflow/bin/worktree <type>/<slug>`, then Claude Code there). A worktree that already has an unfinished task refuses a second `/task` (GIT-2).
+Parallel tasks run in separate worktrees, one unfinished task each (GIT-2). You don't create them: `/task` in a busy folder creates one (`.ai-workflow/bin/worktree <type>/<slug>`) and moves the session into it.
 
 **When task 2 must wait for task 1** (FLOW-10): put `depends_on: <slug | B-n>` in the backlog item, or say "after X" in the request. Two gates enforce it:
 

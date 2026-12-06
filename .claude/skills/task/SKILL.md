@@ -5,7 +5,7 @@ argument-hint: "<task description> | B-<n> (backlog item)"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7, KB-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-2, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7, KB-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -30,13 +30,12 @@ Request: `$ARGUMENTS`
    - free text: source = chat. (To save work for later instead of starting it now, the user runs `/backlog add`.)
    - empty: ask the user what the task is and stop.
 2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). If the user says the work must wait for another task ("after X", "once B-3 is done"), note it for `depends_on`. Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
-3. Preflight git:
-   - `git status --porcelain` must be empty. If it is not, ask the user how to proceed (commit, stash, or work in a worktree) and stop.
-   - If on `main`/`master`: `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
-   - If already on a fresh branch or worktree created for this task (`.ai-workflow/bin/worktree`), use it.
-   - If on another task's branch: stop and suggest a worktree or switching branches.
+3. Choose where the task runs (GIT-2). Decide yourself; do not ask the user.
+   - Already on a fresh branch or worktree created for this task: use it.
+   - On `main`/`master` with a clean tree (`git status --porcelain` empty): `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
+   - Otherwise, this folder is busy (another task's branch, which the task-gate hook reports as a GIT-2 note, or uncommitted changes): run `.ai-workflow/bin/worktree <type>/<slug>`, then move this session into the folder it prints with the `EnterWorktree` tool (`path` = that folder). The other task and any uncommitted changes stay untouched in the original folder. If `EnterWorktree` is not available, tell the user to open Claude Code in that folder and run `/task` there with the same request, and stop.
 4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
-5. Tell the user in one line: task folder, branch, "starting research". If `.ai-workflow/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the architect marks this task's missing terms `(new)`).
+5. Tell the user in one line: task folder, branch, "starting research". If you moved into a worktree, also name it and why (e.g. "this folder is busy with task X, so this task runs in `../<repo>--<slug>`"). If `.ai-workflow/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the architect marks this task's missing terms `(new)`).
 
 ## Stage 1: Research (`status: research`)
 Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads `docs/PRD.md` and `docs/architecture.md` first)
