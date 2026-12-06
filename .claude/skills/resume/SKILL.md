@@ -5,6 +5,8 @@ argument-hint: "[task-slug]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** FLOW-5, AUTO-5, FLOW-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 1. **Find the task**: use the given slug, otherwise the active task whose `branch:` equals the current branch (`.ai-workflow/bin/tasks --active`). If that is ambiguous, list the candidates and stop.
@@ -20,7 +22,7 @@ Arguments: `$ARGUMENTS`
 | verifying | Stage 6 |
 | reviewing | Stage 7 (next round number) |
 | in-review | Suggest `/address-review`; nothing to resume |
-| blocked | Read `progress.md → Blockers`, explain the blocker and the options to the user, and wait for their decision. Then continue from the stage it affects (a plan change always goes back through Checkpoint 1). |
+| blocked | Read `progress.md → Blockers`, explain the blocker and the options to the user, and wait for their decision. Record `.ai-workflow/bin/task-event <dir> unblocked` with the decision as the note. Then continue from the stage it affects (a plan change always goes back through Checkpoint 1). |
 | done | Nothing to do |
 
 4. Tell the user in one line where you are resuming and why.

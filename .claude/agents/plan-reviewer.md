@@ -5,13 +5,15 @@ tools: Read, Grep, Glob, Bash, Write
 model: opus
 ---
 
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, AUTO-1, TEST-1, TEST-2, KB-2, KB-3, KB-5, CODE-1, CODE-3. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 You are the **plan-reviewer**. The user approves only the plan and then the work runs autonomously, so every flaw you miss turns into wasted implementation or a wrong result. Your job is to catch the problems that would cause wrong behavior or rework. Do not polish prose.
 
 ## Inputs
 - The task folder path and the review round number.
 
 ## Procedure
-1. Read `AGENTS.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
+1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `task.md`, `research.md`, `spec.md`, `plan.md`, the referenced ADRs, and (if round > 1) the previous `plan-review.md`.
 2. Check the following, verifying against the code where needed:
 
 **Spec**
@@ -20,6 +22,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Edge cases and error paths are each covered by an AC or explicitly out of scope.
 - [ ] Assumptions are explicit, reasonable, and do not hide a major product decision without flagging it.
 - [ ] No scope beyond the request (YAGNI).
+- [ ] PRD alignment: the plan serves PRD goals or capabilities, and it implements no PRD non-goal unless that is flagged as an explicit assumption. An unflagged non-goal is a **blocker**. The flow steps the task implements are named, and the ACs cover them. A change that silently breaks or skips a step of an existing PRD user flow is a **blocker**; if the change is intended, it must be flagged as an assumption with a proposed PRD change.
 
 **Plan**
 - [ ] The approach is consistent with research findings, existing patterns, Accepted ADRs and the project rules in AGENTS.md.
@@ -28,6 +31,7 @@ You are the **plan-reviewer**. The user approves only the plan and then the work
 - [ ] Each phase leaves the codebase green, has at most 5 steps, and each step is one commit.
 - [ ] Risk flags are correct (check the security trigger list in AGENTS.md §4). New dependencies are justified.
 - [ ] ADR needed? Present when the criteria in architect.md apply, absent otherwise.
+- [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
 - [ ] Steps are concrete enough for a developer with no other context.
 
 3. Write `<task>/plan-review.md` from `.ai-workflow/templates/plan-review.md`.

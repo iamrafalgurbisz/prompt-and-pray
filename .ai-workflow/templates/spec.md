@@ -1,9 +1,12 @@
 # Spec: {{title}}
 
-> Task: `{{slug}}` · Status: Draft | Approved · Source: chat | issue #N
+> Task: `{{slug}}` · Status: Draft | Approved · Source: chat | backlog B-n
 
 ## Problem
 <!-- What is wrong or missing, for whom, why it matters. 2–5 sentences. -->
+
+## PRD link
+<!-- PRD goals/capabilities served and user-flow steps implemented, e.g. "G1, C2 · F1 steps 2–3". -->
 
 ## Goals
 - G-1:

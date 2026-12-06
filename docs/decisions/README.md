@@ -8,6 +8,7 @@ Rules (AGENTS.md §7): read the relevant ADRs during research. Never contradict 
 |---|---|---|---|
 | [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted | 2026-12-05 |
 | [0002](0002-agent-driven-development-workflow.md) | Agent-driven development workflow | Accepted | 2026-12-05 |
+| [0003](0003-repo-only-task-tracking.md) | Repo-only task tracking | Accepted | 2026-12-06 |
 
 ## Archived
 | # | Title | Status | Date |

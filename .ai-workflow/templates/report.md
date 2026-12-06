@@ -1,7 +1,7 @@
 ## Summary
 <!-- 2–4 sentences: what changed and why, from the user's perspective. -->
 
-Closes #N <!-- or: Task from chat --> · Task: `docs/tasks/<dir>/`
+Source: backlog B-n | chat · Task: `docs/tasks/<dir>/`
 
 ## Acceptance criteria → tests
 | AC | Behavior | Test | Result |
@@ -38,12 +38,20 @@ None
 ## How to test manually
 1.
 
+## Workflow metrics
+<!-- Output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, pasted as is (FLOW-7). -->
+
 ## Proposed lessons learned
 <!-- Tick to approve; /address-review applies ticked items to AGENTS.md "Project rules & lessons learned". -->
 - [ ] L: <imperative rule> — evidence: <what happened in this task>
 
+## Proposed PRD changes
+<!-- Only if this task showed the PRD is wrong/outdated. The user edits docs/PRD.md; agents never do. "None" otherwise. -->
+None
+
 ## Follow-ups
-<!-- Out-of-scope findings for future tasks. -->
+<!-- Out-of-scope findings (AUTO-6). Tick the ones that should go to the backlog; /address-review (or /cleanup after merge) adds them. -->
+- [ ] <title> — <one-sentence why, with evidence>
 
 ## Maintenance
 <!-- Output of .ai-workflow/bin/cleanup-check if due; otherwise omit. -->

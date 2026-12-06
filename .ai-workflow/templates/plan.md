@@ -22,6 +22,13 @@
 | New dependencies | none | <!-- name@version — purpose, alternatives, licence, maintenance --> |
 | Breaking change | no | |
 
+## PRD alignment
+<!-- PRD goals/capabilities this serves (G-/C- ids from docs/PRD.md); user-flow steps implemented or changed (F-n); non-goal conflicts (each must be an explicit assumption in the spec); proposed PRD changes or "none". -->
+- Serves:
+- Flow steps implemented/changed: <F-n steps> / none
+- Non-goal conflicts: none
+- Proposed PRD changes: none
+
 ## Decisions
 <!-- ADR drafts (status Proposed) created for this task, or "None". -->
 None
@@ -44,6 +51,7 @@ Justified exceptions (> 1 test per AC): none
 - [ ] 1.2
 
 ## Documentation updates
+- [ ] docs/architecture.md: <section(s) to update — last step of the last phase> / no structural change (reason)
 - [ ] README: n/a
 - [ ] Glossary: n/a
 - [ ] ADR status → Accepted: n/a

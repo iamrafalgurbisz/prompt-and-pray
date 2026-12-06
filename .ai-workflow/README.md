@@ -2,14 +2,14 @@
 
 A stack-agnostic starter for **agent-driven development with Claude Code**. Install it into a project with `sync`, run `/bootstrap` once, and every task then follows the same process: autonomous agents, two human checkpoints, controlled tests, and a knowledge base that is maintained over time.
 
-Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth. This guide is for humans.
+**All rules live in one place:** [`AGENTS.md`](../AGENTS.md), the rulebook. Each rule has an ID (`GIT-1`, `KB-1`, …) and a tag saying what enforces it (⚙ hook, 🔒 permission, 🧪 script, 📋 procedure, 👁 review). Skills, agents, templates and hooks only implement rules and refer to them by ID. `/healthcheck` verifies the setup against the rules. This guide is for humans.
 
 ---
 
 ## How it works
 
 ```
- you: /task <description | #issue>
+ you: /task <description | B-n>
    │
    ▼
  ORCHESTRATOR (main Claude Code session; delegates, never codes)
@@ -39,7 +39,7 @@ Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth
 
 ## Setup
 
-**Requirements:** Claude Code, `git`, `jq` (used by the safety hooks; without it they block tool use), and `gh` (authenticated, for issues and PRs).
+**Requirements:** Claude Code, `git`, `jq` (used by the safety hooks; without it they block tool use), and `gh` (authenticated, for PRs).
 
 1. Install the starter into a project, new or existing. The project must be a git repository with at least one commit:
    ```bash
@@ -52,7 +52,7 @@ Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth
    ```
    /bootstrap TypeScript + Next.js + pnpm + vitest      # or whatever the stack is; it will ask about anything missing
    ```
-   This implements `scripts/*`, fills AGENTS.md §12, sets up CI and opens a PR. Merge it.
+   First it writes the **required** `docs/PRD.md` with you: problem, users, goals and metrics, non-goals, capabilities. Then it implements `scripts/*`, fills AGENTS.md §12, sets up CI and opens a PR. Merge it. `/task` refuses to start until the PRD and the stack exist (`.ai-workflow/bin/preflight`).
 3. First task:
    ```
    /task Add a health-check endpoint returning build version
@@ -65,28 +65,32 @@ Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | replaced; any local edits are 3-way merged and conflicts reported |
+| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
 | `.claude/settings.json` | both | merged: upstream entries updated, your added permissions and hooks kept |
-| `scripts/format`, `lint`, …; `docs/*`; CI workflow; `.gitignore` | project (seeded once) | created only if missing |
+| `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own skills, README) | project | never touched |
 
 The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
 
-`/update [url] [ref]` previews the changes, shows the changelog, runs `.ai-workflow/bin/sync`, resolves or reports conflicts, verifies, and opens a PR. Restart Claude Code after merging it.
+`/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It runs `.ai-workflow/bin/sync`, checks that things still run, and opens a PR containing only starter files. Restart Claude Code after merging it.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/task <text \| #issue>` | Start a task: research → spec & plan → plan review → **stops for your approval** |
+| `/task <text \| B-n>` | Start a task: research → spec & plan → plan review → **stops for your approval** |
 | `/approve [slug] [notes]` | Approve the plan; implementation, verification, review and PR then run autonomously |
 | `/address-review [PR]` | Process your PR comments, fix, re-verify, re-review, apply ticked lessons, update the PR |
 | `/resume [slug]` | Continue an unfinished or blocked task (new session, after `/clear`, after a blocker) |
 | `/status` | All tasks: status, branch, PR state, next action, and whether cleanup is due |
 | `/adr <title>` | Record an architecture decision made outside a task |
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
-| `/bootstrap [stack]` | One-time stack setup of the commands contract |
-| `/update [url] [ref]` | Pull a newer starter version: merges only starter-owned parts, delivered as a PR |
+| `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
+| `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
+| `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
+| `/board [live]` | Read-only local board (Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done) across all worktrees and branches; `live` refreshes it while agents work |
+| `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
+| `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
 
@@ -102,36 +106,39 @@ Run one Claude Code session per worktree. `git worktree remove <path>` after mer
 ## Repository map
 
 ```
-AGENTS.md                         rules for all agents: §1–§11 starter block (read-only) + §12–§13 project
+AGENTS.md                         THE rulebook: §1–§11 workflow rules with IDs (starter block, read-only) + §12–§13 project
 .ai-workflow/
   manifest                        which files belong to the starter and how /update treats them
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            new-task, trace-ac, tasks, worktree, cleanup-check, sync
+  bin/                            preflight, healthcheck, new-task, trace-ac, tasks, worktree, cleanup-check, sync
   README.md                       this guide
 .claude/
   settings.json                   permissions + hooks
   agents/                         researcher, architect, plan-reviewer, developer, code-reviewer, security-reviewer
-  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update
+  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update /healthcheck
   hooks/
     guard-bash.sh                 blocks push/commit to main, force push, --no-verify, reset --hard, rm -rf of
                                   dangerous targets, sudo, curl|sh, gh pr merge, reading .env/keys
     guard-files.sh                blocks reading/editing secret files, editing .git internals and starter-managed files
     post-edit-format.sh           runs scripts/format on each edited file (no-op until bootstrapped)
     session-start.sh              injects branch, active tasks, bootstrap and cleanup reminders
+    task-gate.sh                  blocks a /task prompt while preflight fails (FLOW-2)
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
 docs/
+  PRD.md                          product requirements (required, written by the user via /bootstrap)
+  architecture.md                 current architecture (starts empty, updated by agents in each task)
   tasks/                          one folder per task (+ archive/, HISTORY.md)
   decisions/                      ADRs (+ archive/, README index)
   domain/glossary.md              ubiquitous language
-.github/                          CI (runs scripts/check), PR template, issue template
+.github/                          CI (runs scripts/check), PR template
 ```
 
 ### A task folder
 ```
 docs/tasks/2026-12-05-discount-codes/
-  task.md          status (the resume point), branch, issue, PR
+  task.md          status (the resume point), branch, backlog item, PR
   research.md      facts, patterns, sources
   spec.md          goals, assumptions A-n, acceptance criteria AC-n
   plan.md          approach, risk flags, test plan (budget), phases and steps
@@ -147,6 +154,8 @@ docs/tasks/2026-12-05-discount-codes/
 
 | Kind | Created by | Used by | Pruned by |
 |---|---|---|---|
+| PRD | the user (`/bootstrap`; agents only propose changes in the PR report) | researcher, architect, plan-reviewer (goals and non-goals as scope criteria) | `/cleanup` only lists contradictions; it never edits |
+| Architecture overview | developer: the last plan step before verification and review | everyone (the researcher reads it first) | `/cleanup`: stale path references, over 250 lines |
 | ADRs | architect (in a task), `/adr` | researcher, architect, reviewers | `/cleanup`: superseded or deprecated → archive (never deleted) |
 | Glossary | architect and developer, in the same PR | everyone, for naming | `/cleanup`: unused terms |
 | Task log | every task | researcher (HISTORY.md first) | `/cleanup`: finished more than 14 days ago → archive plus a HISTORY.md line |
@@ -163,3 +172,44 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 - **Deviation policy, test policy, quality rules:** AGENTS.md §3, §4, §6 (in the starter repository; per project, override them in §13).
 - **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.
 - **Safety rules:** `.claude/hooks/guard-*.sh`. These are best-effort pattern matching, a safety net and not a sandbox. Keep the Claude Code permission mode appropriate for your environment.
+
+## Measuring the workflow
+
+`/metrics` (or `.ai-workflow/bin/metrics`) answers "is the workflow getting better or worse?". Three principles (FLOW-7):
+
+1. **Outcomes and rework, not activity.** Lines of code, commits or test counts are not measured; the test budget caps tests on purpose.
+2. **Evidence, not self-reports.** Numbers come from the task artifacts (review rounds, verification runs, deviations), `events.log` (timestamps written by `task-event`, FLOW-6), git and GitHub. Agents never rate themselves.
+3. **Trends, not single tasks.** Compare periods (`--since`), for example before and after a starter update or a new §13 lesson.
+
+| Group | Metrics |
+|---|---|
+| Flow (medians) | lead time (start → merged), time to plan, **waiting for your approval**, autonomous build time (excluding blocked time), PR open → merged |
+| First-pass rates | plan approved without feedback, ran without getting blocked, verification green on first run, code review passed on first round, **PR merged without your change requests** (the key one) |
+| Escaped defects | tasks with `fixes: <earlier-slug>`, reverts on main, blocker/major review findings |
+| Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
+
+Each PR report also contains that task's metrics block.
+
+## Where work lives: backlog, tasks, PRD
+
+Everything is in the repo; GitHub issues are not used ([ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md), FLOW-8). Each piece of work is in exactly one place:
+
+```
+docs/backlog/B-007-archive-offers.md   not started   (/backlog add)
+        │ /task B-7  (item file is removed, its content goes into task.md)
+        ▼
+docs/tasks/2026-12-06-archive-offers/  in progress   (spec, plan, progress, report)
+        │ PR merged, /cleanup
+        ▼
+docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md)
+```
+
+| | `docs/PRD.md` | Backlog item | `spec.md` |
+|---|---|---|---|
+| Level | Product: why, for whom, which flows | One request, not started | Contract for one task: ACs, assumptions, tests |
+| Owner | You (agents never edit it) | You add it with `/backlog add` | Architect; you approve it |
+
+- Each backlog item is checked against the PRD when added (KB-11): `fits <goal/flow step>`, `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks everything after you change the PRD.
+- Follow-ups you tick in a PR report become backlog items (AUTO-6).
+- `/status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. To change anything you see there, use the commands, not the files.
+

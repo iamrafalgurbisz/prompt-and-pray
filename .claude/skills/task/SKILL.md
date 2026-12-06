@@ -1,9 +1,11 @@
 ---
 name: task
 description: Start a new task through the full agent workflow (research, spec and plan, plan review, user approval, phased implementation, verification, review, PR). The orchestrator procedure.
-argument-hint: "<task description> | #<issue-number> | <issue URL>"
+argument-hint: "<task description> | B-<n> (backlog item)"
 disable-model-invocation: true
 ---
+
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -17,25 +19,27 @@ Request: `$ARGUMENTS`
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
 - Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
+- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand.
 
 ---
 
 ## Stage 0: Intake
+0. Run `.ai-workflow/bin/preflight`. If it fails, show its reasons, tell the user to run `/bootstrap` (it creates the PRD together with the stack), and **stop**. Do not offer to skip this.
 1. Parse the request:
-   - `#N` or an issue URL: run `gh issue view N --json number,title,body,labels,comments,url`. Source = the issue.
-   - free text: source = chat.
+   - `B-n`: run `.ai-workflow/bin/backlog path B-n` and read the item. Source = the backlog item; its Request, PRD check and Notes become the request. A `prd:` verdict other than `fits` must be flagged by the architect as an assumption (KB-2, KB-3). If the item is not found on this branch, tell the user (it may sit in an unmerged `docs/backlog-*` PR) and stop.
+   - free text: source = chat. (To save work for later instead of starting it now, the user runs `/backlog add`.)
    - empty: ask the user what the task is and stop.
-2. Choose `type` (feat | fix | refactor | perf | chore | docs | test) and a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
+2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
 3. Preflight git:
    - `git status --porcelain` must be empty. If it is not, ask the user how to proceed (commit, stash, or work in a worktree) and stop.
    - If on `main`/`master`: `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
    - If already on a fresh branch or worktree created for this task (`.ai-workflow/bin/worktree`), use it.
    - If on another task's branch: stop and suggest a worktree or switching branches.
-4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--issue N]`. Fill in `task.md`: the request verbatim (or the issue title, body and relevant comments) and the source.
+4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, and `fixes:` if it applies. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
 5. Tell the user in one line: task folder, branch, "starting research".
 
 ## Stage 1: Research (`status: research`)
-Delegate to **researcher**: "Task folder: `<dir>`. Write research.md."
+Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads `docs/PRD.md` and `docs/architecture.md` first)
 → Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the architect will reflect it as an assumption or non-goal.
 
 ## Stage 2: Spec & plan (`status: planning`)
@@ -55,18 +59,20 @@ Approach: <2–3 sentences>
 Acceptance criteria: AC-1 <name>, AC-2 <name>, …
 Tests (budget): <n> tests — <AC → test level/tier, compact>
 Phases: 1. <name> (<k> steps), 2. …
+PRD: serves <G-/C- ids> · flow steps <F-n steps>; non-goal or flow conflicts: <none | list>
 Risk flags: <only those not "no"/"none">   Security review: required/not required
+Architecture doc: <sections to update | no structural change>
 ADRs: <drafts or none>
 Assumptions to confirm: A-1 …, A-2 …
 Open points: <if any left from plan review>
 Files: spec.md · plan.md · research.md
 → /approve to start implementation, or tell me what to change.
 ```
-Then **stop and wait**.
+Record `plan_ready`, then **stop and wait**.
 
-- **Feedback**: delegate to **architect** (mode revise, reason: the user's feedback quoted verbatim). Re-run plan review if ACs, the test plan or the architecture changed. Present again.
+- **Feedback**: record `plan_feedback`, then delegate to **architect** (mode revise, reason: the user's feedback quoted verbatim). Re-run plan review if ACs, the test plan or the architecture changed. Present again.
 - **Approval** (`/approve`, or explicit approval in words such as "approve", "ok, go", "zatwierdzam"):
-  1. Set `approved_at:` in `task.md`, and set `security_review: required|not-required` from the plan's risk flags.
+  1. Record `approved`. Set `approved_at:` in `task.md`, and set `security_review: required|not-required` from the plan's risk flags.
   2. Set the spec's status to Approved.
   3. Commit the artifacts: `git add docs/ && git commit -m "docs(task): spec and plan for <slug>" -m "Task: <slug>"`.
   4. Continue with Stage 5 without waiting.
@@ -74,7 +80,7 @@ Then **stop and wait**.
 ## Stage 5: Implementation (`status: implementing`)
 For each phase in `plan.md`, **sequentially**:
 Delegate to a **fresh developer**: "Task folder: `<dir>`. Mode: phase. Phase: K."
-- `DONE`: check `git log` (the phase's commits exist) and continue to the next phase.
+- `DONE`: check `git log` (the phase's commits exist), record `phase_done phase=K`, and continue to the next phase.
 - `BLOCKED` (major deviation): set status `blocked`, then delegate to **architect** (mode revise, reason: the developer's blocker from `progress.md`), then **plan review**, then go back to **Checkpoint 1** with a message that explains what changed and why. Completed phases stay committed.
 - `FAILED`: delegate once more to a fresh developer with the failure notes ("previous attempt failed: …"). If it fails again, set status `blocked` and report to the user with the options you see.
 
@@ -102,16 +108,17 @@ On failure: delegate to a **fresh developer** (mode fix, findings = the failure 
    - deviations (from progress.md), verification table (including every SKIP), review summary
    - manual test steps a human can follow
    - **proposed lessons learned**: at most 3. A lesson must be a reusable rule that would have prevented a real problem or rework in this task, phrased as an imperative one-liner with its evidence. Skip anything task-specific or already in AGENTS.md. "None" is a fine answer.
-   - follow-ups, and the cleanup-check line if it says it is due.
+   - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
+   - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
 4. Push: `git push -u origin <branch>`.
-5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:` and commit and push that change too.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, record `pr_opened`, and commit and push both.
    - No remote, or `gh` is not authenticated: skip the PR and tell the user which branch is ready and what to run.
 
 ## Stage 9: Handoff (⛔ Checkpoint 2)
 Tell the user, in their language:
 - the PR link, with a 2–3 sentence summary
 - what deserves their attention: deviations, assumptions, open minor findings, risks
-- "Tick the lessons you approve in the PR description (or tell me), comment on the PR, then run `/address-review`."
+- "Tick the lessons you approve and the follow-ups that should go to the backlog in the PR description (or tell me), comment on the PR, then run `/address-review`."
 
 Stop. The user reviews and merges. Agents never merge.

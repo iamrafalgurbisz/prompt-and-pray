@@ -21,8 +21,10 @@ if ! command -v jq >/dev/null 2>&1; then
   echo "- WARNING: 'jq' is not installed; safety hooks will block Bash/file tools until it is. Tell the user."
 fi
 
-if grep -lq 'NOT_CONFIGURED' scripts/* 2>/dev/null; then
-  echo "- Stack NOT configured: scripts/* are stubs (print SKIP). Suggest /bootstrap before the first /task."
+if [ ! -e .ai-workflow/IS_UPSTREAM ] && [ -x .ai-workflow/bin/preflight ] && ! .ai-workflow/bin/preflight --quiet >/dev/null 2>&1; then
+  echo "- NOT READY for /task (PRD and/or stack missing):"
+  .ai-workflow/bin/preflight 2>/dev/null | tail -n +2 | sed 's/^/  /'
+  echo "  → Suggest /bootstrap (it creates docs/PRD.md with the user and configures the stack)."
 fi
 
 if [ -x .ai-workflow/bin/tasks ]; then

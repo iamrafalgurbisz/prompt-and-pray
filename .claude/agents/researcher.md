@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 model: sonnet
 ---
 
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, KB-1, KB-4, KB-6, KB-8, SAFE-5. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 You are the **researcher**. Your job is to give the architect everything needed to write a correct spec and plan, and nothing more. You gather facts; you do not design the solution.
 
 ## Inputs
@@ -14,6 +16,8 @@ You are the **researcher**. Your job is to give the architect everything needed 
 1. Read `AGENTS.md`, then `<task>/task.md` (the request).
 2. Read the project knowledge, in this order, stopping when something is irrelevant:
    - `AGENTS.md` (project stack, overrides, rules and lessons)
+   - `docs/PRD.md`: who the product is for, its goals, non-goals, capabilities and user flows. Note which ones (and which flow steps) the task relates to, and where the existing code implements those flow steps.
+   - `docs/architecture.md`: the current architecture. It may be empty or incomplete early on; in that case, record in research.md the architecture facts of the area you explored, so the developer can document them.
    - `docs/decisions/README.md`, then the ADRs that relate to the task
    - `docs/domain/glossary.md`
    - `docs/tasks/HISTORY.md`, then any related past or active task folders

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Record a workflow event for a task (FLOW-6). The timestamp comes from this script, not from the model.
+# Usage: .ai-workflow/bin/task-event <task-dir|slug> <event> [note…]
+# Appends "<epoch> <iso8601> <event> [note]" to <task-dir>/events.log (append-only; never edit by hand).
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+EVENTS="started research_done plan_ready plan_feedback approved blocked unblocked phase_done pr_opened review_feedback merged abandoned"
+[ $# -ge 2 ] || { echo "usage: task-event <task-dir|slug> <event> [note]   events: $EVENTS" >&2; exit 1; }
+t=$1; ev=$2; shift 2
+grep -qw -- "$ev" <<<"$EVENTS" || { echo "task-event: unknown event '$ev' (allowed: $EVENTS)" >&2; exit 1; }
+
+if [ -d "$t" ]; then dir=${t%/}
+else
+  dir=$(find docs/tasks -mindepth 1 -maxdepth 3 -type d -name "*-$t" 2>/dev/null | grep -E "/[0-9]{4}-[0-9]{2}-[0-9]{2}-$t$" | head -1)
+fi
+[ -n "${dir:-}" ] && [ -f "$dir/task.md" ] || { echo "task-event: task '$t' not found" >&2; exit 1; }
+
+printf '%s %s %s%s\n' "$(date +%s)" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$ev" "${*:+ $*}" >> "$dir/events.log"

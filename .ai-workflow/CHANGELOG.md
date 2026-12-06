@@ -4,6 +4,32 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.4.0 — 2026-12-06
+- **Repo-only task tracking** (FLOW-8, [ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md)): GitHub issues are no longer used. Work not started yet is a backlog item in `docs/backlog/B-NNN-<slug>.md` (one file per item), managed with `/backlog` and `.ai-workflow/bin/backlog`. `/task B-n` starts an item and removes its file.
+- Backlog items are checked against the PRD when added (KB-11); `/backlog check` re-checks them after PRD changes.
+- Follow-ups are checkboxes in the report; ticked ones become backlog items (AUTO-6) via `/address-review`, or `/cleanup` after merge.
+- `/status` shows the top of the backlog.
+- **`/board`** (FLOW-9): read-only local HTML board of the backlog and all tasks across worktrees and branches, with a live mode (`--watch`). No dependencies beyond bash and git; the page is written outside the repo.
+- Fixed: titles containing `&`, `|` or `\` were corrupted by `new-task` and `backlog new`.
+- Removed: `/task #N`, the issue template, `Closes #N` / `Refs #N`.
+
+## 1.3.0 — 2026-12-06
+- **Workflow metrics** (FLOW-7): `/metrics` and `.ai-workflow/bin/metrics` derive flow times, first-pass rates, rework, escaped defects and size from artifacts, `events.log`, git and GitHub. No self-reported numbers. Every PR report includes the task's metrics.
+- **Events** (FLOW-6): `.ai-workflow/bin/task-event` appends timestamped events to `<task>/events.log`. The orchestrator records them at each checkpoint, phase, block and PR. `new-task` records `started`.
+- `task.md` gets `fixes:` (the earlier task whose defect this one fixes) to count escaped defects.
+
+## 1.2.0 — 2026-12-06
+- **One rulebook:** every workflow rule lives in AGENTS.md with a stable ID (ROLE, FLOW, AUTO, TEST, SEC, GIT, CODE, KB, DOD, CMD, SAFE, COMM) and an enforcement tag. Agents and skills declare which rules they implement and define no rules of their own. §13 overrides name the rule they override.
+- **`/task` hard gate:** a `UserPromptSubmit` hook (`task-gate.sh`) blocks `/task` while `.ai-workflow/bin/preflight` fails.
+- **`/healthcheck`** plus `.ai-workflow/bin/healthcheck`: a read-only check of tools, starter installation (checksums of managed files), rulebook consistency (unique IDs, no dangling references), PRD and stack readiness, the commands contract, hooks (with smoke tests), permissions, the knowledge base, tasks and CI.
+- `sync` writes `.ai-workflow/checksums` so healthcheck can detect local edits to starter files.
+
+## 1.1.0 — 2026-12-06
+- **PRD required:** `docs/PRD.md` is written with the user in `/bootstrap`, together with the stack. `/task` refuses to start without it (`.ai-workflow/bin/preflight`). Agents read the PRD on every task, the plan has a "PRD alignment" section, unflagged non-goals are blockers, and agents only *propose* PRD changes.
+- **PRD user flows (required):** a "User flows" section (`F-n`, steps joined by →) is checked by preflight. Specs name the flow steps they implement; plan review blocks changes that silently break a flow.
+- **docs/architecture.md:** starts empty. The architect adds an "Update docs/architecture.md" step as the last implementation step on structural changes; the developer writes it before verification and review; the code-reviewer checks it against the diff; `/cleanup` removes stale references.
+- **`/update` is forced:** starter files and the AI-WORKFLOW block are always overwritten with upstream. Removed: preview/dry-run, changelog comparison, 3-way merge, `.local` backups and conflict handling.
+
 ## 1.0.1 — 2026-12-06
 - Fix: remove `Write(...)` ask rules from `.claude/settings.json`; they never match (the `Edit(...)` rules cover all file edits).
 

@@ -5,6 +5,8 @@ argument-hint: "[optional focus: adr | lessons | tasks | glossary]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-9, KB-10, SAFE-4, AUTO-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS` (empty means all areas)
 
 Goal: keep the context that agents read **small, current and non-contradictory**, without losing history (git keeps it). Every change must cite the **criterion** that justifies it. If no criterion applies, leave the item alone. Do not apply subjective "this feels unimportant" judgments.
@@ -17,7 +19,7 @@ Goal: keep the context that agents read **small, current and non-contradictory**
 ## 1. Task log (`docs/tasks/`)
 | Criterion | Action |
 |---|---|
-| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
+| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If its `report.md` has ticked follow-ups without `→ B-n`, add them to the backlog first (as in `/address-review` §4b). If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
 | T2: PR closed without merge, or the task was abandoned (status unchanged for 30+ days and no open PR) | Same as T1, outcome "abandoned: <reason>" |
 | T3: in progress (any other status) | Do not touch |
 
@@ -43,13 +45,20 @@ Update the index in `docs/decisions/README.md` (an Active table and an Archived 
 
 The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by the starter (see `.ai-workflow/manifest`) are **never** edited here. They change only through `/update`.
 
-## 4. Glossary (`docs/domain/glossary.md`)
+## 4. Architecture (`docs/architecture.md`) and PRD
+| Criterion | Action |
+|---|---|
+| R1: architecture.md references a path, module or integration that no longer exists (verify with grep or ls) | Remove or correct the reference |
+| R2: architecture.md has more than 250 lines | Compress wording, keeping the meaning. Move rationale to ADR links |
+| R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability, non-goal or user-flow step is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
+
+## 5. Glossary (`docs/domain/glossary.md`)
 | Criterion | Action |
 |---|---|
 | G1: a term no longer appears in code or docs (grep, case-insensitive, including common inflections) | Remove |
 | G2: duplicate terms or synonyms | Merge, listing the alias as "also: …" |
 
-## 5. Finish
+## 6. Finish
 1. Run `.ai-workflow/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
 2. Commit per area: `chore(cleanup): archive N finished tasks`, `docs(adr): …`, `docs(agents): compress lessons`, ….
 3. Push. `gh pr create --title "chore(cleanup): knowledge base maintenance YYYY-MM-DD"` with a body that contains: the before/after numbers, the full change log table, and items that need the user's decision.

@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# Workflow metrics (FLOW-7): derived only from task artifacts, events.log, git and GitHub.
+# Nothing is self-reported by agents.
+#
+# Usage: .ai-workflow/bin/metrics [--since YYYY-MM-DD] [--task <slug>] [--no-gh]
+#   --since   only tasks created on/after this date (default: all, incl. archive)
+#   --task    one task only (compact block, used in the PR report)
+#   --no-gh   do not query GitHub (no merge times / diff size from PRs)
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+
+since="0000-00-00"; only=""; use_gh=true
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --since) since=${2:?}; shift 2 ;;
+    --task) only=${2:?}; shift 2 ;;
+    --no-gh) use_gh=false; shift ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    *) echo "metrics: unknown argument $1" >&2; exit 1 ;;
+  esac
+done
+$use_gh && { command -v gh >/dev/null && gh auth status >/dev/null 2>&1 || use_gh=false; }
+
+to_epoch() {  # ISO-8601 (GitHub, UTC "Z") → epoch
+  date -d "$1" +%s 2>/dev/null || date -j -u -f "%Y-%m-%dT%H:%M:%SZ" "$1" +%s 2>/dev/null || echo ""
+}
+dur() {  # seconds → "3d 4h" / "2h 10m" / "12m" / "–"
+  local s=${1:-}; [ -z "$s" ] && { echo "–"; return; }
+  [ "$s" -lt 0 ] && s=0
+  local d=$((s/86400)) h=$((s%86400/3600)) m=$((s%3600/60))
+  if [ $d -gt 0 ]; then echo "${d}d ${h}h"; elif [ $h -gt 0 ]; then echo "${h}h ${m}m"; else echo "${m}m"; fi
+}
+count() { [ -f "$2" ] || { echo 0; return; }; grep -cE "$1" "$2" || true; }
+section_items() {  # section_items <file> <heading> → number of "- " items under "## heading" (comments ignored)
+  [ -f "$1" ] || { echo 0; return; }
+  awk -v h="## $2" '
+    $0 == h { s=1; next } s && /^## / { exit }
+    s { if ($0 ~ /<!--/) c=1; if (!c && $0 ~ /^- /) n++; if ($0 ~ /-->/) c=0 }
+    END { print n+0 }' "$1"
+}
+median() { sort -n | awk '{a[NR]=$1} END{ if(NR==0){print ""} else if(NR%2){print a[(NR+1)/2]} else {print int((a[NR/2]+a[NR/2+1])/2)} }'; }
+pct() { [ "${2:-0}" -gt 0 ] && echo "$(( 100 * $1 / $2 ))% ($1/$2)" || echo "– (0)"; }
+field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/(^|[[:space:]]+)#.*$//'; }
+
+shopt -s nullglob
+dirs=(docs/tasks/*/ docs/tasks/archive/*/*/)
+rows=()
+declare -a L_LEAD L_PLAN L_WAIT L_BUILD L_PRW
+n_tasks=0; n_appr=0; n_appr_ff=0; n_noblock=0; n_ver=0; n_ver_ff=0; n_cr=0; n_cr_ff=0; n_merged=0; n_pr_ff=0; n_fix=0
+sum_add=0; sum_del=0; n_diff=0; sum_dev=0; sum_bm=0
+
+for d in "${dirs[@]}"; do
+  d=${d%/}; t="$d/task.md"; [ -f "$t" ] || continue
+  name=$(basename "$d"); created=${name:0:10}; slug=${name:11}
+  [[ "$created" < "$since" ]] && continue
+  [ -n "$only" ] && [ "$slug" != "$only" ] && continue
+  n_tasks=$((n_tasks+1))
+  ev="$d/events.log"
+  status=$(field status "$t"); type=$(field type "$t"); pr=$(field pr "$t"); fixes=$(field fixes "$t")
+  [ -n "$fixes" ] && n_fix=$((n_fix+1))
+
+  # --- event timings -------------------------------------------------------------------
+  user_rounds=0; started=""; first_ready=""; approved=""; pr_opened=""; merged=""; wait=0; blocked=0; bwait=0; feedback=0
+  ready_at=""; block_at=""
+  if [ -f "$ev" ]; then
+    while read -r ts _ e _; do
+      case "$e" in
+        started) [ -z "$started" ] && started=$ts ;;
+        plan_ready) [ -z "$first_ready" ] && first_ready=$ts; ready_at=$ts ;;
+        plan_feedback) feedback=$((feedback+1)); [ -n "$ready_at" ] && wait=$((wait + ts - ready_at)); ready_at="" ;;
+        approved) [ -n "$ready_at" ] && wait=$((wait + ts - ready_at)); ready_at=""; [ -z "$approved" ] && approved=$ts ;;
+        blocked) blocked=$((blocked+1)); block_at=$ts ;;
+        unblocked) [ -n "$block_at" ] && bwait=$((bwait + ts - block_at)); block_at="" ;;
+        pr_opened) [ -z "$pr_opened" ] && pr_opened=$ts ;;
+        review_feedback) user_rounds=$((user_rounds+1)) ;;
+        merged) merged=$ts ;;
+      esac
+    done < "$ev"
+  fi
+  add=""; del=""; files=""
+  if $use_gh && [ -n "$pr" ]; then
+    j=$(gh pr view "$pr" --json mergedAt,additions,deletions,changedFiles,state 2>/dev/null || true)
+    if [ -n "$j" ]; then
+      m=$(jq -r '.mergedAt // empty' <<<"$j"); [ -n "$m" ] && [ -z "$merged" ] && merged=$(to_epoch "$m")
+      add=$(jq -r .additions <<<"$j"); del=$(jq -r .deletions <<<"$j"); files=$(jq -r .changedFiles <<<"$j")
+    fi
+  fi
+
+  lead=""; plan=""; build=""; prw=""
+  [ -n "$started" ] && [ -n "$merged" ] && lead=$((merged - started))
+  [ -n "$started" ] && [ -n "$first_ready" ] && plan=$((first_ready - started))
+  [ -n "$approved" ] && [ -n "$pr_opened" ] && build=$((pr_opened - approved - bwait))
+  [ -n "$pr_opened" ] && [ -n "$merged" ] && prw=$((merged - pr_opened))
+  [ -n "$lead" ] && L_LEAD+=("$lead"); [ -n "$plan" ] && L_PLAN+=("$plan"); [ -n "$approved" ] && L_WAIT+=("$wait")
+  [ -n "$build" ] && L_BUILD+=("$build"); [ -n "$prw" ] && L_PRW+=("$prw")
+
+  # --- artifact counts -----------------------------------------------------------------
+  pr_rounds=$(count '^## Round [0-9]' "$d/plan-review.md")
+  cr_rounds=$(count '^## Round [0-9]' "$d/review.md")
+  ver_runs=$(count '^### Run [0-9]' "$d/progress.md")
+  bm=$(cat "$d/review.md" "$d/security-review.md" 2>/dev/null | grep -ciE '^\|[^|]+\|[[:space:]]*(blocker|major)[[:space:]]*\|' || true)
+  devs=$(section_items "$d/progress.md" "Deviations")
+  fups=$(section_items "$d/progress.md" "Follow-ups")
+  acs=0; [ -f "$d/spec.md" ] && acs=$(grep -E '^#+[[:space:]]+AC-[0-9]+' "$d/spec.md" | grep -vc '~~' || true)
+  tests=$(count '^\|[[:space:]]*AC-[0-9]+[[:space:]]*\|' "$d/plan.md")
+
+  # --- rates -----------------------------------------------------------------------------
+  if [ -n "$approved" ]; then
+    n_appr=$((n_appr+1)); [ "$feedback" -eq 0 ] && n_appr_ff=$((n_appr_ff+1)); [ "$blocked" -eq 0 ] && n_noblock=$((n_noblock+1))
+  fi
+  [ "$ver_runs" -gt 0 ] && { n_ver=$((n_ver+1)); [ "$ver_runs" -le 1 ] && n_ver_ff=$((n_ver_ff+1)); }
+  [ "$cr_rounds" -gt 0 ] && { n_cr=$((n_cr+1)); [ "$cr_rounds" -le 1 ] && n_cr_ff=$((n_cr_ff+1)); }
+  if [ -n "$merged" ]; then n_merged=$((n_merged+1)); [ "$user_rounds" -eq 0 ] && n_pr_ff=$((n_pr_ff+1)); fi
+  [ -n "$add" ] && { sum_add=$((sum_add+add)); sum_del=$((sum_del+del)); n_diff=$((n_diff+1)); }
+  sum_dev=$((sum_dev+devs)); sum_bm=$((sum_bm+bm))
+
+  diff="–"; [ -n "$add" ] && diff="+$add/−$del ($files f)"
+  rows+=("| $slug | $type | $status | $(dur "$lead") | $(dur "$plan") | $(dur "${approved:+$wait}") | $(dur "$build") | $(dur "$prw") | $feedback | $pr_rounds | $blocked | $ver_runs | $cr_rounds | $bm | $user_rounds | $devs | $fups | $acs/$tests | $diff |")
+
+  if [ -n "$only" ]; then
+    cat <<EOF
+| Metric | Value |
+|---|---|
+| Time to plan (start → plan ready) | $(dur "$plan") |
+| Waiting for plan approval (you) | $(dur "${approved:+$wait}") |
+| Autonomous build (approval → PR, excl. blocked) | $(dur "$build") |
+| Plan feedback rounds (checkpoint 1) | $feedback |
+| Your PR review rounds with changes requested | $user_rounds |
+| Plan-review rounds | $pr_rounds |
+| Blocked (major deviations / failures) | $blocked |
+| Verification runs | $ver_runs |
+| Code-review rounds · blocker/major findings | $cr_rounds · $bm |
+| Minor deviations · follow-ups | $devs · $fups |
+| ACs / planned tests | $acs / $tests |
+EOF
+    [ -f "$ev" ] || echo "_No events.log: timings unavailable._"
+    exit 0
+  fi
+done
+
+[ -n "$only" ] && { echo "metrics: task '$only' not found" >&2; exit 1; }
+[ "$n_tasks" -eq 0 ] && { echo "metrics: no tasks$( [ "$since" != "0000-00-00" ] && echo " since $since")."; exit 0; }
+
+med() { local a=("$@"); [ ${#a[@]} -eq 0 ] && { echo "–"; return; }; dur "$(printf '%s\n' "${a[@]}" | median)"; }
+reverts=0
+git rev-parse --verify -q main >/dev/null && reverts=$(git log main --since="$since" --oneline 2>/dev/null | grep -cE '^[0-9a-f]+ Revert ' || true)
+
+cat <<EOF
+# Workflow metrics$( [ "$since" != "0000-00-00" ] && echo " since $since")
+
+Tasks: **$n_tasks** · merged: **$n_merged**$($use_gh || echo " · (GitHub not queried: merge times and diff sizes need gh)")
+
+## Flow (medians)
+| Lead time (start → merged) | Time to plan | Waiting for your approval | Autonomous build | PR open → merged |
+|---|---|---|---|---|
+| $(med "${L_LEAD[@]+"${L_LEAD[@]}"}") | $(med "${L_PLAN[@]+"${L_PLAN[@]}"}") | $(med "${L_WAIT[@]+"${L_WAIT[@]}"}") | $(med "${L_BUILD[@]+"${L_BUILD[@]}"}") | $(med "${L_PRW[@]+"${L_PRW[@]}"}") |
+
+## Quality & autonomy (first-pass rates: higher is better)
+| Metric | Value | What it says |
+|---|---|---|
+| Plan approved without feedback | $(pct $n_appr_ff $n_appr) | How well research and spec capture intent (AUTO-3) |
+| Ran without getting blocked | $(pct $n_noblock $n_appr) | How complete plans are; how often agents had to stop (AUTO-5) |
+| Verification green on first run | $(pct $n_ver_ff $n_ver) | Developer quality before checks (TEST-4) |
+| Code review passed on first round | $(pct $n_cr_ff $n_cr) | Self-review catching less means better implementation |
+| **PR merged without your change requests** | $(pct $n_pr_ff $n_merged) | **The key one: rework you had to ask for** |
+
+## Escaped defects & size
+| Fix tasks for earlier tasks' work | Reverts on main | Blocker/major review findings (total) | Minor deviations (total) | Avg diff per PR |
+|---|---|---|---|---|
+| $n_fix | $reverts | $sum_bm | $sum_dev | $( [ $n_diff -gt 0 ] && echo "+$((sum_add/n_diff))/−$((sum_del/n_diff))" || echo "–") |
+
+## Per task
+| Task | Type | Status | Lead | Plan | Approval wait | Build | PR→merge | Plan feedback | Plan-review rounds | Blocked | Verify runs | Review rounds | Blocker/major | Your review rounds | Deviations | Follow-ups | ACs/tests | Diff |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+$(printf '%s\n' "${rows[@]}")
+EOF

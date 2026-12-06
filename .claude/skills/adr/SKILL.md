@@ -5,6 +5,8 @@ argument-hint: "<decision title> [context]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** KB-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 1. Read `docs/decisions/README.md` and check whether an existing ADR already covers this decision. If one does, tell the user and suggest superseding it instead.

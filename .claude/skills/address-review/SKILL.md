@@ -5,6 +5,8 @@ argument-hint: "[PR number]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6, AUTO-6, FLOW-8. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 You are the orchestrator (AGENTS.md §1). The user's PR review is checkpoint 2. Their comments are the instructions for this round.
@@ -25,7 +27,7 @@ Append a `## PR feedback round N` section to `progress.md`, with one line per co
 - **no-op**: approval or praise.
 
 ## 3. Fix, verify, review
-If there are any change or scope items:
+If there are any change or scope items, record `.ai-workflow/bin/task-event <dir> review_feedback "change=<n> scope=<n>"` (FLOW-6) first. Questions, lessons and no-ops alone are not rework and record nothing.
 1. Delegate to a **fresh developer** (mode fix, findings = the list with comment IDs).
 2. Run Stage 6 (verification) from `.claude/skills/task/SKILL.md`.
 3. Run Stage 7 as a **delta review** (round N+1, with security review if triggered), using the same loop limits.
@@ -36,6 +38,12 @@ Approved lessons are:
 - `lesson` comments from the user.
 
 For each one, append to AGENTS.md "Project rules & lessons learned": `- L-NNN: <rule> (<slug>, YYYY-MM-DD)`, where NNN = highest existing + 1. Before adding, check the existing project rules in AGENTS.md and the workflow rules (§1–§11). If the rule duplicates or conflicts with an existing one, merge it into that rule instead and say so. Commit with `docs(agents): add lessons from <slug>`. In `report.md`, change applied items to `- [x] ~~…~~ applied as L-NNN`.
+
+## 4b. Follow-ups → backlog (AUTO-6)
+For each `- [x]` item under "Follow-ups" in the PR body that is not yet marked `→ B-n`:
+1. `.ai-workflow/bin/backlog new <slug> --type <type> --source "follow-up from <task-slug>" --title "<title>"` on the PR branch, then fill it in as `/backlog add` does: Request = the follow-up text, Notes = the evidence and `Found during <task-slug> (PR #<n>)`, plus the PRD check (KB-11).
+2. In `report.md`, change the item to `- [x] <title> → B-n`. Commit both: `docs(backlog): add follow-ups from <task-slug>`.
+Unticked follow-ups stay as they are. Never add items the user did not tick.
 
 ## 5. Update the PR
 1. Update `report.md`: add a "Review round N" section listing what changed and the new verification and review results. Commit and push.

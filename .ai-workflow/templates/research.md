@@ -16,6 +16,12 @@
 ## Test conventions
 <!-- Where tests live, naming, fixtures, fast/slow marking, how to run a single test. -->
 
+## Product context
+<!-- PRD goals, capabilities, non-goals and user-flow steps relevant to this task; where the code implements those steps. -->
+
+## Architecture notes
+<!-- Facts about the explored area that docs/architecture.md does not yet describe (modules, flows, storage, integrations). -->
+
 ## Constraints
 <!-- Accepted ADRs, AGENTS.md "Project rules & lessons learned" rules, glossary terms, compatibility requirements. -->
 
