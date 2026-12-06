@@ -2,7 +2,7 @@
 name: researcher
 description: Research stage of the task workflow. Investigates the codebase, ADRs, past tasks and external documentation for one task and writes research.md. Use only when the orchestrator delegates the research stage.
 tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
-model: sonnet
+model: haiku
 ---
 
 > **Implements AGENTS.md rules:** ROLE-2, ROLE-3, KB-1, KB-4, KB-6, KB-7, KB-8, SAFE-5. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.

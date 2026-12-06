@@ -4,6 +4,17 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.10.0 — 2026-12-06
+- **Budget model setup:** the researcher now runs on haiku (was sonnet), and the plan-reviewer and code-reviewer on sonnet (were opus). The architect and security-reviewer stay on opus, and the developer on sonnet. The main session now defaults to sonnet (`"model"` in `.claude/settings.json`).
+  - Switch to `/model opus` for design or open-ended sessions. To keep a different default for yourself, set `"model"` in `.claude/settings.local.json`; `/update` overwrites the one in `settings.json`.
+  - Watch `/metrics` after the change; the README (Models) lists which metric points to which role.
+- **Better `/board`:**
+  - **New layout:** status-coloured columns and cards, a sticky header with a filter box (kept across live refreshes), and empty columns that shrink so all seven fit on a laptop screen.
+  - **Responsive:** columns scroll sideways on tablets and stack on phones.
+  - **Formatted documents:** the links to task, spec, plan, report and backlog items open as formatted pages instead of raw Markdown, with front matter shown as a key/value block. Tasks that exist only on a branch get these links too.
+  - **How:** a small dependency-free renderer (`.ai-workflow/bin/board-md.js`) writes the pages next to the board, outside the repo. Raw HTML in Markdown is escaped, never rendered.
+  - **Fix:** a relative `--out` path produced broken links.
+
 ## 1.9.0 — 2026-12-06
 - **A task is `done` when its PR opens**, not after the merge. `/task` sets `status: done` together with `pr:` in the PR itself, so merging is the last step and no `/cleanup` run is needed to close a task. The `in-review` status is gone from the flow (old tasks that still have it keep working).
 - "Done but not merged" is derived from git, not from a status. A done task whose `task.md` is not on main yet is shown under **In review** on `/board`, listed by `tasks --active`, still checked by `overlap`, and offered `/address-review` by `/status` and `/resume`. The shared check is `aw_merged` in `lib-tasks.sh`, which `deps` now uses too.
