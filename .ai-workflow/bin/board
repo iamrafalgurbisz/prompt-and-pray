@@ -28,6 +28,9 @@ common=$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)" && pwd)
 key=$(printf '%s' "$common" | cksum | cut -d' ' -f1)
 out=${out:-${XDG_CACHE_HOME:-$HOME/.cache}/ai-workflow/board-$key.html}
 mkdir -p "$(dirname "$out")"
+out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"   # absolute: the pages link to each other with file:// URLs
+files=${out%.html}.files   # rendered Markdown pages, next to the board (never in the repo)
+mkdir -p "$files"
 
 esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<<"$1"; }
 fieldt() { sed -n "s/^$1:[[:space:]]*//p" | head -1 | sed -E 's/(^|[[:space:]]+)#.*$//'; }
@@ -37,8 +40,41 @@ ago() {
   if [ $s -lt 60 ]; then echo "just now"; elif [ $s -lt 3600 ]; then echo "$((s/60))m ago"
   elif [ $s -lt 86400 ]; then echo "$((s/3600))h ago"; else echo "$((s/86400))d ago"; fi
 }
-link() {  # link <label> <abs path> → <a> if the file exists
-  [ -n "$2" ] && [ -f "$2" ] && printf '<a href="file://%s">%s</a> ' "$(esc "$2")" "$1"
+mdlink() {  # mdlink <label> <loc> <file> → chip linking to a formatted page of that Markdown file, if it exists
+  local md key page name raw=""
+  md=$(aw_read "$2" "$3"); [ -n "$md" ] || return 0
+  key=$(printf '%s' "$2/$3" | cksum | cut -d' ' -f1); page="$files/$key.html"
+  case "$2" in git:*) name="${2#git:}/$3" ;; *) name="${2#"$root"/}/$3"; raw="file://$2/$3" ;; esac
+  {
+    printf '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+    printf '<title>%s</title><link rel="stylesheet" href="doc.css"></head><body><nav><a href="file://%s">← Board</a><span>%s</span>' "$(esc "$3")" "$(esc "$out")" "$(esc "$name")"
+    [ -n "$raw" ] && printf '<a href="%s">raw</a>' "$(esc "$raw")"
+    printf '</nav><main id="md"></main><script type="application/json" id="md-source">'
+    jq -Rs . <<<"$md" | sed 's#</#<\\/#g'
+    printf '</script><script src="board-md.js"></script></body></html>\n'
+  } > "$page"
+  printf '<a class="chip" href="file://%s">%s</a>' "$(esc "$page")" "$1"
+}
+
+base_css() { cat <<'EOF'
+:root{--bg:#f6f7f9;--col:#eceef2;--card:#fff;--line:#d9dde3;--fg:#1d2330;--mut:#667085;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--acc:#0969da;--plan:#8250df;--build:#bf8700;--rev:#0969da;--mono:ui-monospace,SFMono-Regular,Menlo,monospace}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--col:#161b22;--card:#1c2128;--line:#30363d;--fg:#e6edf3;--mut:#8b949e;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff;--plan:#a371f7;--build:#d29922;--rev:#58a6ff}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+code{font-family:var(--mono);font-size:.9em}a{color:var(--acc)}
+EOF
+}
+doc_css() { base_css; cat <<'EOF'
+nav{position:sticky;top:0;display:flex;gap:16px;align-items:center;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line);font-size:13px}
+nav span{color:var(--mut);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav a{text-decoration:none}
+main{max-width:880px;margin:0 auto;padding:24px 20px 64px;overflow-wrap:break-word}
+h1,h2,h3,h4{line-height:1.25;margin:1.6em 0 .6em}h1{font-size:1.8em;margin-top:.4em}h2{font-size:1.35em;padding-bottom:.3em;border-bottom:1px solid var(--line)}h3{font-size:1.1em}
+p,ul,ol,blockquote,pre,.table{margin:0 0 1em}ul,ol{padding-left:1.6em}li{margin:.2em 0}li.task{list-style:none;margin-left:-1.4em}li.task input{margin-right:.4em}
+code{background:var(--col);padding:.1em .35em;border-radius:5px}pre{background:var(--col);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{background:none;padding:0}
+blockquote{border-left:3px solid var(--line);padding:0 1em;color:var(--mut)}hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+.fm{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 1.5em;padding:12px 14px;background:var(--col);border-radius:8px;font-size:13px}.fm dt{color:var(--mut)}.fm dd{margin:0}
+.table{overflow-x:auto}table{border-collapse:collapse;min-width:50%}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--col)}
+@media (max-width:700px){main{padding:16px 14px 48px}nav{padding:10px 14px}}
+EOF
 }
 
 render() {
@@ -48,7 +84,7 @@ render() {
 
   # ---- tasks: worktrees first (live files), then local branches not checked out anywhere
   task_card() {  # task_card <task.md text> <events text> <dir name> <where label> <abs dir or "">
-    local t=$1 ev=$2 name=$3 where=$4 adir=$5
+    local t=$1 ev=$2 name=$3 where=$4 loc=$5
     local slug=${name:11} status type branch pr title bl col hint="" last="" when="" sk
     status=$(fieldt status <<<"$t"); type=$(fieldt type <<<"$t"); branch=$(fieldt branch <<<"$t")
     pr=$(fieldt pr <<<"$t"); bl=$(fieldt backlog <<<"$t"); title=$(sed -n 's/^# Task: //p' <<<"$t" | head -1)
@@ -68,26 +104,24 @@ render() {
       [[ "$ts" =~ ^[0-9]+$ ]] && { last="$e${note:+ ($note)}"; when=$(ago "$ts"); sk=$ts; }
     fi
     sk=${sk:-0}
+    local shown=$status; [ "$status" = done ] && [ "$col" = review ] && shown="done · PR open"
     {
       printf '%s\t%s\t' "$col" "$sk"
-      printf '<div class="card s-%s"><div class="top"><span class="tag">%s</span><span class="st">%s</span></div>' "$(esc "$status")" "$(esc "$type")" "$(esc "$status")"
-      printf '<div class="title">%s</div><div class="meta">%s · %s</div>' "$(esc "${title:-$slug}")" "$(esc "$slug")" "$(esc "$where")"
+      printf '<article class="card s-%s"><div class="top"><span class="tag">%s</span><span class="pill">%s</span></div>' "$(esc "$col")" "$(esc "${type:-task}")" "$(esc "$shown")"
+      printf '<div class="title">%s</div><div class="meta"><code>%s</code> · %s</div>' "$(esc "${title:-$slug}")" "$(esc "$slug")" "$(esc "$where")"
       [ -n "$bl" ] && printf '<div class="meta">from %s</div>' "$(esc "$bl")"
       [ -n "$(fieldt depends_on <<<"$t")" ] && [ "$status" != waiting ] && printf '<div class="meta">after: %s</div>' "$(esc "$(fieldt depends_on <<<"$t")")"
       [ -n "$last" ] && printf '<div class="ev">%s · %s</div>' "$(esc "$last")" "$when"
-      [ -n "$pr" ] && printf '<div class="meta"><a href="%s">PR</a></div>' "$(esc "$pr")"
       [ -n "$hint" ] && printf '<div class="hint">%s</div>' "$(esc "$hint")"
-      if [ -n "$adir" ]; then
-        printf '<div class="links">%s%s%s%s</div>' "$(link task "$adir/task.md")" "$(link spec "$adir/spec.md")" "$(link plan "$adir/plan.md")" "$(link report "$adir/report.md")"
-      fi
-      printf '</div>\n'
+      printf '<div class="links">%s%s%s%s%s</div></article>\n' "$(mdlink task "$loc" task.md)" "$(mdlink spec "$loc" spec.md)" "$(mdlink plan "$loc" plan.md)" "$(mdlink report "$loc" report.md)" \
+        "$([ -n "$pr" ] && printf '<a class="chip pr" href="%s">PR ↗</a>' "$(esc "$pr")")"
     } >> "$cards"
   }
 
   local name loc label narch=0
   while IFS=$'\t' read -r name loc label; do
     if [ "$label" = archived ]; then [ $narch -ge 8 ] && continue; narch=$((narch+1)); fi
-    task_card "$(aw_read "$loc" task.md)" "$(aw_read "$loc" events.log)" "$name" "$label" "$([[ "$loc" == git:* ]] || echo "$loc")"
+    task_card "$(aw_read "$loc" task.md)" "$(aw_read "$loc" events.log)" "$name" "$label" "$loc"
   done < <(aw_tasks)
 
   # ---- backlog (current checkout), minus items already started on some branch
@@ -102,51 +136,88 @@ render() {
     case "$verdict" in fits*) vcls=ok ;; needs-info*|'') vcls=warn ;; *) vcls=bad ;; esac
     {
       printf 'backlog\t%s%06d\t' "$rank" "$bid"
-      printf '<div class="card"><div class="top"><span class="tag">%s</span><span class="pr-%s">%s</span></div>' "$(esc "$type")" "$prio" "$prio"
+      printf '<article class="card s-backlog"><div class="top"><span class="tag">%s</span><span class="pill pr-%s">%s</span></div>' "$(esc "${type:-item}")" "$prio" "$prio"
       printf '<div class="title">%s</div><div class="meta">%s</div>' "$(esc "$title")" "$(esc "$(fieldt id <<<"$bt")")"
       printf '<div class="v %s">PRD: %s</div>' "$vcls" "$(esc "${verdict:-not checked}")"
       [ -n "$(fieldt depends_on <<<"$bt")" ] && printf '<div class="meta">after: %s</div>' "$(esc "$(fieldt depends_on <<<"$bt")")"
-      printf '<div class="hint">→ /task %s</div><div class="links">%s</div></div>\n' "$(esc "$(fieldt id <<<"$bt")")" "$(link item "$root/$f")"
+      printf '<div class="hint">→ /task %s</div><div class="links">%s</div></article>\n' "$(esc "$(fieldt id <<<"$bt")")" "$(mdlink item "$root/docs/backlog" "$(basename "$f")")"
     } >> "$cards"
   done
 
   # ---- page
+  cp .ai-workflow/bin/board-md.js "$files/board-md.js"
+  doc_css > "$files/doc.css"
   local refresh=""; [ -n "$watch" ] && refresh="<meta http-equiv=\"refresh\" content=\"$watch\">"
+  local repo; repo=$(esc "$(basename "$root")")
   {
     cat <<EOF
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">$refresh
-<title>Board · $(esc "$(basename "$root")")</title>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">$refresh
+<title>Board · $repo</title>
 <style>
-:root{--bg:#f6f7f9;--col:#eceef2;--card:#fff;--fg:#1d2330;--mut:#667085;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--acc:#0969da}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--col:#161b22;--card:#1f2630;--fg:#e6edf3;--mut:#8b949e;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}}
-*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-header{padding:12px 16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}h1{font-size:18px;margin:0}.sub{color:var(--mut);font-size:12px}
-.board{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:10px;padding:0 16px 16px;overflow-x:auto}
-.col{background:var(--col);border-radius:8px;padding:8px;min-height:120px}.col h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:2px 4px 8px;display:flex;justify-content:space-between}
-.card{background:var(--card);border-radius:6px;padding:8px 10px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
-.top{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}.tag{font-weight:600}
-.title{font-weight:600;margin:4px 0}.meta,.ev,.links{font-size:12px;color:var(--mut)}.links a,.meta a{color:var(--acc);margin-right:6px}
-.hint{font-size:12px;color:var(--acc);margin-top:4px;font-family:ui-monospace,monospace}
+$(base_css)
+header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:12px;flex:1 1 260px}
+.live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;animation:p 2s infinite}@keyframes p{50%{opacity:.3}}
+#q{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);width:min(260px,100%)}
+.board{display:flex;gap:12px;padding:16px 20px 24px;overflow-x:auto;scroll-snap-type:x proximity;align-items:flex-start}
+.col{flex:1 1 220px;min-width:220px;background:var(--col);border-radius:12px;padding:10px;scroll-snap-align:start;min-height:80px}.col.none{flex:0 1 140px;min-width:140px}
+.col h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:2px 4px 10px;display:flex;align-items:center;gap:8px}
+.col h2 .dot{width:8px;height:8px;border-radius:50%;background:var(--c)}.col h2 .cnt{margin-left:auto;background:var(--card);border-radius:10px;padding:0 8px;font-size:11px}
+.c-backlog{--c:var(--mut)}.c-planning{--c:var(--plan)}.c-approval{--c:var(--acc)}.c-building{--c:var(--build)}.c-review{--c:var(--rev)}.c-blocked{--c:var(--bad)}.c-done{--c:var(--ok)}
+.card{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c,var(--line));border-radius:8px;padding:10px 12px;margin-bottom:8px;transition:box-shadow .15s,transform .15s}
+.card:hover{box-shadow:0 4px 14px rgba(0,0,0,.12);transform:translateY(-1px)}
+.s-backlog{--c:var(--line)}.s-planning{--c:var(--plan)}.s-approval{--c:var(--acc)}.s-building{--c:var(--build)}.s-review{--c:var(--rev)}.s-blocked{--c:var(--bad)}.s-done{--c:var(--ok)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;color:var(--mut)}.tag{font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.pill{background:var(--col);border-radius:10px;padding:1px 8px;white-space:nowrap}.pr-high{color:var(--bad);font-weight:600}
+.title{font-weight:600;margin:6px 0 4px;line-height:1.3}
+.meta,.ev{font-size:12px;color:var(--mut);margin-top:2px;overflow-wrap:anywhere}.meta code{font-size:11px}
+.hint{font-size:12px;color:var(--acc);margin-top:6px;font-family:var(--mono)}
 .v{font-size:12px;margin-top:2px}.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
-.pr-high{color:var(--bad);font-weight:600}.pr-low{color:var(--mut)}
-.s-blocked{border-left:3px solid var(--bad)}.s-waiting{border-left:3px solid var(--warn)}.s-awaiting-approval,.s-in-review{border-left:3px solid var(--acc)}
-.empty{color:var(--mut);font-size:12px;margin:4px}
+.links{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}.links:empty{display:none}
+.chip{font-size:11px;padding:2px 8px;border-radius:10px;background:var(--col);color:var(--acc);text-decoration:none}.chip:hover{background:var(--acc);color:#fff}
+.empty{color:var(--mut);font-size:12px;margin:4px;text-align:center}.col.none .empty{display:block}.empty{display:none}
+@media (max-width:700px){
+  header{padding:10px 14px}.board{flex-direction:column;align-items:stretch;padding:12px 14px;overflow:visible}
+  .col,.col.none{flex:none;min-width:0;min-height:0}.col.none{padding:6px 10px}.col.none h2{margin:2px 4px}.col.none .empty{display:none}
+}
 </style></head><body>
-<header><h1>$(esc "$(basename "$root")")</h1>
-<span class="sub">Read-only view of docs/backlog and docs/tasks across all worktrees and branches · generated $(date '+%Y-%m-%d %H:%M:%S')$([ -n "$watch" ] && echo " · live, every ${watch}s" || echo " · snapshot (run with --watch for live updates)")</span></header>
-<div class="board">
+<header><h1>$repo</h1>
+<span class="sub">$([ -n "$watch" ] && echo "<span class=\"live\"></span>live · every ${watch}s" || echo "snapshot (--watch for live)") · read-only view of docs/backlog and docs/tasks across worktrees and branches · $(date '+%Y-%m-%d %H:%M:%S')</span>
+<input id="q" type="search" placeholder="Filter cards…" aria-label="Filter cards"></header>
+<main class="board">
 EOF
     local c label sortflag
     for c in backlog:Backlog planning:Planning approval:"Awaiting approval" building:Implementing review:"In review" blocked:"Blocked / waiting" done:Done; do
       label=${c#*:}; c=${c%%:*}
       # backlog: priority then ID; done: newest first; others: most recent activity first
       case "$c" in backlog) sortflag="-k2,2" ;; *) sortflag="-k2,2nr" ;; esac
-      local body cnt
+      local body
       body=$(awk -F'\t' -v c="$c" '$1==c' "$cards" | sort -t$'\t' $sortflag | cut -f3-)
-      cnt=$(grep -c . <<<"$body" || true)
-      printf '<div class="col"><h2><span>%s</span><span>%s</span></h2>%s</div>\n' "$label" "$cnt" "${body:-<div class=\"empty\">–</div>}"
+      printf '<section class="col c-%s"><h2><span class="dot"></span><span>%s</span><span class="cnt"></span></h2>%s<div class="empty">nothing here</div></section>\n' "$c" "$label" "$body"
     done
-    echo '</div></body></html>'
+    cat <<'EOF'
+</main>
+<script>
+(function(){
+  var q=document.getElementById('q'),b=document.querySelector('.board');
+  function apply(){
+    var v=q.value.toLowerCase().trim();
+    document.querySelectorAll('.card').forEach(function(c){c.hidden=!!v&&c.textContent.toLowerCase().indexOf(v)<0});
+    document.querySelectorAll('.col').forEach(function(col){
+      var n=col.querySelectorAll('.card:not([hidden])').length;
+      col.querySelector('.cnt').textContent=n;col.classList.toggle('none',n===0)});
+    history.replaceState(null,'',v?'#q='+encodeURIComponent(v):location.pathname);
+  }
+  var m=location.hash.match(/^#q=(.*)$/); if(m) q.value=decodeURIComponent(m[1]);
+  q.addEventListener('input',apply); apply();
+  // keep the scroll position across live refreshes
+  var k='board-scroll:'+location.pathname, s=JSON.parse(sessionStorage.getItem(k)||'null');
+  if(s){window.scrollTo(0,s[0]);b.scrollLeft=s[1]}
+  addEventListener('beforeunload',function(){sessionStorage.setItem(k,JSON.stringify([scrollY,b.scrollLeft]))});
+})();
+</script>
+EOF
+    echo '</body></html>'
   } > "$tmp"
   mv "$tmp" "$out"; rm -f "$cards"
 }

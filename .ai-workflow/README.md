@@ -217,7 +217,7 @@ docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md
 
 - Each backlog item is checked against the PRD when added (KB-11): `fits <goal/flow step>`, `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks everything after you change the PRD.
 - Follow-ups you tick in a PR report become backlog items (AUTO-6).
-- `/status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. To change anything you see there, use the commands, not the files.
+- `/status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. It works on any screen size and has a filter box. The task, spec, plan, report and backlog-item links open as formatted pages (including files that exist only on a branch), generated next to the board outside the repo. To change anything you see there, use the commands, not the files.
 
 ## Parallel tasks, dependencies and contracts
 
