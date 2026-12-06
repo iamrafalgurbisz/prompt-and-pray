@@ -1,7 +1,7 @@
 ---
 slug: {{slug}}
 type: {{type}}
-status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | in-review | done | blocked | waiting
+status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | done | blocked | waiting
 branch: {{branch}}
 backlog: {{backlog}}           # B-n if started from the backlog
 pr:

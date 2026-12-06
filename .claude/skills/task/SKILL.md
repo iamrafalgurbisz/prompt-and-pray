@@ -114,7 +114,9 @@ On failure: delegate to a **fresh developer** (mode fix, findings = the failure 
    - **Limit: 2 review rounds.** Blocker or major findings that are still open put the task in status `blocked` and you report to the user.
 4. Leftover minor findings and nits go into the report.
 
-## Stage 8: PR (`status: in-review`)
+## Stage 8: PR (`status: done`)
+The task is `done` once its PR is open: the agents' work is finished, and the merge is the user's (AUTO-1). Nothing needs to change after the merge.
+
 1. Run `.ai-workflow/bin/cleanup-check`.
 2. Write `<dir>/report.md` from `.ai-workflow/templates/report.md`, using the artifacts as the source of truth:
    - AC → test → result table (from trace-ac and the test run)
@@ -125,8 +127,8 @@ On failure: delegate to a **fresh developer** (mode fix, findings = the failure 
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
 4. If main moved since verification (`git merge-base --is-ancestor <main ref> HEAD` fails after `git fetch`), go back to Stage 6. Then push: `git push -u origin <branch>`.
-5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, record `pr_opened`, and commit and push both.
-   - No remote, or `gh` is not authenticated: skip the PR and tell the user which branch is ready and what to run.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, set `status: done` (with its status-history line), record `pr_opened`, and commit and push both.
+   - No remote, or `gh` is not authenticated: skip the PR, set `status: done` all the same, commit, and tell the user which branch is ready and what to run.
 
 ## Stage 9: Handoff (⛔ Checkpoint 2)
 Tell the user, in their language:

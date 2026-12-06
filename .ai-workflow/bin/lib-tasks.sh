@@ -15,6 +15,13 @@ aw_main_ref() {
   return 1
 }
 
+# aw_merged <task dir name>: is the task merged, i.e. is its task.md on the main ref?
+#   A task is `done` from the moment its PR opens; merged tells the two apart.
+aw_merged() {
+  local ref; ref=$(aw_main_ref) || return 1
+  git ls-tree -r --name-only "$ref" docs/tasks 2>/dev/null | grep -qE "(^|/)$1/task\.md$"
+}
+
 # aw_tasks: one line per task folder, "<name>\t<loc>\t<label>", deduplicated by folder name.
 #   Order: current worktree, other worktrees, local branches not checked out, archive.
 #   <loc> is an absolute directory, or "git:<ref>:<path>" for a branch that is not checked out.

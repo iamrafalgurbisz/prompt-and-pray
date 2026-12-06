@@ -4,6 +4,11 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.9.0 — 2026-12-06
+- **A task is `done` when its PR opens**, not after the merge. `/task` sets `status: done` together with `pr:` in the PR itself, so merging is the last step and no `/cleanup` run is needed to close a task. The `in-review` status is gone from the flow (old tasks that still have it keep working).
+- "Done but not merged" is derived from git, not from a status. A done task whose `task.md` is not on main yet is shown under **In review** on `/board`, listed by `tasks --active`, still checked by `overlap`, and offered `/address-review` by `/status` and `/resume`. The shared check is `aw_merged` in `lib-tasks.sh`, which `deps` now uses too.
+- `/cleanup` archives a task once its PR is merged (T1). Seeing `status: done` alone is no longer enough.
+
 ## 1.8.0 — 2026-12-06
 - **Tools are found in agents' shells** (new rule CMD-5): agents and CI run non-interactive shells that never read `~/.bashrc`, so tools installed through nvm (and similar) were missing: `pnpm: command not found` in research and in the first `scripts/check`. New starter-managed `scripts/lib/toolchain.sh` loads nvm (honouring `.nvmrc`), fnm, volta, pnpm home, mise, asdf, pyenv, cargo and `~/.local/bin` when the shell did not.
   - Every `scripts/*` sources it; the session-start hook writes the same PATH to `CLAUDE_ENV_FILE`, so agents' own commands (e.g. in research) find the tools too.

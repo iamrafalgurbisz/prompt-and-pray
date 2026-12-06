@@ -85,7 +85,7 @@ if $fetch && git remote get-url origin >/dev/null 2>&1; then
   if command -v timeout >/dev/null; then timeout 15 git fetch -q origin 2>/dev/null; else git fetch -q origin 2>/dev/null; fi
 fi
 mainref=$(aw_main_ref || echo "")
-merged() { [ -n "$mainref" ] && git ls-tree -r --name-only "$mainref" docs/tasks 2>/dev/null | grep -qE "(^|/)$1/task\.md$"; }
+merged() { aw_merged "$1"; }
 
 lines=(); bad=0
 while read -r dep; do
