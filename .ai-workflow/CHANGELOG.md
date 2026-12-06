@@ -9,6 +9,8 @@ MINOR = new capability; PATCH = fixes and wording.
 - Backlog items are checked against the PRD when added (KB-11); `/backlog check` re-checks them after PRD changes.
 - Follow-ups are checkboxes in the report; ticked ones become backlog items (AUTO-6) via `/address-review`, or `/cleanup` after merge.
 - `/status` shows the top of the backlog.
+- **`/board`** (FLOW-9): read-only local HTML board of the backlog and all tasks across worktrees and branches, with a live mode (`--watch`). No dependencies beyond bash and git; the page is written outside the repo.
+- Fixed: titles containing `&`, `|` or `\` were corrupted by `new-task` and `backlog new`.
 - Removed: `/task #N`, the issue template, `Closes #N` / `Refs #N`.
 
 ## 1.3.0 — 2026-12-06

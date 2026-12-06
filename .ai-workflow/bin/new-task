@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
+# Escape a value for the replacement side of sed s|…|…| (&, | and \ are special there)
+sedv() { sed -e 's/[\\&|]/\\&/g' <<<"$1"; }
 usage() { sed -n '2,4p' "$0" >&2; exit 1; }
 [ $# -ge 1 ] || usage
 slug=$1; shift
@@ -37,8 +39,8 @@ source="chat"
 mkdir -p "$dir"
 for f in task progress; do
   sed -e "s|{{slug}}|$slug|g" -e "s|{{type}}|$type|g" -e "s|{{date}}|$date|g" \
-      -e "s|{{branch}}|$branch|g" -e "s|{{backlog}}|$backlog|g" -e "s|{{source}}|$source|g" \
-      -e "s|{{title}}|$title|g" \
+      -e "s|{{branch}}|$(sedv "$branch")|g" -e "s|{{backlog}}|$backlog|g" -e "s|{{source}}|$source|g" \
+      -e "s|{{title}}|$(sedv "$title")|g" \
       ".ai-workflow/templates/$f.md" > "$dir/$f.md"
 done
 .ai-workflow/bin/task-event "$dir" started "type=$type${backlog:+ backlog=$backlog}"

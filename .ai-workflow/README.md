@@ -88,6 +88,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
 | `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
+| `/board [live]` | Read-only local board (Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done) across all worktrees and branches; `live` refreshes it while agents work |
 | `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
@@ -210,5 +211,5 @@ docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md
 
 - Each backlog item is checked against the PRD when added (KB-11): `fits <goal/flow step>`, `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks everything after you change the PRD.
 - Follow-ups you tick in a PR report become backlog items (AUTO-6).
-- `/status` shows active tasks and the top of the backlog.
+- `/status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. To change anything you see there, use the commands, not the files.
 

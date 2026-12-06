@@ -10,6 +10,8 @@ cd "$(dirname "$0")/../.."
 dir=docs/backlog
 
 field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/(^|[[:space:]]+)#.*$//'; }
+# Escape a value for the replacement side of sed s|…|…| (&, | and \ are special there)
+sedv() { sed -e 's/[\\&|]/\\&/g' <<<"$1"; }
 num() { sed -E 's/^B-0*([0-9]+).*/\1/' <<<"$1"; }
 
 find_item() {
@@ -61,8 +63,8 @@ case "$cmd" in
     case "$prio" in high|normal|low) ;; *) echo "backlog: priority must be high|normal|low" >&2; exit 1 ;; esac
     [ -n "$title" ] || title=$(sed -E 's/-/ /g; s/^./\U&/' <<<"$slug")
     id=$(next_id); mkdir -p "$dir"; f="$dir/$id-$slug.md"
-    sed -e "s|{{id}}|$id|g" -e "s|{{type}}|$type|g" -e "s|{{priority}}|$prio|g" -e "s|{{source}}|$src|g" \
-        -e "s|{{date}}|$(date +%F)|g" -e "s|{{title}}|$title|g" .ai-workflow/templates/backlog-item.md > "$f"
+    sed -e "s|{{id}}|$id|g" -e "s|{{type}}|$type|g" -e "s|{{priority}}|$prio|g" -e "s|{{source}}|$(sedv "$src")|g" \
+        -e "s|{{date}}|$(date +%F)|g" -e "s|{{title}}|$(sedv "$title")|g" .ai-workflow/templates/backlog-item.md > "$f"
     echo "$f"
     ;;
   path) find_item "${1:?usage: backlog path <B-n>}" || { echo "backlog: $1 not found in $dir/" >&2; exit 1; } ;;

@@ -48,6 +48,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **FLOW-6** Workflow events (`started`, `plan_ready`, `plan_feedback`, `approved`, `blocked`, `unblocked`, `phase_done`, `pr_opened`, `review_feedback`) are recorded with `.ai-workflow/bin/task-event` the moment they happen. `events.log` is append-only and never edited by hand. 🧪 · 📋
 - **FLOW-7** Workflow metrics are derived only from artifacts, `events.log`, git and GitHub (`.ai-workflow/bin/metrics`), never from agents' self-assessment. Every PR report includes the task's metrics. Use them to compare trends over time, not to judge single tasks. 🧪 · 📋
 - **FLOW-8** Tasks live only in the repo; GitHub issues are not used ([ADR-0003](docs/decisions/0003-repo-only-task-tracking.md)). Work not started yet is a backlog item, one file per item in `docs/backlog/` (`/backlog`). `/task B-n` starts an item and removes its file, so each piece of work is in exactly one place: the backlog, an active task folder, or the archive. 📋 🧪
+- **FLOW-9** The board (`.ai-workflow/bin/board`, `/board`) is a **read-only** view of `docs/backlog/` and `docs/tasks/` across all worktrees and local branches. It writes nothing to the repo; work changes only through `/backlog`, `/task`, the checkpoints and git. 🧪
 
 ## 3. Autonomy, checkpoints, deviations
 
@@ -129,7 +130,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-1** Agents run project tooling only through these scripts. 📋 👁
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
 
 ## 10. Safety
 

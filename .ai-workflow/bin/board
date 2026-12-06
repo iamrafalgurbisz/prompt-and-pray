@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Read-only board of the backlog and tasks (FLOW-9): a local HTML page generated from repo files.
+# It never writes to the repo; changes go through /backlog, /task and git.
+#
+# Usage: .ai-workflow/bin/board [--watch [seconds]] [--open] [--out <file>]
+#   --watch   regenerate every N seconds (default 3) and make the page auto-refresh; Ctrl-C to stop
+#   --open    open the page in the default browser
+#   --out     output file (default: ~/.cache/ai-workflow/board-<repo>.html, outside the repo)
+#
+# Tasks are read from every worktree and every local branch, so tasks in progress on task
+# branches show up even when you are on main.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+root=$(pwd)
+
+watch=""; open=false; out=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --watch) watch=3; if [[ "${2:-}" =~ ^[0-9]+$ ]]; then watch=$2; shift; fi; shift ;;
+    --open) open=true; shift ;;
+    --out) out=${2:?}; shift 2 ;;
+    -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
+    *) echo "board: unknown argument $1" >&2; exit 1 ;;
+  esac
+done
+common=$(cd "$(git rev-parse --git-common-dir 2>/dev/null || echo .)" && pwd)
+key=$(printf '%s' "$common" | cksum | cut -d' ' -f1)
+out=${out:-${XDG_CACHE_HOME:-$HOME/.cache}/ai-workflow/board-$key.html}
+mkdir -p "$(dirname "$out")"
+
+esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\&quot;/g' <<<"$1"; }
+fieldt() { sed -n "s/^$1:[[:space:]]*//p" | head -1 | sed -E 's/(^|[[:space:]]+)#.*$//'; }
+bnum() { sed -nE 's/^B-0*([0-9]+).*/\1/p' <<<"$1"; }
+ago() {
+  local s=$(( $(date +%s) - $1 )); [ $s -lt 0 ] && s=0
+  if [ $s -lt 60 ]; then echo "just now"; elif [ $s -lt 3600 ]; then echo "$((s/60))m ago"
+  elif [ $s -lt 86400 ]; then echo "$((s/3600))h ago"; else echo "$((s/86400))d ago"; fi
+}
+link() {  # link <label> <abs path> → <a> if the file exists
+  [ -n "$2" ] && [ -f "$2" ] && printf '<a href="file://%s">%s</a> ' "$(esc "$2")" "$1"
+}
+
+render() {
+  local tmp; tmp=$(mktemp)
+  local cards; cards=$(mktemp)        # lines: <column>\t<sort key>\t<html>
+  local seen=" " started=" "
+
+  # ---- tasks: worktrees first (live files), then local branches not checked out anywhere
+  task_card() {  # task_card <task.md text> <events text> <dir name> <where label> <abs dir or "">
+    local t=$1 ev=$2 name=$3 where=$4 adir=$5
+    local slug=${name:11} status type branch pr title bl col hint="" last="" when="" sk
+    status=$(fieldt status <<<"$t"); type=$(fieldt type <<<"$t"); branch=$(fieldt branch <<<"$t")
+    pr=$(fieldt pr <<<"$t"); bl=$(fieldt backlog <<<"$t"); title=$(sed -n 's/^# Task: //p' <<<"$t" | head -1)
+    [ -n "$bl" ] && started="$started$(bnum "$bl") "
+    case "$status" in
+      intake|research|planning|plan-review) col=planning ;;
+      awaiting-approval) col=approval; hint="→ /approve" ;;
+      implementing|verifying|reviewing) col=building ;;
+      in-review) col=review; hint="→ review the PR, then /address-review" ;;
+      blocked) col=blocked; hint="→ /resume $slug" ;;
+      done) col=done ;;
+      *) col=planning ;;
+    esac
+    if [ -n "$ev" ]; then
+      read -r ts _ e note <<<"$(tail -1 <<<"$ev")"
+      [[ "$ts" =~ ^[0-9]+$ ]] && { last="$e${note:+ ($note)}"; when=$(ago "$ts"); sk=$ts; }
+    fi
+    sk=${sk:-0}
+    {
+      printf '%s\t%s\t' "$col" "$sk"
+      printf '<div class="card s-%s"><div class="top"><span class="tag">%s</span><span class="st">%s</span></div>' "$(esc "$status")" "$(esc "$type")" "$(esc "$status")"
+      printf '<div class="title">%s</div><div class="meta">%s · %s</div>' "$(esc "${title:-$slug}")" "$(esc "$slug")" "$(esc "$where")"
+      [ -n "$bl" ] && printf '<div class="meta">from %s</div>' "$(esc "$bl")"
+      [ -n "$last" ] && printf '<div class="ev">%s · %s</div>' "$(esc "$last")" "$when"
+      [ -n "$pr" ] && printf '<div class="meta"><a href="%s">PR</a></div>' "$(esc "$pr")"
+      [ -n "$hint" ] && printf '<div class="hint">%s</div>' "$(esc "$hint")"
+      if [ -n "$adir" ]; then
+        printf '<div class="links">%s%s%s%s</div>' "$(link task "$adir/task.md")" "$(link spec "$adir/spec.md")" "$(link plan "$adir/plan.md")" "$(link report "$adir/report.md")"
+      fi
+      printf '</div>\n'
+    } >> "$cards"
+  }
+
+  local wt branches_in_wt=" "
+  while read -r wt; do
+    branches_in_wt="$branches_in_wt$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null) "
+    local wtb; wtb=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null)
+    for d in "$wt"/docs/tasks/*/; do
+      d=${d%/}; [ -f "$d/task.md" ] || continue
+      local name; name=$(basename "$d"); [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}- ]] || continue
+      [[ "$seen" == *" $name "* ]] && continue
+      local tt; tt=$(cat "$d/task.md")
+      # a task folder that also exists on main but belongs to another branch is shown from its own branch
+      [ "$(fieldt status <<<"$tt")" != done ] && [ "$(fieldt branch <<<"$tt")" != "$wtb" ] && [ "$wt" != "$root" ] && continue
+      seen="$seen$name "
+      task_card "$tt" "$(cat "$d/events.log" 2>/dev/null)" "$name" "${wtb}$([ "$wt" != "$root" ] && echo " (worktree)")" "$d"
+    done
+  done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | { echo "$root"; grep -vxF "$root"; })
+
+  local br
+  while read -r br; do
+    [[ "$branches_in_wt" == *" $br "* ]] && continue
+    while read -r p; do
+      local name; name=$(basename "$p"); [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}- ]] || continue
+      [[ "$seen" == *" $name "* ]] && continue
+      local tt; tt=$(git show "$br:$p/task.md" 2>/dev/null) || continue
+      seen="$seen$name "
+      task_card "$tt" "$(git show "$br:$p/events.log" 2>/dev/null)" "$name" "$br (branch)" ""
+    done < <(git ls-tree -d --name-only "$br" docs/tasks/ 2>/dev/null)
+  done < <(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
+
+  # ---- recently archived (done)
+  local n=0 a
+  for a in $(ls -d docs/tasks/archive/*/*/ 2>/dev/null | sort -r); do
+    [ $n -ge 8 ] && break; a=${a%/}; [ -f "$a/task.md" ] || continue
+    local name; name=$(basename "$a"); [[ "$seen" == *" $name "* ]] && continue
+    seen="$seen$name "; n=$((n+1))
+    task_card "$(cat "$a/task.md")" "" "$name" "archived" "$root/$a"
+  done
+
+  # ---- backlog (current checkout), minus items already started on some branch
+  local f
+  for f in docs/backlog/B-*.md; do
+    [ -f "$f" ] || continue
+    local bid; bid=$(bnum "$(basename "$f")"); [[ "$started" == *" $bid "* ]] && continue
+    local bt prio rank verdict vcls title type
+    bt=$(cat "$f"); prio=$(fieldt priority <<<"$bt"); verdict=$(fieldt prd <<<"$bt")
+    type=$(fieldt type <<<"$bt"); title=$(sed -n 's/^# //p' <<<"$bt" | head -1)
+    case "$prio" in high) rank=1 ;; low) rank=3 ;; *) rank=2; prio=normal ;; esac
+    case "$verdict" in fits*) vcls=ok ;; needs-info*|'') vcls=warn ;; *) vcls=bad ;; esac
+    {
+      printf 'backlog\t%s%06d\t' "$rank" "$bid"
+      printf '<div class="card"><div class="top"><span class="tag">%s</span><span class="pr-%s">%s</span></div>' "$(esc "$type")" "$prio" "$prio"
+      printf '<div class="title">%s</div><div class="meta">%s</div>' "$(esc "$title")" "$(esc "$(fieldt id <<<"$bt")")"
+      printf '<div class="v %s">PRD: %s</div>' "$vcls" "$(esc "${verdict:-not checked}")"
+      printf '<div class="hint">→ /task %s</div><div class="links">%s</div></div>\n' "$(esc "$(fieldt id <<<"$bt")")" "$(link item "$root/$f")"
+    } >> "$cards"
+  done
+
+  # ---- page
+  local refresh=""; [ -n "$watch" ] && refresh="<meta http-equiv=\"refresh\" content=\"$watch\">"
+  {
+    cat <<EOF
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">$refresh
+<title>Board · $(esc "$(basename "$root")")</title>
+<style>
+:root{--bg:#f6f7f9;--col:#eceef2;--card:#fff;--fg:#1d2330;--mut:#667085;--ok:#1a7f37;--warn:#9a6700;--bad:#cf222e;--acc:#0969da}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1117;--col:#161b22;--card:#1f2630;--fg:#e6edf3;--mut:#8b949e;--ok:#3fb950;--warn:#d29922;--bad:#f85149;--acc:#58a6ff}}
+*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:12px 16px;display:flex;gap:16px;align-items:baseline;flex-wrap:wrap}h1{font-size:18px;margin:0}.sub{color:var(--mut);font-size:12px}
+.board{display:grid;grid-template-columns:repeat(7,minmax(190px,1fr));gap:10px;padding:0 16px 16px;overflow-x:auto}
+.col{background:var(--col);border-radius:8px;padding:8px;min-height:120px}.col h2{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:2px 4px 8px;display:flex;justify-content:space-between}
+.card{background:var(--card);border-radius:6px;padding:8px 10px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.top{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}.tag{font-weight:600}
+.title{font-weight:600;margin:4px 0}.meta,.ev,.links{font-size:12px;color:var(--mut)}.links a,.meta a{color:var(--acc);margin-right:6px}
+.hint{font-size:12px;color:var(--acc);margin-top:4px;font-family:ui-monospace,monospace}
+.v{font-size:12px;margin-top:2px}.v.ok{color:var(--ok)}.v.warn{color:var(--warn)}.v.bad{color:var(--bad)}
+.pr-high{color:var(--bad);font-weight:600}.pr-low{color:var(--mut)}
+.s-blocked{border-left:3px solid var(--bad)}.s-awaiting-approval,.s-in-review{border-left:3px solid var(--acc)}
+.empty{color:var(--mut);font-size:12px;margin:4px}
+</style></head><body>
+<header><h1>$(esc "$(basename "$root")")</h1>
+<span class="sub">Read-only view of docs/backlog and docs/tasks across all worktrees and branches · generated $(date '+%Y-%m-%d %H:%M:%S')$([ -n "$watch" ] && echo " · live, every ${watch}s" || echo " · snapshot (run with --watch for live updates)")</span></header>
+<div class="board">
+EOF
+    local c label sortflag
+    for c in backlog:Backlog planning:Planning approval:"Awaiting approval" building:Implementing review:"In review" blocked:Blocked done:Done; do
+      label=${c#*:}; c=${c%%:*}
+      # backlog: priority then ID; done: newest first; others: most recent activity first
+      case "$c" in backlog) sortflag="-k2,2" ;; *) sortflag="-k2,2nr" ;; esac
+      local body cnt
+      body=$(awk -F'\t' -v c="$c" '$1==c' "$cards" | sort -t$'\t' $sortflag | cut -f3-)
+      cnt=$(grep -c . <<<"$body" || true)
+      printf '<div class="col"><h2><span>%s</span><span>%s</span></h2>%s</div>\n' "$label" "$cnt" "${body:-<div class=\"empty\">–</div>}"
+    done
+    echo '</div></body></html>'
+  } > "$tmp"
+  mv "$tmp" "$out"; rm -f "$cards"
+}
+
+render || exit 1
+echo "board: $out"
+if $open; then
+  if command -v xdg-open >/dev/null; then xdg-open "$out" >/dev/null 2>&1 &
+  elif command -v open >/dev/null; then open "$out"
+  else echo "board: open $out in your browser"; fi
+fi
+if [ -n "$watch" ]; then
+  echo "board: live, regenerating every ${watch}s (Ctrl-C to stop)"
+  while sleep "$watch"; do render || echo "board: render failed" >&2; done
+fi
