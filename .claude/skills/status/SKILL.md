@@ -14,6 +14,6 @@ disable-model-invocation: true
    - awaiting-approval → `/approve`
    - blocked → `/resume <slug>`
    - waiting → what it waits for (`.ai-workflow/bin/deps <slug> --no-fetch`); `/resume <slug>` once it is ready
-   - in-review with comments → `/address-review`
-   - PR merged → done; it will be archived by `/cleanup`
+   - done, PR open with comments → `/address-review`; done, PR open → waiting for your review
+   - done, PR merged → nothing to do (`/cleanup` archives it later)
    Then the top 5 backlog items (ID, priority, title, PRD verdict) with `/task B-n` as the next action for the first `fits` item, and the cleanup-check verdict if it is due.

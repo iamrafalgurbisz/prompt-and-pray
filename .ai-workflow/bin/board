@@ -57,10 +57,10 @@ render() {
       intake|research|planning|plan-review) col=planning ;;
       awaiting-approval) col=approval; hint="→ /approve" ;;
       implementing|verifying|reviewing) col=building ;;
-      in-review) col=review; hint="→ review the PR, then /address-review" ;;
+      in-review) col=review; hint="→ review the PR, then /address-review" ;;   # legacy status (< 1.9.0)
       blocked) col=blocked; hint="→ /resume $slug" ;;
       waiting) col=blocked; hint="⏳ waits for: $(fieldt depends_on <<<"$t") → /resume $slug when ready" ;;
-      done) col=done ;;
+      done) if aw_merged "$name"; then col=done; else col=review; hint="→ review the PR, then /address-review"; fi ;;
       *) col=planning ;;
     esac
     if [ -n "$ev" ]; then

@@ -38,7 +38,7 @@ Enforcement tags: ⚙ hook · 🔒 permission · 🧪 script check · 📋 proce
       ─► Implement (phase by phase) ─► Verify ─► Review (+ security) ─► PR ─► ⛔ USER REVIEWS PR
       ─► /address-review (repeat until merged by the user)
 ```
-Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake → research → planning → plan-review → awaiting-approval → implementing → verifying → reviewing → in-review → done`, plus `blocked` (needs a decision) and `waiting` (on another task, FLOW-10).
+Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake → research → planning → plan-review → awaiting-approval → implementing → verifying → reviewing → done`, plus `blocked` (needs a decision) and `waiting` (on another task, FLOW-10). `done` is set when the PR opens, because the merge is the user's (AUTO-1); a done task whose PR is not merged yet is shown as in review.
 
 - **FLOW-1** Every code change goes through `/task`. Only the user can waive the workflow, explicitly, for a specific change. 📋
 - **FLOW-2** `/task` starts only when `.ai-workflow/bin/preflight` passes: `docs/PRD.md` is complete (KB-1) and the stack is configured (CMD-3). ⚙ `task-gate` hook · 🧪 preflight · 📋 `/task` Stage 0

@@ -21,9 +21,9 @@ Arguments: `$ARGUMENTS`
 | implementing | Stage 5, at the first phase with unticked steps in plan.md |
 | verifying | Stage 6 |
 | reviewing | Stage 7 (next round number) |
-| in-review | Suggest `/address-review`; nothing to resume |
+| in-review (legacy, < 1.9.0) | Same as `done` |
 | blocked | Read `progress.md → Blockers`, explain the blocker and the options to the user, and wait for their decision. Record `.ai-workflow/bin/task-event <dir> unblocked` with the decision as the note. Then continue from the stage it affects (a plan change always goes back through Checkpoint 1). |
 | waiting | Run `.ai-workflow/bin/deps <dir>`. Still not satisfied: show its output and stop. Satisfied: record `unblocked`, then continue at Stage 2 if the plan is not approved yet (`approved_at:` empty), otherwise at Stage 5. |
-| done | Nothing to do |
+| done | PR still open: suggest `/address-review` if it has comments; otherwise nothing to resume |
 
 4. Tell the user in one line where you are resuming and why.

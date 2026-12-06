@@ -19,7 +19,7 @@ Goal: keep the context that agents read **small, current and non-contradictory**
 ## 1. Task log (`docs/tasks/`)
 | Criterion | Action |
 |---|---|
-| T1: task `status: done`, or its PR is merged (`gh pr view <pr> --json state`) | Set `status: done`. If its `report.md` has ticked follow-ups without `→ B-n`, add them to the backlog first (as in `/address-review` §4b). If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
+| T1: its PR is merged (`gh pr view <pr> --json state`), or `status: done` with no `pr:` | Set `status: done` if it is not already (tasks from before 1.9.0). If its `report.md` has ticked follow-ups without `→ B-n`, add them to the backlog first (as in `/address-review` §4b). If it finished more than 14 days ago, `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
 | T2: PR closed without merge, or the task was abandoned (status unchanged for 30+ days and no open PR) | Same as T1, outcome "abandoned: <reason>" |
 | T3: in progress (any other status) | Do not touch |
 

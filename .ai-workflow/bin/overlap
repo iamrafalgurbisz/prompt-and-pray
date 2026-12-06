@@ -34,7 +34,7 @@ while IFS=$'\t' read -r name oloc label; do
   [ "$label" = archived ] && continue
   oslug=${name:11}; [ "$oslug" = "$my_slug" ] && continue
   ometa=$(aw_read "$oloc" task.md); ost=$(aw_field status <<<"$ometa")
-  [ "$ost" = done ] && continue
+  [ "$ost" = done ] && aw_merged "$name" && continue   # done but unmerged (PR open) still counts
   n=$((n+1))
   seq=""
   if deps_of "$loc" | grep -qxE "$oslug|$(aw_field backlog <<<"$ometa" | sed 's/^$/@@/')" \
