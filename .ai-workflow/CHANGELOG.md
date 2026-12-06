@@ -4,6 +4,12 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.2.0 — 2026-12-06
+- **One rulebook:** every workflow rule lives in AGENTS.md with a stable ID (ROLE, FLOW, AUTO, TEST, SEC, GIT, CODE, KB, DOD, CMD, SAFE, COMM) and an enforcement tag. Agents and skills declare which rules they implement and define no rules of their own. §13 overrides name the rule they override.
+- **`/task` hard gate:** a `UserPromptSubmit` hook (`task-gate.sh`) blocks `/task` while `.ai-workflow/bin/preflight` fails.
+- **`/healthcheck`** plus `.ai-workflow/bin/healthcheck`: a read-only check of tools, starter installation (checksums of managed files), rulebook consistency (unique IDs, no dangling references), PRD and stack readiness, the commands contract, hooks (with smoke tests), permissions, the knowledge base, tasks and CI.
+- `sync` writes `.ai-workflow/checksums` so healthcheck can detect local edits to starter files.
+
 ## 1.1.0 — 2026-12-06
 - **PRD required:** `docs/PRD.md` is written with the user in `/bootstrap`, together with the stack. `/task` refuses to start without it (`.ai-workflow/bin/preflight`). Agents read the PRD on every task, the plan has a "PRD alignment" section, unflagged non-goals are blockers, and agents only *propose* PRD changes.
 - **PRD user flows (required):** a "User flows" section (`F-n`, steps joined by →) is checked by preflight. Specs name the flow steps they implement; plan review blocks changes that silently break a flow.

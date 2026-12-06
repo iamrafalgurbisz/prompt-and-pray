@@ -170,7 +170,17 @@ if [ -n "$old" ]; then
   done < <(up ls-tree -r "$old")
 fi
 
+# Checksums of starter-managed files as installed (used by healthcheck to detect local edits, SAFE-4)
+sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
 mkdir -p "$target/.ai-workflow"
+{
+  echo "# Written by .ai-workflow/bin/sync: sha256 of starter-managed files at install/update time."
+  while IFS=$'\t' read -r _ path; do
+    [ "$(classify "$path" "$tmp/manifest.new")" = managed ] || continue
+    [ -f "$target/$path" ] && (cd "$target" && sha "$path")
+  done < <(up ls-tree -r "$new")
+} > "$target/.ai-workflow/checksums"
+
 cat > "$lockf" <<EOF
 # Written by .ai-workflow/bin/sync. Records which upstream version this project has installed.
 url=$url

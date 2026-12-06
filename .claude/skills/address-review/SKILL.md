@@ -5,6 +5,8 @@ argument-hint: "[PR number]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 You are the orchestrator (AGENTS.md §1). The user's PR review is checkpoint 2. Their comments are the instructions for this round.

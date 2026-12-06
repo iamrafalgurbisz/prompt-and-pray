@@ -5,6 +5,8 @@ argument-hint: "[stack description, e.g. 'TypeScript + Next.js + pnpm + vitest']
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** KB-1, KB-3, KB-4, CMD-3, FLOW-2. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 This is a setup task, **not** a `/task`. Asking the user questions is allowed here.

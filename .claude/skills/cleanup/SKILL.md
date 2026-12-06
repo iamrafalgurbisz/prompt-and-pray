@@ -5,6 +5,8 @@ argument-hint: "[optional focus: adr | lessons | tasks | glossary]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** KB-1, KB-4, KB-6, KB-9, KB-10, SAFE-4. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS` (empty means all areas)
 
 Goal: keep the context that agents read **small, current and non-contradictory**, without losing history (git keeps it). Every change must cite the **criterion** that justifies it. If no criterion applies, leave the item alone. Do not apply subjective "this feels unimportant" judgments.

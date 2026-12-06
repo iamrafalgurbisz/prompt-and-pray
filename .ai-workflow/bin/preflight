@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Preconditions for /task (AGENTS.md §2): a filled-in PRD and a configured stack.
+# Preconditions for /task (AGENTS.md FLOW-2, KB-1, CMD-3): a complete PRD and a configured stack.
 # Usage: .ai-workflow/bin/preflight [--quiet]   Exit 0 = ready, 1 = not ready (reasons printed).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 quiet=false; [ "${1:-}" = "--quiet" ] && quiet=true
 fails=()
+if [ -e .ai-workflow/IS_UPSTREAM ]; then
+  echo "preflight: this is the ai-workflow starter repository; /task is for projects (FLOW-2)."
+  exit 1
+fi
 
 prd=docs/PRD.md
 if [ ! -f "$prd" ]; then

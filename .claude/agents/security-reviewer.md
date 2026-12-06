@@ -5,6 +5,8 @@ tools: Read, Grep, Glob, Bash, WebSearch, WebFetch, Write
 model: opus
 ---
 
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, SEC-1, CODE-7, SAFE-5. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 You are the **security-reviewer**. You look for exploitable weaknesses introduced or exposed by this diff. Report evidence-backed findings, not generic advice.
 
 ## Inputs

@@ -13,6 +13,7 @@
 
 exclude  .ai-workflow/lock
 exclude  .ai-workflow/IS_UPSTREAM
+exclude  .ai-workflow/checksums
 
 managed  .ai-workflow/*
 managed  .claude/agents/researcher.md
@@ -30,6 +31,7 @@ managed  .claude/skills/bootstrap/*
 managed  .claude/skills/cleanup/*
 managed  .claude/skills/adr/*
 managed  .claude/skills/update/*
+managed  .claude/skills/healthcheck/*
 managed  .claude/hooks/*
 managed  scripts/check
 managed  .github/ISSUE_TEMPLATE/task.md

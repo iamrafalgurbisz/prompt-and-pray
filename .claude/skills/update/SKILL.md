@@ -5,6 +5,8 @@ argument-hint: "[git-url] [ref]   (default: url/ref from .ai-workflow/lock)"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** SAFE-4. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 The starter part of a project is not negotiable. It is always replaced with the upstream version. **Do not** show diffs, preview changes, compare versions, summarize the changelog, ask which changes to take, or keep or restore local edits to starter files. Project-specific content (AGENTS.md §12–§13, PRD, architecture, code, project-owned files) is never touched by the update, so there is nothing to decide.

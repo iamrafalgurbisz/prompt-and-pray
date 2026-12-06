@@ -2,7 +2,7 @@
 
 A stack-agnostic starter for **agent-driven development with Claude Code**. Install it into a project with `sync`, run `/bootstrap` once, and every task then follows the same process: autonomous agents, two human checkpoints, controlled tests, and a knowledge base that is maintained over time.
 
-Rules for agents live in [`AGENTS.md`](../AGENTS.md), the single source of truth. This guide is for humans.
+**All rules live in one place:** [`AGENTS.md`](../AGENTS.md), the rulebook. Each rule has an ID (`GIT-1`, `KB-1`, …) and a tag saying what enforces it (⚙ hook, 🔒 permission, 🧪 script, 📋 procedure, 👁 review). Skills, agents, templates and hooks only implement rules and refer to them by ID. `/healthcheck` verifies the setup against the rules. This guide is for humans.
 
 ---
 
@@ -86,6 +86,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/adr <title>` | Record an architecture decision made outside a task |
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
+| `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
@@ -102,24 +103,25 @@ Run one Claude Code session per worktree. `git worktree remove <path>` after mer
 ## Repository map
 
 ```
-AGENTS.md                         rules for all agents: §1–§11 starter block (read-only) + §12–§13 project
+AGENTS.md                         THE rulebook: §1–§11 workflow rules with IDs (starter block, read-only) + §12–§13 project
 .ai-workflow/
   manifest                        which files belong to the starter and how /update treats them
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            preflight, new-task, trace-ac, tasks, worktree, cleanup-check, sync
+  bin/                            preflight, healthcheck, new-task, trace-ac, tasks, worktree, cleanup-check, sync
   README.md                       this guide
 .claude/
   settings.json                   permissions + hooks
   agents/                         researcher, architect, plan-reviewer, developer, code-reviewer, security-reviewer
-  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update
+  skills/                         /task /approve /resume /status /address-review /bootstrap /cleanup /adr /update /healthcheck
   hooks/
     guard-bash.sh                 blocks push/commit to main, force push, --no-verify, reset --hard, rm -rf of
                                   dangerous targets, sudo, curl|sh, gh pr merge, reading .env/keys
     guard-files.sh                blocks reading/editing secret files, editing .git internals and starter-managed files
     post-edit-format.sh           runs scripts/format on each edited file (no-op until bootstrapped)
     session-start.sh              injects branch, active tasks, bootstrap and cleanup reminders
+    task-gate.sh                  blocks a /task prompt while preflight fails (FLOW-2)
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check (starter)
 docs/
   PRD.md                          product requirements (required, written by the user via /bootstrap)

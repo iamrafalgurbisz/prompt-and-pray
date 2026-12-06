@@ -5,6 +5,8 @@ argument-hint: "<task description> | #<issue-number> | <issue URL>"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-6, CMD-2, KB-9, KB-10, DOD-1. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 # Orchestrator procedure
 
 You are the **orchestrator** (AGENTS.md §1). You run this procedure, delegate every stage to subagents with the Agent tool, enforce the gates, and talk to the user. You never write production code, tests, specs or plans yourself.

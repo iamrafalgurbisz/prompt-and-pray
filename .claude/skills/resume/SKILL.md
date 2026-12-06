@@ -5,6 +5,8 @@ argument-hint: "[task-slug]"
 disable-model-invocation: true
 ---
 
+> **Implements AGENTS.md rules:** FLOW-5, AUTO-5. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+
 Arguments: `$ARGUMENTS`
 
 1. **Find the task**: use the given slug, otherwise the active task whose `branch:` equals the current branch (`.ai-workflow/bin/tasks --active`). If that is ambiguous, list the candidates and stop.
