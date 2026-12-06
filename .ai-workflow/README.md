@@ -87,6 +87,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, hooks, permissions, CI) and explain the fixes |
+| `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
 | `/update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
@@ -169,3 +170,21 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 - **Deviation policy, test policy, quality rules:** AGENTS.md §3, §4, §6 (in the starter repository; per project, override them in §13).
 - **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.
 - **Safety rules:** `.claude/hooks/guard-*.sh`. These are best-effort pattern matching, a safety net and not a sandbox. Keep the Claude Code permission mode appropriate for your environment.
+
+## Measuring the workflow
+
+`/metrics` (or `.ai-workflow/bin/metrics`) answers "is the workflow getting better or worse?". Three principles (FLOW-7):
+
+1. **Outcomes and rework, not activity.** Lines of code, commits or test counts are not measured; the test budget caps tests on purpose.
+2. **Evidence, not self-reports.** Numbers come from the task artifacts (review rounds, verification runs, deviations), `events.log` (timestamps written by `task-event`, FLOW-6), git and GitHub. Agents never rate themselves.
+3. **Trends, not single tasks.** Compare periods (`--since`), for example before and after a starter update or a new §13 lesson.
+
+| Group | Metrics |
+|---|---|
+| Flow (medians) | lead time (start → merged), time to plan, **waiting for your approval**, autonomous build time (excluding blocked time), PR open → merged |
+| First-pass rates | plan approved without feedback, ran without getting blocked, verification green on first run, code review passed on first round, **PR merged without your change requests** (the key one) |
+| Escaped defects | tasks with `fixes: <earlier-slug>`, reverts on main, blocker/major review findings |
+| Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
+
+Each PR report also contains that task's metrics block.
+

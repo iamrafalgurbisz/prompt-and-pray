@@ -5,7 +5,7 @@ argument-hint: "[PR number]"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS`
 
@@ -27,7 +27,7 @@ Append a `## PR feedback round N` section to `progress.md`, with one line per co
 - **no-op**: approval or praise.
 
 ## 3. Fix, verify, review
-If there are any change or scope items:
+If there are any change or scope items, record `.ai-workflow/bin/task-event <dir> review_feedback "change=<n> scope=<n>"` (FLOW-6) first. Questions, lessons and no-ops alone are not rework and record nothing.
 1. Delegate to a **fresh developer** (mode fix, findings = the list with comment IDs).
 2. Run Stage 6 (verification) from `.claude/skills/task/SKILL.md`.
 3. Run Stage 7 as a **delta review** (round N+1, with security review if triggered), using the same loop limits.

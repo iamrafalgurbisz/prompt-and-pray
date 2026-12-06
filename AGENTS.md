@@ -45,6 +45,8 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **FLOW-3** Never skip a stage. Scale each artifact to the task instead: a one-line fix gets a five-line spec. 📋 👁
 - **FLOW-4** Task artifacts live in `docs/tasks/<YYYY-MM-DD>-<slug>/`, created from `.ai-workflow/templates/` (`.ai-workflow/bin/new-task`). 🧪
 - **FLOW-5** `task.md` always holds the current status. It is how any session resumes (`/resume`). 📋
+- **FLOW-6** Workflow events (`started`, `plan_ready`, `plan_feedback`, `approved`, `blocked`, `unblocked`, `phase_done`, `pr_opened`, `review_feedback`) are recorded with `.ai-workflow/bin/task-event` the moment they happen. `events.log` is append-only and never edited by hand. 🧪 · 📋
+- **FLOW-7** Workflow metrics are derived only from artifacts, `events.log`, git and GitHub (`.ai-workflow/bin/metrics`), never from agents' self-assessment. Every PR report includes the task's metrics. Use them to compare trends over time, not to judge single tasks. 🧪 · 📋
 
 ## 3. Autonomy, checkpoints, deviations
 
@@ -125,7 +127,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-1** Agents run project tooling only through these scripts. 📋 👁
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `sync`. 🧪
 
 ## 10. Safety
 

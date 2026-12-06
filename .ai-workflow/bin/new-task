@@ -41,4 +41,5 @@ for f in task progress; do
       -e "s|{{title}}|$title|g" \
       ".ai-workflow/templates/$f.md" > "$dir/$f.md"
 done
+.ai-workflow/bin/task-event "$dir" started "type=$type${issue:+ issue=$issue}" 
 echo "$dir"

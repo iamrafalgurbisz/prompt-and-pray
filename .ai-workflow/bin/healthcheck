@@ -131,7 +131,7 @@ for s in format lint typecheck test-fast test build check; do
     $upstream && out PASS CMD-3 "$f stub (correct for the starter)" || out WARN CMD-3 "$f not configured (run /bootstrap)"
   else out PASS CMD-3 "$f ready"; fi
 done
-for t in preflight healthcheck new-task trace-ac tasks worktree cleanup-check sync; do
+for t in preflight healthcheck new-task task-event metrics trace-ac tasks worktree cleanup-check sync; do
   [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /update)"
 done
 out PASS CMD-4 "agent tooling checked"
@@ -188,7 +188,7 @@ for a in researcher architect plan-reviewer developer code-reviewer security-rev
   [ -f "$f" ] && grep -q "^name: $a$" "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
 done
 out PASS ROLE-2 "agents checked"
-for k in task approve resume status address-review bootstrap cleanup adr update healthcheck; do
+for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics; do
   [ -f ".claude/skills/$k/SKILL.md" ] || out FAIL ROLE-1 "skill missing: /$k"
 done
 out PASS ROLE-1 "skills checked"

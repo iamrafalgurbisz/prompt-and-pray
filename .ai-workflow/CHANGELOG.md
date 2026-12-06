@@ -4,6 +4,11 @@ Versions of the starter itself. `/update` shows the entries between the installe
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.3.0 — 2026-12-06
+- **Workflow metrics** (FLOW-7): `/metrics` and `.ai-workflow/bin/metrics` derive flow times, first-pass rates, rework, escaped defects and size from artifacts, `events.log`, git and GitHub. No self-reported numbers. Every PR report includes the task's metrics.
+- **Events** (FLOW-6): `.ai-workflow/bin/task-event` appends timestamped events to `<task>/events.log`. The orchestrator records them at each checkpoint, phase, block and PR. `new-task` records `started`.
+- `task.md` gets `fixes:` (the earlier task whose defect this one fixes) to count escaped defects.
+
 ## 1.2.0 — 2026-12-06
 - **One rulebook:** every workflow rule lives in AGENTS.md with a stable ID (ROLE, FLOW, AUTO, TEST, SEC, GIT, CODE, KB, DOD, CMD, SAFE, COMM) and an enforcement tag. Agents and skills declare which rules they implement and define no rules of their own. §13 overrides name the rule they override.
 - **`/task` hard gate:** a `UserPromptSubmit` hook (`task-gate.sh`) blocks `/task` while `.ai-workflow/bin/preflight` fails.

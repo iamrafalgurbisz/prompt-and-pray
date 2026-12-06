@@ -38,6 +38,9 @@ None
 ## How to test manually
 1.
 
+## Workflow metrics
+<!-- Output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, pasted as is (FLOW-7). -->
+
 ## Proposed lessons learned
 <!-- Tick to approve; /address-review applies ticked items to AGENTS.md "Project rules & lessons learned". -->
 - [ ] L: <imperative rule> — evidence: <what happened in this task>
