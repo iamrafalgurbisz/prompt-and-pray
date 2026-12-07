@@ -31,7 +31,8 @@ if find docs/tasks -mindepth 1 -maxdepth 3 -type d -name "*-$slug" 2>/dev/null |
   exit 1
 fi
 
-date=$(date +%F)
+now=$(date +%Y-%m-%dT%H:%M:%S%z)
+date=${now%%T*}
 dir="docs/tasks/$date-$slug"
 [ -n "$title" ] || title=$(sed -E 's/-/ /g; s/^./\U&/' <<<"$slug")
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
@@ -40,7 +41,7 @@ source="chat"
 
 mkdir -p "$dir"
 for f in task progress; do
-  sed -e "s|{{slug}}|$slug|g" -e "s|{{type}}|$type|g" -e "s|{{tier}}|$tier|g" -e "s|{{date}}|$date|g" \
+  sed -e "s|{{slug}}|$slug|g" -e "s|{{type}}|$type|g" -e "s|{{tier}}|$tier|g" -e "s|{{date}}|$date|g" -e "s|{{now}}|$now|g" \
       -e "s|{{branch}}|$(sedv "$branch")|g" -e "s|{{backlog}}|$backlog|g" -e "s|{{source}}|$source|g" \
       -e "s|{{title}}|$(sedv "$title")|g" \
       ".ai-workflow/templates/$f.md" > "$dir/$f.md"

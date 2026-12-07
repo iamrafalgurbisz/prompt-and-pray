@@ -17,3 +17,9 @@ fi
 [ -n "${dir:-}" ] && [ -f "$dir/task.md" ] || { echo "task-event: task '$t' not found" >&2; exit 1; }
 
 printf '%s %s %s%s\n' "$(date +%s)" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$ev" "${*:+ $*}" >> "$dir/events.log"
+# approved_at gets its timestamp here too, so no timestamp in task.md is typed by hand.
+if [ "$ev" = approved ]; then
+  tmp=$(mktemp)
+  sed "s|^approved_at:.*|approved_at: $(date +%Y-%m-%dT%H:%M:%S%z)|" "$dir/task.md" > "$tmp"
+  cat "$tmp" > "$dir/task.md"; rm -f -- "$tmp"
+fi

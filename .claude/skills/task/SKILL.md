@@ -14,7 +14,7 @@ You are the **orchestrator** (AGENTS.md §1). You run this procedure, delegate e
 Request: `$ARGUMENTS`
 
 **General rules for every stage**
-- Before each stage, set `status:` in `task.md` and append a line to `## Status history` (`- YYYY-MM-DD <status>`).
+- Before each stage, and whenever a step below says to set a status, run `.ai-workflow/bin/task-status <dir> <status> [note]` (FLOW-5). Never edit `status:` or `## Status history` by hand.
 - Brief each subagent with the task folder path and the stage-specific inputs listed below. Point it at the files; do not paste their contents. It already reads AGENTS.md and its role file.
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
@@ -47,7 +47,7 @@ Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads
 0. **Plan gate (FLOW-10):** if `depends_on` is set, run `.ai-workflow/bin/deps <dir> --stage plan`. If it fails: set status `waiting`, record `waiting` (note: its output in one line), tell the user what the task waits for and that `/resume` continues it, and **stop**.
 1. Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create." For a small task, add: "Tier: small. If a small criterion does not hold, say so as the first line of your summary, as `TIER: standard — <criterion>`, and still write full-size artifacts." For a task with dependencies, add: "Read the consumed contracts with `.ai-workflow/bin/deps --contracts <dir>`."
 2. If `consumes` is set, run `.ai-workflow/bin/deps --pin <dir>` (FLOW-11). If a consumed contract does not exist, send the architect back (mode revise) with that output.
-3. **Escalation (FLOW-3):** this applies after **every** architect run on a small task (create or revise, including after your feedback or a blocker). In revise mode, repeat the small-tier instruction from step 1. If the architect reports `TIER: standard`, record `escalated` (note: the criterion), set `tier: standard` in `task.md` with a status-history line, run the skipped stages (Stage 1 research if no `research.md`, then Stage 3 plan review), and only then present Checkpoint 1. Never downgrade. Wherever a later step says to run plan review after a revision, it applies to standard tasks only, including one just escalated.
+3. **Escalation (FLOW-3):** this applies after **every** architect run on a small task (create or revise, including after your feedback or a blocker). In revise mode, repeat the small-tier instruction from step 1. If the architect reports `TIER: standard`, record `escalated` (note: the criterion), set `tier: standard` in `task.md`, add a status-history line (`task-status` with the current status and the note `escalated`), run the skipped stages (Stage 1 research if no `research.md`, then Stage 3 plan review), and only then present Checkpoint 1. Never downgrade. Wherever a later step says to run plan review after a revision, it applies to standard tasks only, including one just escalated.
 
 ## Stage 3: Plan review (`status: plan-review`)
 **Small tier: skip the review and its revision loop.** Run only the overlap check at the end of this stage.
@@ -81,7 +81,7 @@ Record `plan_ready`, then **stop and wait**.
 
 - **Feedback**: record `plan_feedback`, then delegate to **architect** (mode revise, reason: the user's feedback quoted verbatim). Re-run plan review if ACs, the test plan or the architecture changed. Present again.
 - **Approval** (`/approve`, or explicit approval in words such as "approve", "ok, go", "zatwierdzam"):
-  1. Record `approved`. Set `approved_at:` in `task.md`, and set `security_review: required|not-required` from the plan's risk flags.
+  1. Record `approved` (this also stamps `approved_at:` in `task.md`), and set `security_review: required|not-required` from the plan's risk flags.
   2. Set the spec's status to Approved.
   3. Commit the artifacts: `git add docs/ && git commit -m "docs(task): spec and plan for <slug>" -m "Task: <slug>"`.
   4. Continue with Stage 5 without waiting.
@@ -132,7 +132,7 @@ The task is `done` once its PR is open: the agents' work is finished, and the me
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit the whole task folder, logs included: `git add <dir>`, message `docs(task): report for <slug>`.
 4. If main moved since verification (`git merge-base --is-ancestor <main ref> HEAD` fails after `git fetch`), go back to Stage 6. Then push: `git push -u origin <branch>`.
-5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, set `status: done` (with its status-history line), record `pr_opened`, then commit the task folder (`git add <dir>`) and push.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, set status `done`, record `pr_opened`, then commit the task folder (`git add <dir>`) and push.
    - No remote, or `gh` is not authenticated: skip the PR, set `status: done` all the same, commit, and tell the user which branch is ready and what to run.
 
 ## Stage 9: Handoff (⛔ Checkpoint 2)
