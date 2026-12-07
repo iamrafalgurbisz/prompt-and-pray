@@ -54,6 +54,7 @@ seed     docs/decisions/README.md
 seed     docs/decisions/0001-record-architecture-decisions.md
 seed     docs/decisions/0002-agent-driven-development-workflow.md
 seed     docs/decisions/0003-repo-only-task-tracking.md
+seed     docs/decisions/0004-starter-suggestions-as-issues.md
 seed     docs/backlog/.gitkeep
 seed     docs/decisions/archive/.gitkeep
 seed     docs/PRD.md

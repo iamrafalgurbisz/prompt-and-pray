@@ -1,8 +1,25 @@
 # ai-workflow changelog
 
-Versions of the starter itself. `/update` shows the entries between the installed and the new version.
+Versions of the starter itself. `/update` puts the entries between the installed and the new version in its PR body.
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
+
+## 1.11.0 — 2026-12-07
+- **`/update` is one script, no analysis.** The skill now runs a single command, `.ai-workflow/bin/update`, and passes on its result. Before, the agent drove eight steps by hand and tended to read, check and explain the changes. The script checks for a clean tree, pulls main, creates the branch, syncs, checks the changed shell scripts and JSON for syntax errors, commits, pushes and opens the PR. The PR body lists the changelog entries since the installed version and the sync report.
+  - When nothing changed, it removes the branch again and says the project is already on the latest starter.
+  - `scripts/check` is no longer run during the update; CI runs it on the PR.
+  - **The first update to 1.11.0 still runs the old skill,** because skills load at session start. Updates after that use the new one.
+- **Test first is checked, not trusted (TEST-4).** Before, the red evidence was whatever the developer wrote in `progress.md`. In one task a developer wrote the page before its test, and once logged a failure it had never seen. Nothing caught it until code review.
+  - **New `.ai-workflow/bin/red <task-dir> AC-n <test files>`** runs the test before the implementation and appends the real output to the task's `red.log`. It refuses when files other than the tests have changed, and when the test passes or is not run (SKIP).
+  - **Exceptions:** a stub the test needs to load goes in with `--stub` and its size is recorded. A test that cannot fail first is recorded with `--no-red "<reason>"`, and trace-ac lists it for the report.
+  - **`trace-ac` checks it:** it shows a red column and fails when an AC has no red entry. Tasks created before 1.11.0 have no `red.log` and are not checked.
+  - **Hooks:** `guard-files` and `guard-bash` stop agents writing `red.log` and `events.log` by hand.
+  - **The code-reviewer now reads `red.log`:** a failure for the expected reason, stubs that are only stubs, `no-red` reasons that hold.
+- **Suggestions from projects to the starter (KB-12, ADR-0004).**
+  - **In the PR report:** a new section, "Proposed starter changes", lists gaps in the workflow itself.
+  - **Filing:** `/address-review` files the ticked ones with the new `.ai-workflow/bin/suggest` as `suggestion` issues on the starter repository. The issue footer gives the project name and version, and a duplicate title becomes a comment on the existing issue. You can also ask for a suggestion directly.
+  - **Reading them:** in the starter repository, ask Claude to read them (`gh issue list --label suggestion`).
+  - **Privacy:** suggestions are written in general terms, with no project code, data or secrets.
 
 ## 1.10.0 — 2026-12-06
 - **Budget model setup:** the researcher now runs on haiku (was sonnet), and the plan-reviewer and code-reviewer on sonnet (were opus). The architect and security-reviewer stay on opus, and the developer on sonnet. The main session now defaults to sonnet (`"model"` in `.claude/settings.json`).

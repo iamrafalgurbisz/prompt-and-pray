@@ -1,11 +1,11 @@
 ---
 name: address-review
-description: Process the user's PR review - fix requested changes via the developer, re-verify, re-review, apply approved lessons learned to AGENTS.md, update the PR.
+description: Process the user's PR review - fix requested changes via the developer, re-verify, re-review, apply approved lessons learned to AGENTS.md, file approved starter suggestions, update the PR.
 argument-hint: "[PR number]"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6, AUTO-6, FLOW-8. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** AUTO-1, KB-9, GIT-6, SAFE-5, DOD-1, FLOW-6, AUTO-6, FLOW-8, KB-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 Arguments: `$ARGUMENTS`
 
@@ -44,6 +44,12 @@ For each `- [x]` item under "Follow-ups" in the PR body that is not yet marked `
 1. `.ai-workflow/bin/backlog new <slug> --type <type> --source "follow-up from <task-slug>" --title "<title>"` on the PR branch, then fill it in as `/backlog add` does: Request = the follow-up text, Notes = the evidence and `Found during <task-slug> (PR #<n>)`, plus the PRD check (KB-11).
 2. In `report.md`, change the item to `- [x] <title> → B-n`. Commit both: `docs(backlog): add follow-ups from <task-slug>`.
 Unticked follow-ups stay as they are. Never add items the user did not tick.
+
+## 4c. Starter changes → suggestions (KB-12)
+For each `- [x]` item under "Proposed starter changes" in the PR body that is not yet marked `→ suggested`:
+1. Write the issue body: the problem, the evidence (in general terms: no project code, data or secrets), and the proposed change. Then run `.ai-workflow/bin/suggest "<title>" -` with the body on stdin.
+2. In `report.md`, change the item to `- [x] <title> → suggested <issue URL>` (or `→ not filed: <reason>` if the tool exits 3, and give the user the printed text). Commit: `docs(task): file starter suggestions from <task-slug>`.
+Unticked items stay as they are.
 
 ## 5. Update the PR
 1. Update `report.md`: add a "Review round N" section listing what changed and the new verification and review results. Commit and push.

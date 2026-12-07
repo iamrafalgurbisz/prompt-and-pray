@@ -47,7 +47,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **FLOW-5** `task.md` always holds the current status. It is how any session resumes (`/resume`). 📋
 - **FLOW-6** Workflow events (`started`, `plan_ready`, `plan_feedback`, `approved`, `blocked`, `waiting`, `unblocked`, `phase_done`, `pr_opened`, `review_feedback`) are recorded with `.ai-workflow/bin/task-event` the moment they happen. `events.log` is append-only and never edited by hand. 🧪 · 📋
 - **FLOW-7** Workflow metrics are derived only from artifacts, `events.log`, git and GitHub (`.ai-workflow/bin/metrics`), never from agents' self-assessment. Every PR report includes the task's metrics. Use them to compare trends over time, not to judge single tasks. 🧪 · 📋
-- **FLOW-8** Tasks live only in the repo; GitHub issues are not used ([ADR-0003](docs/decisions/0003-repo-only-task-tracking.md)). Work not started yet is a backlog item, one file per item in `docs/backlog/` (`/backlog`). `/task B-n` starts an item and removes its file, so each piece of work is in exactly one place: the backlog, an active task folder, or the archive. Backlog IDs come from `.ai-workflow/bin/next-id backlog`, which looks at all worktrees and branches, so parallel tasks never reuse one. 📋 🧪
+- **FLOW-8** Tasks live only in the repo; GitHub issues are not used for them ([ADR-0003](docs/decisions/0003-repo-only-task-tracking.md)). The one use of issues is suggestions to the starter (KB-12). Work not started yet is a backlog item, one file per item in `docs/backlog/` (`/backlog`). `/task B-n` starts an item and removes its file, so each piece of work is in exactly one place: the backlog, an active task folder, or the archive. Backlog IDs come from `.ai-workflow/bin/next-id backlog`, which looks at all worktrees and branches, so parallel tasks never reuse one. 📋 🧪
 - **FLOW-9** The board (`.ai-workflow/bin/board`, `/board`) is a **read-only** view of `docs/backlog/` and `docs/tasks/` across all worktrees and local branches. It writes nothing to the repo; work changes only through `/backlog`, `/task`, the checkpoints and git. 🧪
 - **FLOW-10** **Task dependencies.** A task that must wait for another lists it in `depends_on` (backlog item or `task.md`; slugs or `B-n`), set from the request or proposed by the architect and confirmed at plan approval. Two gates, checked by `.ai-workflow/bin/deps`: a task may be **planned** only once each dependency's plan is approved (its contracts are frozen), and **implemented** only once each dependency is merged into main. Until then its status is `waiting`; `/resume` re-checks. Cycles are refused. ⚙ task-gate · 🧪 deps · 📋
 - **FLOW-11** **Contracts.** A spec lists the interfaces other tasks may build on under "Contracts provided" (`C-n`: public API, event, schema, file or config format), with their exact definition. They are frozen at plan approval; changing one afterwards is a major deviation (AUTO-5). Every provided contract is covered by an AC. A task that relies on one lists it in `consumes` (`<slug>:C-n`), and `deps --pin` records its fingerprint before approval. If the provider's contract changes later, the consumer is blocked and re-planned. 🧪 deps · 👁
@@ -66,8 +66,8 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 
 - **TEST-1** The spec defines acceptance criteria as Given/When/Then scenarios with stable IDs `AC-n`. Data variants go into an examples table, not extra ACs. 👁
 - **TEST-2** The plan's test plan lists every test; by default one test per AC (parameterized or property-based for variants), and exceptions are justified. The approved list is a **budget**: no unplanned tests. 🧪 trace-ac · 👁
-- **TEST-3** Each task test carries exactly one tag `[<task-slug>:AC-n]` (name, docstring or the comment above it). `.ai-workflow/bin/trace-ac <task-dir>` checks the 1:1 mapping between spec, plan and tests. 🧪
-- **TEST-4** Red → green per AC: write the test, see it fail for the expected reason (evidence in `progress.md`), implement until it passes, then refactor with tests green. Pure refactors ("No behavior change") rely on existing tests. 📋 👁
+- **TEST-3** Each task test carries exactly one tag `[<task-slug>:AC-n]` (name, docstring or the comment above it). `.ai-workflow/bin/trace-ac <task-dir>` checks the 1:1 mapping between spec, plan and tests, and that every AC has red evidence (TEST-4). 🧪
+- **TEST-4** Red → green per AC: write the test and run it with `.ai-workflow/bin/red <task-dir> AC-n <test files>` **before** writing the implementation. The tool refuses when other files have changed (a stub the test needs to load is passed with `--stub` and its size recorded) or when the test passes, and appends the real output to `red.log`. That log is the only red evidence: it is written by the tool, never by hand. Then implement until the test passes, and refactor with tests green. A test that cannot fail first is recorded with `--no-red "<reason>"` and listed in the report. Pure refactors ("No behavior change") rely on existing tests. ⚙ guard-files, guard-bash (log) · 🧪 red, trace-ac · 👁
 - **TEST-5** Test behavior through public interfaces. Never test private functions, framework or language behavior, trivial accessors, things the type checker guarantees, or mocks. 👁
 - **TEST-6** Mock only at system boundaries: network, clock, randomness, filesystem, third-party services. 👁
 - **TEST-7** Fast tests run in the dev loop (`scripts/test-fast [paths…]`). Slow tests, marked per §12, run in verification (`scripts/test`) and CI. 📋
@@ -112,6 +112,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **KB-9** Lessons learned are proposed in the PR report and added to §13 only after user approval (a ticked checkbox or an explicit instruction). 📋
 - **KB-10** Knowledge-base maintenance is `/cleanup`, run manually, using objective criteria only, delivered as a PR. The report suggests it when `.ai-workflow/bin/cleanup-check` says it is due. 🧪
 - **KB-11** Every backlog item is checked against the PRD when it is added: `prd:` records the goal, capability or flow step it serves, or `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks all items after the PRD changes. Items that keep pushing against the PRD become "Proposed PRD changes", never PRD edits. 📋
+- **KB-12** **Starter suggestions.** A gap in the workflow itself (a rule, skill, agent, hook, template or tool that comes from the starter) is never patched in the project (SAFE-4). It is proposed in the PR report under "Proposed starter changes", or by the user at any time. Items the user approves (a ticked checkbox or an explicit instruction) are filed with `.ai-workflow/bin/suggest` as issues labelled `suggestion` on the starter repository ([ADR-0004](docs/decisions/0004-starter-suggestions-as-issues.md)). A suggestion describes the problem in general terms, with evidence, and contains no project code, data or secrets. 📋
 
 ## 8. Definition of Done
 
@@ -121,7 +122,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
   - `trace-ac` passes (TEST-3), and `glossary check <task>` passes (KB-7).
   - Code review, plus security review if SEC-1 triggers, has no open blocker or major findings.
   - Affected docs are updated: architecture.md (KB-5), README, ADR status, glossary. The PRD is unchanged (KB-1).
-  - The PR report contains: what and why, AC → tests, deviations, verification, risks, manual test steps, proposed lessons and PRD changes, follow-ups.
+  - The PR report contains: what and why, AC → tests, deviations, verification, risks, manual test steps, proposed lessons, PRD changes and starter changes, follow-ups.
 
 ## 9. Commands contract
 
@@ -139,7 +140,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
 - **CMD-5** The scripts work in a **non-interactive shell** (agents, CI), which never reads `~/.bashrc`. Each script sources `scripts/lib/toolchain.sh`, which loads version managers (nvm, fnm, volta, mise, asdf, pyenv, …) when the shell did not; the session-start hook gives agents' own commands the same PATH. `/bootstrap` verifies `scripts/check` in a clean environment. 🧪 healthcheck · 📋 `/bootstrap`
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `glossary`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `glossary`, `red`, `suggest`, `sync`, `update`. 🧪
 
 ## 10. Safety
 

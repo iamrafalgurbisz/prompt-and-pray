@@ -43,5 +43,6 @@ for f in task progress; do
       -e "s|{{title}}|$(sedv "$title")|g" \
       ".ai-workflow/templates/$f.md" > "$dir/$f.md"
 done
+printf '# Red evidence (TEST-4), appended only by .ai-workflow/bin/red. Never edit by hand.\n' > "$dir/red.log"
 .ai-workflow/bin/task-event "$dir" started "type=$type${backlog:+ backlog=$backlog}"
 echo "$dir"

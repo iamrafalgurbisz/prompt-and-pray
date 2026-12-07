@@ -5,7 +5,7 @@ argument-hint: "<task description> | B-<n> (backlog item)"
 disable-model-invocation: true
 ---
 
-> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-2, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7, KB-7. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-1, ROLE-4, FLOW-1, FLOW-2, FLOW-3, FLOW-4, FLOW-5, AUTO-1, AUTO-2, AUTO-5, SEC-1, GIT-1, GIT-2, GIT-6, CMD-2, KB-9, KB-10, DOD-1, FLOW-6, FLOW-7, FLOW-8, AUTO-6, FLOW-10, FLOW-11, FLOW-12, GIT-7, KB-7, KB-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 # Orchestrator procedure
 
@@ -123,6 +123,7 @@ The task is `done` once its PR is open: the agents' work is finished, and the me
    - deviations (from progress.md), verification table (including every SKIP), review summary
    - manual test steps a human can follow
    - **proposed lessons learned**: at most 3. A lesson must be a reusable rule that would have prevented a real problem or rework in this task, phrased as an imperative one-liner with its evidence. Skip anything task-specific or already in AGENTS.md. "None" is a fine answer.
+   - **proposed starter changes**: at most 3, only for gaps in the workflow itself (a starter rule, skill, agent, hook, template or tool) that caused a real problem in this task, each with its evidence and written in general terms (KB-12). "None" is a fine answer.
    - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
@@ -134,6 +135,6 @@ The task is `done` once its PR is open: the agents' work is finished, and the me
 Tell the user, in their language:
 - the PR link, with a 2–3 sentence summary
 - what deserves their attention: deviations, assumptions, open minor findings, risks
-- "Tick the lessons you approve and the follow-ups that should go to the backlog in the PR description (or tell me), comment on the PR, then run `/address-review`."
+- "Tick the lessons you approve, the starter changes to suggest upstream and the follow-ups that should go to the backlog in the PR description (or tell me), comment on the PR, then run `/address-review`."
 
 Stop. The user reviews and merges. Agents never merge.
