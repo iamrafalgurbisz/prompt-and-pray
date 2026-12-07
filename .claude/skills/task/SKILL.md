@@ -19,7 +19,7 @@ Request: `$ARGUMENTS`
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
 - Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
-- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `waiting` (note: what it waits for) whenever you set status `waiting`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand.
+- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `waiting` (note: what it waits for) whenever you set status `waiting`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand. Record `subagent_run` (note `role=<agent> stage=<stage>`) each time a subagent returns, and `escalated` (note: the reason) when a small task becomes standard.
 
 ---
 
@@ -30,23 +30,27 @@ Request: `$ARGUMENTS`
    - free text: source = chat. (To save work for later instead of starting it now, the user runs `/backlog add`.)
    - empty: ask the user what the task is and stop.
 2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). If the user says the work must wait for another task ("after X", "once B-3 is done"), note it for `depends_on`. Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
+   Choose `tier` (FLOW-3): `small` only when every small criterion holds (one module, no contract added or changed, no new dependency, no migration, no SEC-1 trigger, no `depends_on` or `consumes`, at most 3 ACs); otherwise `standard`. When unsure, `standard`.
 3. Choose where the task runs (GIT-2). Decide yourself; do not ask the user.
    - Already on a fresh branch or worktree created for this task: use it.
    - On `main`/`master` with a clean tree (`git status --porcelain` empty): `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
    - Otherwise, this folder is busy (another task's branch, which the task-gate hook reports as a GIT-2 note, or uncommitted changes): run `.ai-workflow/bin/worktree <type>/<slug>`, then move this session into the folder it prints with the `EnterWorktree` tool (`path` = that folder). The other task and any uncommitted changes stay untouched in the original folder. If `EnterWorktree` is not available, tell the user to open Claude Code in that folder and run `/task` there with the same request, and stop.
-4. Run `.ai-workflow/bin/new-task <slug> --type <type> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
+4. Run `.ai-workflow/bin/new-task <slug> --type <type> --tier <tier> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
 5. Tell the user in one line: task folder, branch, "starting research". If you moved into a worktree, also name it and why (e.g. "this folder is busy with task X, so this task runs in `../<repo>--<slug>`"). If `.ai-workflow/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the architect marks this task's missing terms `(new)`).
 
 ## Stage 1: Research (`status: research`)
+**Small tier: skip this stage** (FLOW-3). The architect reads the same inputs itself.
 Delegate to **researcher**: "Task folder: `<dir>`. Write research.md." (it reads `docs/PRD.md` and `docs/architecture.md` first)
 → Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the architect will reflect it as an assumption or non-goal.
 
 ## Stage 2: Spec & plan (`status: planning`)
 0. **Plan gate (FLOW-10):** if `depends_on` is set, run `.ai-workflow/bin/deps <dir> --stage plan`. If it fails: set status `waiting`, record `waiting` (note: its output in one line), tell the user what the task waits for and that `/resume` continues it, and **stop**.
-1. Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create." For a task with dependencies, add: "Read the consumed contracts with `.ai-workflow/bin/deps --contracts <dir>`."
+1. Delegate to **architect** (mode create): "Task folder: `<dir>`. Mode: create." For a small task, add: "Tier: small. If a small criterion does not hold, say so as the first line of your summary, as `TIER: standard — <criterion>`, and still write full-size artifacts." For a task with dependencies, add: "Read the consumed contracts with `.ai-workflow/bin/deps --contracts <dir>`."
 2. If `consumes` is set, run `.ai-workflow/bin/deps --pin <dir>` (FLOW-11). If a consumed contract does not exist, send the architect back (mode revise) with that output.
+3. **Escalation (FLOW-3):** this applies after **every** architect run on a small task (create or revise, including after your feedback or a blocker). In revise mode, repeat the small-tier instruction from step 1. If the architect reports `TIER: standard`, record `escalated` (note: the criterion), set `tier: standard` in `task.md` with a status-history line, run the skipped stages (Stage 1 research if no `research.md`, then Stage 3 plan review), and only then present Checkpoint 1. Never downgrade. Wherever a later step says to run plan review after a revision, it applies to standard tasks only, including one just escalated.
 
 ## Stage 3: Plan review (`status: plan-review`)
+**Small tier: skip the review and its revision loop.** Run only the overlap check at the end of this stage.
 Delegate to **plan-reviewer**: "Task folder: `<dir>`. Round: N."
 - `REVISE`: delegate to **architect** (mode revise, reason: `plan-review.md` round N), then review again.
 - **Limit: 2 revision rounds.** Blocker or major findings that remain go into the checkpoint message as "Open points".

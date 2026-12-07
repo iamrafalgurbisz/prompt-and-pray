@@ -1,6 +1,7 @@
 ---
 slug: {{slug}}
 type: {{type}}
+tier: {{tier}}                # small | standard (FLOW-3)
 status: intake            # intake | research | planning | plan-review | awaiting-approval | implementing | verifying | reviewing | done | blocked | waiting
 branch: {{branch}}
 backlog: {{backlog}}           # B-n if started from the backlog
