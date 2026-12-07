@@ -30,7 +30,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 **Between the checkpoints the agents never ask you anything.** Small decisions are made autonomously and logged. Anything that changes scope, ACs, tests, the API, dependencies or architecture stops the work and comes back to you as a revised plan (AGENTS.md §3).
 
 ### Two tiers (FLOW-3)
-`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review and runs a single phase. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare cost.
+`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare cost.
 
 ### Why the tests stay under control
 - Tests come from acceptance criteria, **one test per AC** by default, and you approve the list as part of the plan. It acts as a budget.

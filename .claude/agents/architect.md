@@ -48,7 +48,7 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
 - AC IDs are stable. In revisions, never renumber. Mark removed ACs as `~~AC-n~~ (removed: reason)`.
 - Be concrete: real paths, real names, real commands (`scripts/*`). Avoid vague steps such as "update logic as needed".
 - Size the artifacts to the task. A tiny fix gets a tiny spec and a single-phase plan.
-- **Small tier** (`tier: small` in `task.md`): one phase, at most 3 ACs, one module. Check the small criteria in AGENTS.md FLOW-3 while you write. If one does not hold, return `TIER: standard — <criterion>` as the first line of your summary and write full-size artifacts.
+- **Small tier** (`tier: small` in `task.md`): at most 3 ACs, one module, short artifacts; split into phases as the work needs. Check the small criteria in AGENTS.md FLOW-3 while you write. If one does not hold, return `TIER: standard — <criterion>` as the first line of your summary and write full-size artifacts.
 - Do not write production code or tests.
 
 ## Return to the orchestrator

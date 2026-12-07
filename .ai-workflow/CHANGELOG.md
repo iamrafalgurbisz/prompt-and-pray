@@ -6,7 +6,7 @@ MINOR = new capability; PATCH = fixes and wording.
 
 ## 1.12.0 — 2026-12-07
 - **Two tiers for tasks (FLOW-3).** `/task` chooses `tier: small` or `tier: standard` at intake, and records it in `task.md` and in the `started` event.
-  - **small** (for one module, no new or changed contract, no new dependency, no migration, no SEC-1 trigger, no `depends_on`/`consumes`, at most 3 ACs): research and plan review are skipped; the architect writes one short spec and plan with one phase. Checkpoint 1, verification, code review, security review when triggered, and the PR are unchanged.
+  - **small** (for one module, no new or changed contract, no new dependency, no migration, no SEC-1 trigger, no `depends_on`/`consumes`, at most 3 ACs): research and plan review are skipped; the architect writes one short spec and plan. Checkpoint 1, verification, code review, security review when triggered, and the PR are unchanged.
   - **standard:** the full pipeline, as before.
   - **Escalation:** a small task that stops fitting becomes standard before checkpoint 1 (`escalated` event). A task is never downgraded.
   - Models are unchanged. `new-task --tier` defaults to `standard`.

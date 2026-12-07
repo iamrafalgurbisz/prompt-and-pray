@@ -28,6 +28,8 @@ Append a `## PR feedback round N` section to `progress.md`, with one line per co
 
 ## 3. Fix, verify, review
 If there are any change or scope items, record `.ai-workflow/bin/task-event <dir> review_feedback "change=<n> scope=<n>"` (FLOW-6) first. Questions, lessons and no-ops alone are not rework and record nothing.
+Each time a subagent returns in this skill (architect, developer, reviewers), record `.ai-workflow/bin/task-event <dir> subagent_run "role=<agent> stage=address-review"` (FLOW-6).
+
 1. Delegate to a **fresh developer** (mode fix, findings = the list with comment IDs).
 2. Run Stage 6 (verification) from `.claude/skills/task/SKILL.md`.
 3. Run Stage 7 as a **delta review** (round N+1, with security review if triggered), using the same loop limits.
