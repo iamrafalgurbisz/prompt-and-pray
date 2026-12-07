@@ -4,6 +4,15 @@ Versions of the starter itself. `/update` puts the entries between the installed
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.13.0 — 2026-12-07
+- **Tasks record timestamps, not only dates.** `created:`, `approved_at:` and the status history hold date, time and UTC offset. Folder names keep the date only. Existing tasks are not rewritten.
+  - **New `.ai-workflow/bin/task-status <task> <status>`** changes the status and writes the history line (FLOW-5), so no timestamp is typed by the model.
+- **The cleanup reminder can be cleared (#16).** `cleanup-check` counts only tasks finished more than 14 days ago, and `/cleanup` takes that list from `cleanup-check --archivable`.
+- **Workflow ADRs moved to `.ai-workflow/decisions/` (#18).** Seeded into `docs/decisions/`, they were missing from the project's index and could reuse a project's ADR number. Your existing copies of 0002–0004 stay and can be left as they are.
+- **New rule SAFE-6 (#17):** never stop a process you did not start; use another port or database, or report the check as not run.
+- **`trace-ac` fails on a missing `red.log`** for tasks created from now on, instead of skipping the check.
+- **`docs/tasks/.gitignore`** now keeps every `*.log` there, including logs added later.
+
 ## 1.12.1 — 2026-12-07
 - **Task logs are committed (FLOW-6, TEST-4, #14).** The seed `.gitignore` has `*.log`, which also ignored every task's `events.log` and `red.log`. They stayed on one machine and were lost with their worktree.
   - **New `docs/tasks/.gitignore`** (starter-managed) re-includes both logs, so existing projects get the fix from `/update`.

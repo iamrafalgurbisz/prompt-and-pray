@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Is knowledge-base maintenance (/cleanup) due? Objective thresholds.
 # Usage: .ai-workflow/bin/cleanup-check [--quiet]   (--quiet: print only when due)
+#        .ai-workflow/bin/cleanup-check --archivable   (list the finished tasks old enough to archive)
 # Thresholds (edit here): tasks since last cleanup >= 10, AGENTS.md > 300 lines, lessons > 40,
-# finished-but-unarchived tasks >= 5.
+# tasks ready to archive >= 5. A finished task is ready ARCHIVE_DAYS after it was done.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
-MAX_TASKS=10; MAX_LINES=300; MAX_LESSONS=40; MAX_DONE=5
+MAX_TASKS=10; MAX_LINES=300; MAX_LESSONS=40; MAX_DONE=5; ARCHIVE_DAYS=14
 quiet=false; [ "${1:-}" = "--quiet" ] && quiet=true
+cutoff=$(date -d "$ARCHIVE_DAYS days ago" +%F 2>/dev/null || date -v-"$ARCHIVE_DAYS"d +%F)
 
 last=$(sed -n 's/^last_cleanup=//p' docs/.cleanup-state 2>/dev/null | head -1)
 [ -n "$last" ] || last="0000-00-00"
@@ -20,9 +22,20 @@ for d in docs/tasks/*/ docs/tasks/archive/*/*/; do
   [[ "$date" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || continue
   [[ "$date" > "$last" ]] && since=$((since+1))
 done
+archivable=()
 for f in docs/tasks/*/task.md; do
-  grep -qE '^status:[[:space:]]*(done|in-review)' "$f" && done_active=$((done_active+1))
+  grep -qE '^status:[[:space:]]*(done|in-review)' "$f" || continue
+  d=${f%/task.md}
+  # When it was finished: its last "done" history line; the folder date (its start) if there is none.
+  finished=$(sed -nE 's/^- ([0-9]{4}-[0-9]{2}-[0-9]{2})[^ ]* done( .*)?$/\1/p' "$f" | tail -n1)
+  [ -n "$finished" ] || { finished=${d##*/}; finished=${finished:0:10}; }
+  [[ "$finished" < "$cutoff" ]] && archivable+=("$d")
 done
+done_active=${#archivable[@]}
+if [ "${1:-}" = "--archivable" ]; then
+  [ "$done_active" -eq 0 ] || printf '%s\n' "${archivable[@]}"
+  exit 0
+fi
 
 lines=$(wc -l < AGENTS.md 2>/dev/null || echo 0)
 lessons=$(grep -cE '^- L-[0-9]+' AGENTS.md 2>/dev/null || true)
@@ -31,11 +44,11 @@ reasons=()
 [ "$since" -ge $MAX_TASKS ] && reasons+=("$since tasks since last cleanup ($last)")
 [ "$lines" -gt $MAX_LINES ] && reasons+=("AGENTS.md has $lines lines (> $MAX_LINES)")
 [ "$lessons" -gt $MAX_LESSONS ] && reasons+=("$lessons lessons (> $MAX_LESSONS)")
-[ "$done_active" -ge $MAX_DONE ] && reasons+=("$done_active finished tasks not archived")
+[ "$done_active" -ge $MAX_DONE ] && reasons+=("$done_active finished tasks ready to archive")
 
 if [ ${#reasons[@]} -gt 0 ]; then
   echo "Cleanup DUE: $(IFS='; '; echo "${reasons[*]}"). Suggest /cleanup."
 else
-  $quiet || echo "Cleanup not due (tasks since $last: $since/$MAX_TASKS, AGENTS.md lines: $lines/$MAX_LINES, lessons: $lessons/$MAX_LESSONS, unarchived finished: $done_active/$MAX_DONE)."
+  $quiet || echo "Cleanup not due (tasks since $last: $since/$MAX_TASKS, AGENTS.md lines: $lines/$MAX_LINES, lessons: $lessons/$MAX_LESSONS, ready to archive: $done_active/$MAX_DONE)."
 fi
 exit 0

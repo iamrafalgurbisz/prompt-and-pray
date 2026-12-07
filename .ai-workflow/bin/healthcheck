@@ -140,7 +140,7 @@ for s in format lint typecheck test-fast test build check; do
   else out PASS CMD-3 "$f ready"; fi
 done
 [ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /update)"
-for t in preflight healthcheck new-task task-event metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary red suggest sync update; do
+for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary red suggest sync update; do
   [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /update)"
 done
 out PASS CMD-4 "agent tooling checked"
@@ -217,6 +217,11 @@ bids=$(ls docs/backlog 2>/dev/null | grep -oE '^B-[0-9]+' | sed -E 's/^B-0*//' |
 [ -z "$bids" ] && out PASS FLOW-8 "backlog IDs unique" || out FAIL FLOW-8 "duplicate backlog IDs: $bids"
 adrnums=$(ls docs/decisions 2>/dev/null | grep -oE '^[0-9]{4}' | sort | uniq -d | tr '\n' ' ')
 [ -z "$adrnums" ] && out PASS KB-6 "ADR numbers unique" || out WARN KB-6 "duplicate ADR numbers: $adrnums"
+if $upstream; then
+  # docs/decisions/ is seeded into projects, which number their own ADRs there.
+  own=$(ls docs/decisions 2>/dev/null | grep -E '^[0-9]{4}' | grep -v '^0001-' | tr '\n' ' ')
+  [ -z "$own" ] && out PASS KB-6 "no workflow ADRs in docs/decisions" || out FAIL KB-6 "workflow ADRs belong in .ai-workflow/decisions: $own"
+fi
 valid='intake|research|planning|plan-review|awaiting-approval|implementing|verifying|reviewing|in-review|done|blocked|waiting'
 shopt -s nullglob
 bad=(); blocked=()

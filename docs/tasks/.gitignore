@@ -1,4 +1,3 @@
 # Task logs are workflow evidence (FLOW-6, TEST-4) and must be committed,
 # even when the project's root .gitignore ignores *.log.
-!events.log
-!red.log
+!*.log

@@ -7,7 +7,8 @@
 #   2. the number of tagged tests per AC equals the planned rows in plan.md "Test plan"
 #   3. no tag references an AC that does not exist in the spec
 #   4. red evidence (TEST-4): every AC has an entry in <task-dir>/red.log, written by .ai-workflow/bin/red
-#      before the implementation existed (tasks created before ai-workflow 1.11.0 have no red.log: not checked)
+#      before the implementation existed. A task whose `created:` has a time (1.13.0+) must have a red.log;
+#      older ones without a red.log are not checked.
 # Tags are searched outside docs/, .claude/, AGENTS.md, README.md (git-tracked + untracked files, respecting .gitignore).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -47,8 +48,9 @@ planned_count() {
 }
 
 redlog="$dir/red.log"
+needs_log=false; grep -qE '^created:[[:space:]]*[0-9-]+T' "$dir/task.md" 2>/dev/null && needs_log=true
 red_of() {  # red|no-red from red.log, MISSING without an entry, n/a without a red.log
-  [ -f "$redlog" ] || { echo "n/a"; return; }
+  [ -f "$redlog" ] || { $needs_log && echo MISSING || echo "n/a"; return; }
   grep -oE "^[0-9]+ [^ ]+ $1 (red|no-red) " "$redlog" | awk '{print $4}' | tail -n1 | grep . || echo MISSING
 }
 
@@ -79,7 +81,10 @@ if [ -n "$tags" ]; then
 fi
 
 echo
-[ -f "$redlog" ] || echo "red evidence: not checked (no red.log: task created before ai-workflow 1.11.0)"
+if [ ! -f "$redlog" ]; then
+  $needs_log && echo "red evidence: $redlog is missing (was it ignored by git or left uncommitted?)" \
+    || echo "red evidence: not checked (no red.log: task created before ai-workflow 1.13.0)"
+fi
 grep -E '^[0-9]+ [^ ]+ AC-[0-9]+ no-red ' "$redlog" 2>/dev/null | sed -E 's/^[0-9]+ [^ ]+ (AC-[0-9]+) no-red .*reason=(.*)$/no-red exception (list it in the report): \1 \2/'
 if [ $fail -eq 0 ]; then echo "trace-ac: PASS"; else
   echo "trace-ac: FAIL"

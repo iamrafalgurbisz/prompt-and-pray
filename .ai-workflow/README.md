@@ -76,7 +76,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 
 The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
 
-**Suggestions from projects** ([ADR-0004](../docs/decisions/0004-starter-suggestions-as-issues.md)): when a project runs into a gap in the workflow itself, the PR report proposes it under "Proposed starter changes". Tick it, and `/address-review` files it as a `suggestion` issue on the starter repository via `.ai-workflow/bin/suggest`. You can also just tell the agent to suggest something. Back in the starter repository, ask Claude to read the suggestions (`gh issue list --label suggestion`). Each accepted one becomes a starter PR that closes its issue.
+**Suggestions from projects** ([ADR-0004](decisions/0004-starter-suggestions-as-issues.md)): when a project runs into a gap in the workflow itself, the PR report proposes it under "Proposed starter changes". Tick it, and `/address-review` files it as a `suggestion` issue on the starter repository via `.ai-workflow/bin/suggest`. You can also just tell the agent to suggest something. Back in the starter repository, ask Claude to read the suggestions (`gh issue list --label suggestion`). Each accepted one becomes a starter PR that closes its issue.
 
 `/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It is one script, `.ai-workflow/bin/update`: it syncs on a new branch, checks the changed scripts and JSON files for syntax errors, commits and opens a PR containing only starter files, with the changelog entries in the PR body. The agent only runs it and passes on the result; you review the PR. Restart Claude Code after merging it.
 
@@ -206,7 +206,7 @@ Each PR report also contains that task's metrics block.
 
 ## Where work lives: backlog, tasks, PRD
 
-Everything is in the repo; GitHub issues are not used ([ADR-0003](../docs/decisions/0003-repo-only-task-tracking.md), FLOW-8). Each piece of work is in exactly one place:
+Everything is in the repo; GitHub issues are not used ([ADR-0003](decisions/0003-repo-only-task-tracking.md), FLOW-8). Each piece of work is in exactly one place:
 
 ```
 docs/backlog/B-007-archive-offers.md   not started   (/backlog add)

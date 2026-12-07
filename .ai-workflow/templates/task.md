@@ -9,7 +9,7 @@ pr:
 depends_on:               # slugs or B-n this task waits for (FLOW-10): plan needs their plan approved, implementation needs them merged
 consumes:                 # <slug>:C-n@<fingerprint> contracts of a dependency this task relies on (FLOW-11; fingerprints written by deps --pin)
 fixes:                    # slug of an earlier, merged task whose defect this task fixes (escaped defect); empty otherwise
-created: {{date}}
+created: {{now}}
 approved_at:
 security_review: pending  # pending | required | not-required (+ reason if triggered by the diff)
 ---
@@ -23,4 +23,4 @@ security_review: pending  # pending | required | not-required (+ reason if trigg
 {{source}}
 
 ## Status history
-- {{date}} intake
+- {{now}} intake
