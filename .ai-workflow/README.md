@@ -72,7 +72,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 
 The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
 
-`/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It runs `.ai-workflow/bin/sync`, checks that things still run, and opens a PR containing only starter files. Restart Claude Code after merging it.
+`/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It is one script, `.ai-workflow/bin/update`: it syncs on a new branch, checks the changed scripts and JSON files for syntax errors, commits and opens a PR containing only starter files, with the changelog entries in the PR body. The agent only runs it and passes on the result; you review the PR. Restart Claude Code after merging it.
 
 ## Commands
 

@@ -1,8 +1,14 @@
 # ai-workflow changelog
 
-Versions of the starter itself. `/update` shows the entries between the installed and the new version.
+Versions of the starter itself. `/update` puts the entries between the installed and the new version in its PR body.
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
+
+## 1.11.0 — 2026-12-07
+- **`/update` is one script, no analysis.** The skill now runs a single command, `.ai-workflow/bin/update`, and passes on its result. Before, the agent drove eight steps by hand and tended to read, check and explain the changes. The script checks for a clean tree, pulls main, creates the branch, syncs, checks the changed shell scripts and JSON for syntax errors, commits, pushes and opens the PR. The PR body lists the changelog entries since the installed version and the sync report.
+  - When nothing changed, it removes the branch again and says the project is already on the latest starter.
+  - `scripts/check` is no longer run during the update; CI runs it on the PR.
+  - **The first update to 1.11.0 still runs the old skill,** because skills load at session start. Updates after that use the new one.
 
 ## 1.10.0 — 2026-12-06
 - **Budget model setup:** the researcher now runs on haiku (was sonnet), and the plan-reviewer and code-reviewer on sonnet (were opus). The architect and security-reviewer stay on opus, and the developer on sonnet. The main session now defaults to sonnet (`"model"` in `.claude/settings.json`).

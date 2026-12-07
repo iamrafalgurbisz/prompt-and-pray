@@ -139,7 +139,7 @@ Full orchestrator procedure: `.claude/skills/task/SKILL.md`. Statuses: `intake �
 - **CMD-2** Output starting with `SKIP:` means not configured or not applicable. It is not a failure, but it must be reported. 📋
 - **CMD-3** `/bootstrap` implements the scripts for the chosen stack and fills §12. Until then `/task` is blocked (FLOW-2). 🧪 preflight
 - **CMD-5** The scripts work in a **non-interactive shell** (agents, CI), which never reads `~/.bashrc`. Each script sources `scripts/lib/toolchain.sh`, which loads version managers (nvm, fnm, volta, mise, asdf, pyenv, …) when the shell did not; the session-start hook gives agents' own commands the same PATH. `/bootstrap` verifies `scripts/check` in a clean environment. 🧪 healthcheck · 📋 `/bootstrap`
-- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `glossary`, `sync`. 🧪
+- **CMD-4** Agent tooling lives in `.ai-workflow/bin/`: `preflight`, `healthcheck`, `new-task`, `task-event`, `metrics`, `backlog`, `board`, `deps`, `overlap`, `next-id`, `trace-ac`, `tasks`, `worktree`, `cleanup-check`, `glossary`, `sync`, `update`. 🧪
 
 ## 10. Safety
 
