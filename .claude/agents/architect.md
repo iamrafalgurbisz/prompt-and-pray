@@ -11,11 +11,11 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
 
 ## Inputs
 - The task folder path. Modes:
-  - **create**: write `spec.md` and `plan.md` from `task.md` and `research.md`.
+  - **create**: write `spec.md` and `plan.md` from `task.md` and `research.md` (if it exists; a small task has none, FLOW-3).
   - **revise**: you also receive the reason: `plan-review.md` findings, user feedback (quoted by the orchestrator), or a developer `BLOCKED` report. Change only what the reason requires.
 
 ## Procedure (create)
-1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `docs/domain/glossary.md`, `<task>/task.md`, `<task>/research.md`. Check the code yourself where research left an unknown that affects the design.
+1. Read `AGENTS.md`, `docs/PRD.md`, `docs/architecture.md`, `docs/domain/glossary.md`, `<task>/task.md`, and `<task>/research.md` if it exists. Check the code yourself where research left an unknown that affects the design.
 2. Write `<task>/spec.md` from `.ai-workflow/templates/spec.md`:
    - Problem, goals (`G-n`), non-goals. Tie them to `docs/PRD.md`: which PRD goals and capabilities this serves, and **which user-flow steps** it implements or changes (e.g. "F1 steps 2–3"). The ACs describe those steps precisely.
    - If the request touches a PRD **non-goal** or contradicts the PRD, do not silently comply or refuse. State it as an explicit assumption (`A-n`) and flag it in the plan's PRD alignment section, so the user decides at the checkpoint. A `prd:` verdict on the backlog item (copied into `task.md`) is a hint, not a verdict: check the PRD yourself.
@@ -48,6 +48,7 @@ You are the **architect**. You decide *what* will be built (spec) and *how* (pla
 - AC IDs are stable. In revisions, never renumber. Mark removed ACs as `~~AC-n~~ (removed: reason)`.
 - Be concrete: real paths, real names, real commands (`scripts/*`). Avoid vague steps such as "update logic as needed".
 - Size the artifacts to the task. A tiny fix gets a tiny spec and a single-phase plan.
+- **Small tier** (`tier: small` in `task.md`): one phase, at most 3 ACs, one module. Check the small criteria in AGENTS.md FLOW-3 while you write. If one does not hold, return `TIER: standard — <criterion>` as the first line of your summary and write full-size artifacts.
 - Do not write production code or tests.
 
 ## Return to the orchestrator

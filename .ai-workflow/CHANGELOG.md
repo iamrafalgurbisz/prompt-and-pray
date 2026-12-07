@@ -4,6 +4,14 @@ Versions of the starter itself. `/update` puts the entries between the installed
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.12.0 — 2026-12-07
+- **Two tiers for tasks (FLOW-3).** `/task` chooses `tier: small` or `tier: standard` at intake, and records it in `task.md` and in the `started` event.
+  - **small** (for one module, no new or changed contract, no new dependency, no migration, no SEC-1 trigger, no `depends_on`/`consumes`, at most 3 ACs): research and plan review are skipped; the architect writes one short spec and plan with one phase. Checkpoint 1, verification, code review, security review when triggered, and the PR are unchanged.
+  - **standard:** the full pipeline, as before.
+  - **Escalation:** a small task that stops fitting becomes standard before checkpoint 1 (`escalated` event). A task is never downgraded.
+  - Models are unchanged. `new-task --tier` defaults to `standard`.
+- **Cost proxies in metrics.** `subagent_run` events (FLOW-6, one per subagent that returns, note `role=<agent>`) count the runs per task. `/metrics` shows the median runs per task, the opus runs (read from each agent's `model:`), the runs per tier, and the number of escalations. There are no token counts: a session's token use is not recorded by the workflow. Tasks made before this version show `–`.
+
 ## 1.11.0 — 2026-12-07
 - **`/update` is one script, no analysis.** The skill now runs a single command, `.ai-workflow/bin/update`, and passes on its result. Before, the agent drove eight steps by hand and tended to read, check and explain the changes. The script checks for a clean tree, pulls main, creates the branch, syncs, checks the changed shell scripts and JSON for syntax errors, commits, pushes and opens the PR. The PR body lists the changelog entries since the installed version and the sync report.
   - When nothing changed, it removes the branch again and says the project is already on the latest starter.

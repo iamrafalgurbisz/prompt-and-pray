@@ -45,8 +45,8 @@ field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/(^|[[:space:
 shopt -s nullglob
 dirs=(docs/tasks/*/ docs/tasks/archive/*/*/)
 rows=()
-declare -a L_LEAD L_PLAN L_WAIT L_BUILD L_PRW
-n_tasks=0; n_appr=0; n_appr_ff=0; n_noblock=0; n_ver=0; n_ver_ff=0; n_cr=0; n_cr_ff=0; n_merged=0; n_pr_ff=0; n_fix=0
+declare -a L_LEAD L_PLAN L_WAIT L_BUILD L_PRW L_RUNS L_OPUS L_RUNS_S L_RUNS_T
+n_tasks=0; n_esc=0; n_esc_t=0; n_appr=0; n_appr_ff=0; n_noblock=0; n_ver=0; n_ver_ff=0; n_cr=0; n_cr_ff=0; n_merged=0; n_pr_ff=0; n_fix=0
 sum_add=0; sum_del=0; n_diff=0; sum_dev=0; sum_bm=0
 
 for d in "${dirs[@]}"; do
@@ -61,9 +61,10 @@ for d in "${dirs[@]}"; do
 
   # --- event timings -------------------------------------------------------------------
   user_rounds=0; started=""; first_ready=""; approved=""; pr_opened=""; merged=""; wait=0; blocked=0; bwait=0; feedback=0
+  runs=0; opus=0; esc=0; has_ev=0; [ -f "$ev" ] && has_ev=1
   ready_at=""; block_at=""
   if [ -f "$ev" ]; then
-    while read -r ts _ e _; do
+    while read -r ts _ e rest; do
       case "$e" in
         started) [ -z "$started" ] && started=$ts ;;
         plan_ready) [ -z "$first_ready" ] && first_ready=$ts; ready_at=$ts ;;
@@ -75,6 +76,10 @@ for d in "${dirs[@]}"; do
         pr_opened) [ -z "$pr_opened" ] && pr_opened=$ts ;;
         review_feedback) user_rounds=$((user_rounds+1)) ;;
         merged) merged=$ts ;;
+        escalated) esc=$((esc+1)) ;;
+        subagent_run)  # cost proxy (FLOW-6): the model comes from the agent file, not from the agent
+          runs=$((runs+1)); role=$(sed -n 's/.*role=\([^ ]*\).*/\1/p' <<<"$rest")
+          [ "$(sed -n 's/^model:[[:space:]]*//p' ".claude/agents/$role.md" 2>/dev/null | head -1)" = opus ] && opus=$((opus+1)) ;;
       esac
     done < "$ev"
   fi
@@ -87,6 +92,11 @@ for d in "${dirs[@]}"; do
     fi
   fi
 
+  tier=$(field tier "$t")
+  runcell="–"; if [ "$has_ev" -eq 1 ]; then runcell="$runs ($opus)"; L_RUNS+=("$runs"); L_OPUS+=("$opus"); fi
+  if [ "$has_ev" -eq 1 ] && [ "$tier" = small ]; then L_RUNS_S+=("$runs"); fi
+  if [ "$has_ev" -eq 1 ] && [ "$tier" = standard ]; then L_RUNS_T+=("$runs"); fi
+  [ "$esc" -gt 0 ] && { n_esc=$((n_esc+1)); n_esc_t=$((n_esc_t+esc)); }
   lead=""; plan=""; build=""; prw=""
   [ -n "$started" ] && [ -n "$merged" ] && lead=$((merged - started))
   [ -n "$started" ] && [ -n "$first_ready" ] && plan=$((first_ready - started))
@@ -116,7 +126,7 @@ for d in "${dirs[@]}"; do
   sum_dev=$((sum_dev+devs)); sum_bm=$((sum_bm+bm))
 
   diff="–"; [ -n "$add" ] && diff="+$add/−$del ($files f)"
-  rows+=("| $slug | $type | $status | $(dur "$lead") | $(dur "$plan") | $(dur "${approved:+$wait}") | $(dur "$build") | $(dur "$prw") | $feedback | $pr_rounds | $blocked | $ver_runs | $cr_rounds | $bm | $user_rounds | $devs | $fups | $acs/$tests | $diff |")
+  rows+=("| $slug | $type | $status | $(dur "$lead") | $(dur "$plan") | $(dur "${approved:+$wait}") | $(dur "$build") | $(dur "$prw") | $feedback | $pr_rounds | $blocked | $ver_runs | $cr_rounds | $bm | $user_rounds | $devs | $fups | $acs/$tests | $diff | ${tier:-–} | $runcell |")
 
   if [ -n "$only" ]; then
     cat <<EOF
@@ -132,6 +142,8 @@ for d in "${dirs[@]}"; do
 | Verification runs | $ver_runs |
 | Code-review rounds · blocker/major findings | $cr_rounds · $bm |
 | Minor deviations · follow-ups | $devs · $fups |
+| Tier · subagent runs (opus) | ${tier:-–} · $runcell |
+| Escalations to standard | $esc |
 | ACs / planned tests | $acs / $tests |
 EOF
     [ -f "$ev" ] || echo "_No events.log: timings unavailable._"
@@ -142,6 +154,7 @@ done
 [ -n "$only" ] && { echo "metrics: task '$only' not found" >&2; exit 1; }
 [ "$n_tasks" -eq 0 ] && { echo "metrics: no tasks$( [ "$since" != "0000-00-00" ] && echo " since $since")."; exit 0; }
 
+med_n() { local a=("$@"); [ ${#a[@]} -eq 0 ] && { echo "–"; return; }; printf '%s\n' "${a[@]}" | median; }
 med() { local a=("$@"); [ ${#a[@]} -eq 0 ] && { echo "–"; return; }; dur "$(printf '%s\n' "${a[@]}" | median)"; }
 reverts=0
 git rev-parse --verify -q main >/dev/null && reverts=$(git log main --since="$since" --oneline 2>/dev/null | grep -cE '^[0-9a-f]+ Revert ' || true)
@@ -165,13 +178,18 @@ Tasks: **$n_tasks** · merged: **$n_merged**$($use_gh || echo " · (GitHub not q
 | Code review passed on first round | $(pct $n_cr_ff $n_cr) | Self-review catching less means better implementation |
 | **PR merged without your change requests** | $(pct $n_pr_ff $n_merged) | **The key one: rework you had to ask for** |
 
+## Cost proxies (no tokens are recorded: counts of subagent runs from events.log)
+| Subagent runs per task (median) | of which opus (median) | Runs, small tier (median) | Runs, standard tier (median) | Tasks escalated small → standard |
+|---|---|---|---|---|
+| $(med_n "${L_RUNS[@]+"${L_RUNS[@]}"}") | $(med_n "${L_OPUS[@]+"${L_OPUS[@]}"}") | $(med_n "${L_RUNS_S[@]+"${L_RUNS_S[@]}"}") | $(med_n "${L_RUNS_T[@]+"${L_RUNS_T[@]}"}") | $n_esc |
+
 ## Escaped defects & size
 | Fix tasks for earlier tasks' work | Reverts on main | Blocker/major review findings (total) | Minor deviations (total) | Avg diff per PR |
 |---|---|---|---|---|
 | $n_fix | $reverts | $sum_bm | $sum_dev | $( [ $n_diff -gt 0 ] && echo "+$((sum_add/n_diff))/−$((sum_del/n_diff))" || echo "–") |
 
 ## Per task
-| Task | Type | Status | Lead | Plan | Approval wait | Build | PR→merge | Plan feedback | Plan-review rounds | Blocked | Verify runs | Review rounds | Blocker/major | Your review rounds | Deviations | Follow-ups | ACs/tests | Diff |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Task | Type | Status | Lead | Plan | Approval wait | Build | PR→merge | Plan feedback | Plan-review rounds | Blocked | Verify runs | Review rounds | Blocker/major | Your review rounds | Deviations | Follow-ups | ACs/tests | Diff | Tier | Runs (opus) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 $(printf '%s\n' "${rows[@]}")
 EOF
