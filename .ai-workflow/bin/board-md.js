@@ -5,7 +5,7 @@
   "use strict";
   const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const safeHref = (h) => (/^\s*(javascript|data|vbscript):/i.test(h) ? "#" : h);
-  const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\w\- ]+/g, "").trim().replace(/\s+/g, "-");
+  const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\w\- ]+/g, "").trim().replace(/\s/g, "-");
 
   function inline(s) {
     const codes = [];
@@ -120,5 +120,51 @@
 
   const src = document.getElementById("md-source");
   const dst = document.getElementById("md");
-  if (src && dst) dst.innerHTML = page(JSON.parse(src.textContent));
+  if (!src || !dst) return;
+  dst.innerHTML = page(JSON.parse(src.textContent));
+
+  const board = window.BOARD || { root: "", docs: [], pages: {} };
+  const here = dst.dataset.path;
+
+  // relative links between files: open the formatted page when there is one, else the file itself
+  dst.querySelectorAll("a[href]").forEach((a) => {
+    const href = a.getAttribute("href");
+    if (/^([a-z][\w+.-]*:|#|\/)/i.test(href)) return;
+    const [file, hash] = href.split("#");
+    const url = new URL(file, "file:///" + here.split("/").map(encodeURIComponent).join("/"));
+    const path = decodeURIComponent(url.pathname.slice(1));
+    const to = board.pages[path] || board.pages[path.replace(/\/?$/, "/README.md")];
+    a.setAttribute("href", (to || "file://" + board.root + "/" + path) + (hash ? "#" + hash : ""));
+  });
+
+  const el = (tag, text, parent) => {
+    const e = parent.appendChild(document.createElement(tag));
+    e.textContent = text;
+    return e;
+  };
+  const side = document.getElementById("docs");
+  const current = location.pathname.split("/").pop();
+  [...new Set(board.docs.map((d) => d.group))].forEach((group) => {
+    el("h4", group, side);
+    // each document, followed by its versions from other branches
+    const docs = board.docs.filter((d) => d.group === group);
+    [...new Set(docs.map((d) => d.path))].forEach((path) => docs.filter((d) => d.path === path).forEach((d) => {
+      // a file that exists only on a branch has no document to sit under
+      const nested = d.branch && docs.some((x) => x.path === path && !x.branch);
+      const a = el("a", (nested ? "↳ " : "") + d.title + (d.branch ? " · " + d.branch : ""), side);
+      a.href = d.page;
+      a.className = (d.branch ? (nested ? "branch nested" : "branch") : "") + (d.page === current ? " on" : "");
+    }));
+  });
+  if (matchMedia("(max-width:700px)").matches) document.getElementById("side").open = false;
+
+  const toc = document.getElementById("toc");
+  const heads = dst.querySelectorAll("h2, h3");
+  if (heads.length > 1) el("h4", "On this page", toc);
+  if (heads.length > 1) heads.forEach((h) => {
+    const a = el("a", h.textContent, toc);
+    a.href = "#" + h.id;
+    if (h.tagName === "H3") a.className = "l3";
+  });
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 })();
