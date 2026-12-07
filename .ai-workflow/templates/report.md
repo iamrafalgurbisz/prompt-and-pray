@@ -12,7 +12,7 @@ Source: backlog B-n | chat · Task: `docs/tasks/<dir>/`
 <!-- Grouped by area, one line each. -->
 
 ## Deviations from plan
-<!-- From progress.md: minor deviations decided autonomously, plan revisions after blockers. "None" if none. -->
+<!-- From progress.md: minor deviations decided autonomously, plan revisions after blockers, and every no-red exception trace-ac lists (TEST-4). "None" if none. -->
 None
 
 ## Assumptions made
@@ -48,6 +48,12 @@ None
 
 ## Proposed PRD changes
 <!-- Only if this task showed the PRD is wrong/outdated. The user edits docs/PRD.md; agents never do. "None" otherwise. -->
+None
+
+## Proposed starter changes
+<!-- Gaps in the ai-workflow starter itself (a rule, skill, agent, hook, template or tool), never patched here (SAFE-4).
+     Tick to approve; /address-review files ticked items as suggestions on the starter repository (KB-12).
+     Describe the problem in general terms with evidence: no project code, data or secrets. "None" otherwise. -->
 None
 
 ## Follow-ups

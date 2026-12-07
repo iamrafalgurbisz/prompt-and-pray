@@ -32,6 +32,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 ### Why the tests stay under control
 - Tests come from acceptance criteria, **one test per AC** by default, and you approve the list as part of the plan. It acts as a budget.
 - Each test is tagged `[<task-slug>:AC-n]`, and `.ai-workflow/bin/trace-ac` checks mechanically that spec, plan and tests match 1:1.
+- Test first is checked, not trusted. The developer runs each AC's test with `.ai-workflow/bin/red` **before** the implementation exists. The tool refuses if other files have already changed or if the test passes, and writes the real failure to `red.log`. `trace-ac` fails when an AC has no red entry, and the hooks stop agents writing that log by hand.
 - Fast and slow tests are separate: the dev loop runs only fast tests, slow ones run at verification and in CI.
 - Reviewers never delete tests. They report mismatches against objective criteria.
 
@@ -72,6 +73,8 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 
 The full list is in `.ai-workflow/manifest`. To change the workflow for **one project**, add rules to AGENTS.md §13 (they take precedence over §1–§11) or add your own skills or agents under new names. To change it for **all projects**, change the starter repository and run `/update` in each project.
 
+**Suggestions from projects** ([ADR-0004](../docs/decisions/0004-starter-suggestions-as-issues.md)): when a project runs into a gap in the workflow itself, the PR report proposes it under "Proposed starter changes". Tick it, and `/address-review` files it as a `suggestion` issue on the starter repository via `.ai-workflow/bin/suggest`. You can also just tell the agent to suggest something. Back in the starter repository, ask Claude to read the suggestions (`gh issue list --label suggestion`). Each accepted one becomes a starter PR that closes its issue.
+
 `/update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It is one script, `.ai-workflow/bin/update`: it syncs on a new branch, checks the changed scripts and JSON files for syntax errors, commits and opens a PR containing only starter files, with the changelog entries in the PR body. The agent only runs it and passes on the result; you review the PR. Restart Claude Code after merging it.
 
 ## Commands
@@ -109,7 +112,7 @@ AGENTS.md                         THE rulebook: §1–§11 workflow rules with I
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            preflight, healthcheck, new-task, trace-ac, glossary, tasks, worktree, cleanup-check, sync, …
+  bin/                            preflight, healthcheck, new-task, trace-ac, red, glossary, tasks, worktree, cleanup-check, suggest, sync, update, …
   README.md                       this guide
 .claude/
   settings.json                   permissions + hooks
@@ -140,7 +143,9 @@ docs/tasks/2026-12-05-discount-codes/
   spec.md          goals, assumptions A-n, acceptance criteria AC-n
   plan.md          approach, risk flags, test plan (budget), phases and steps
   plan-review.md   plan validation rounds
-  progress.md      dev log (red evidence), deviations, blockers, follow-ups, verification
+  progress.md      dev log, deviations, blockers, follow-ups, verification
+  red.log          red evidence per AC, written only by .ai-workflow/bin/red (TEST-4)
+  events.log       workflow events, written only by .ai-workflow/bin/task-event (FLOW-6)
   review.md        code review rounds   (security-review.md when triggered)
   report.md        the PR body
 ```

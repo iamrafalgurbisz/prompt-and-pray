@@ -6,6 +6,8 @@
 #   1. every AC in spec.md (not marked removed) has tagged tests: [<slug>:AC-n]
 #   2. the number of tagged tests per AC equals the planned rows in plan.md "Test plan"
 #   3. no tag references an AC that does not exist in the spec
+#   4. red evidence (TEST-4): every AC has an entry in <task-dir>/red.log, written by .ai-workflow/bin/red
+#      before the implementation existed (tasks created before ai-workflow 1.11.0 have no red.log: not checked)
 # Tags are searched outside docs/, .claude/, AGENTS.md, README.md (git-tracked + untracked files, respecting .gitignore).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
@@ -44,18 +46,26 @@ planned_count() {
   grep -cE "^\|[[:space:]]*$1[[:space:]]*\|" "$plan" || true
 }
 
+redlog="$dir/red.log"
+red_of() {  # red|no-red from red.log, MISSING without an entry, n/a without a red.log
+  [ -f "$redlog" ] || { echo "n/a"; return; }
+  grep -oE "^[0-9]+ [^ ]+ $1 (red|no-red) " "$redlog" | awk '{print $4}' | tail -n1 | grep . || echo MISSING
+}
+
 fail=0
-printf '%-8s %-8s %-6s %s\n' "AC" "planned" "found" "status"
+printf '%-8s %-8s %-6s %-8s %s\n' "AC" "planned" "found" "red" "status"
 for ac in "${acs[@]}"; do
   p=$(planned_count "$ac")
   f=$(grep -cE "\[$slug:$ac\]" <<<"$tags" || true)
   [ -z "$tags" ] && f=0
+  r=$(red_of "$ac")
   status=OK
   if [ "$f" -eq 0 ]; then status="MISSING"; fail=1
   elif [ "$p" -eq 0 ]; then status="NOT IN PLAN"; fail=1
   elif [ "$f" -ne "$p" ]; then status="MISMATCH"; fail=1
+  elif [ "$r" = MISSING ]; then status="NO RED (run .ai-workflow/bin/red before implementing, TEST-4)"; fail=1
   fi
-  printf '%-8s %-8s %-6s %s\n' "$ac" "$p" "$f" "$status"
+  printf '%-8s %-8s %-6s %-8s %s\n' "$ac" "$p" "$f" "$r" "$status"
 done
 
 # Tags pointing to unknown ACs
@@ -69,6 +79,8 @@ if [ -n "$tags" ]; then
 fi
 
 echo
+[ -f "$redlog" ] || echo "red evidence: not checked (no red.log: task created before ai-workflow 1.11.0)"
+grep -E '^[0-9]+ [^ ]+ AC-[0-9]+ no-red ' "$redlog" 2>/dev/null | sed -E 's/^[0-9]+ [^ ]+ (AC-[0-9]+) no-red .*reason=(.*)$/no-red exception (list it in the report): \1 \2/'
 if [ $fail -eq 0 ]; then echo "trace-ac: PASS"; else
   echo "trace-ac: FAIL"
   echo "Tagged locations:"; printf '%s\n' "${tags:-  (none)}"

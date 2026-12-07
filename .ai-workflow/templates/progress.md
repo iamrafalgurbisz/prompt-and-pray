@@ -2,7 +2,8 @@
 
 ## Log
 <!-- Append-only, written by developers. One entry per step:
-- YYYY-MM-DD step 1.1 — red: `<one-line failure excerpt>` — green ✔ — commit abc1234
+- YYYY-MM-DD step 1.1 — red: `<excerpt printed by .ai-workflow/bin/red>` — green ✔ — commit abc1234
+The red evidence itself is red.log, written only by .ai-workflow/bin/red (TEST-4).
 -->
 
 ## Deviations

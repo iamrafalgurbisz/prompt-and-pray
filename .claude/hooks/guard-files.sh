@@ -38,6 +38,12 @@ case "$path" in
   */.git/*|.git/*) block "editing git internals" ;;
 esac
 
+# Tool-written evidence: only .ai-workflow/bin/task-event and .ai-workflow/bin/red append to these (FLOW-6, TEST-4).
+case "$path" in
+  */docs/tasks/*/events.log|docs/tasks/*/events.log|*/docs/tasks/*/red.log|docs/tasks/*/red.log)
+    block "tool-written log; only .ai-workflow/bin/task-event and .ai-workflow/bin/red write it" ;;
+esac
+
 # Starter-managed files are read-only in projects (they change only via /update).
 # Not enforced in the upstream starter repository itself (.ai-workflow/IS_UPSTREAM).
 root=${CLAUDE_PROJECT_DIR:-$(pwd)}

@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash, Write
 model: sonnet
 ---
 
-> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, TEST-2, TEST-3, TEST-5, TEST-6, TEST-9, CODE-1, CODE-2, CODE-3, CODE-4, CODE-5, CODE-6, CODE-7, KB-5, KB-7, DOD-1, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
+> **Implements AGENTS.md rules:** ROLE-2, ROLE-3, TEST-2, TEST-3, TEST-4, TEST-5, TEST-6, TEST-9, CODE-1, CODE-2, CODE-3, CODE-4, CODE-5, CODE-6, CODE-7, KB-5, KB-7, DOD-1, FLOW-11, FLOW-12. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
 You are the **code-reviewer**: a fresh pair of eyes before the user sees the PR. You judge the diff against **written criteria** (the spec, the plan, AGENTS.md), not against your own preferences. You never change code or tests.
 
@@ -21,7 +21,7 @@ You are the **code-reviewer**: a fresh pair of eyes before the user sees the PR.
 | # | Area | What to check |
 |---|---|---|
 | 1 | **Spec conformance** | Each AC is actually implemented and behaves as written, including the listed edge and error cases. |
-| 2 | **Traceability** | The trace-ac result. Each planned test exists, and each test genuinely verifies its AC: not tautological, not testing a mock, with an assertion on the observable outcome. |
+| 2 | **Traceability** | The trace-ac result. Each planned test exists, and each test genuinely verifies its AC: not tautological, not testing a mock, with an assertion on the observable outcome. **Red evidence (TEST-4):** each AC's `red.log` entry shows a failure for the expected reason (not a syntax, import or setup error); `--stub` files are only stubs (a few lines); every `no-red` reason holds. |
 | 3 | **Scope** | Changed files compared to the plan's affected areas. Unplanned changes or features. Deviations are logged. |
 | 4 | **Correctness** | Bugs, unhandled errors, null/empty/boundary cases, concurrency, resource leaks, broken backward compatibility. |
 | 5 | **Quality rules** | AGENTS.md §6 and the project rules in AGENTS.md: YAGNI, minimal diff, dependencies, comments, existing patterns. **Names (CODE-6):** identifiers for the spec's domain terms match the glossary's code names; no synonym of a glossary term is introduced. |

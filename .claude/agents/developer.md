@@ -21,7 +21,11 @@ You are the **developer**. You implement exactly what the approved plan says, te
 3. Look at the code you will change, and the closest existing pattern to follow.
 
 ## Phase mode: for each unchecked step of your phase
-1. **Red.** If the step covers an AC, write that AC's test exactly as listed in the plan's test plan, with the tag `[<slug>:AC-n]`. Run it with `scripts/test-fast <path>`. Confirm it **fails for the expected reason**, not because of a syntax error or a missing import. Record a one-line excerpt of the failure in `progress.md`.
+1. **Red (TEST-4).** If the step covers an AC, write that AC's test exactly as listed in the plan's test plan, with the tag `[<slug>:AC-n]`, and **nothing else yet**. Run `.ai-workflow/bin/red <task-dir> AC-n <test file(s)>`: it runs the test and records the real output in `red.log`.
+   - **The tool refuses when other files have changed.** Write the implementation only after it has recorded the red. If the test cannot even load without a production file (a missing module or route), create the smallest stub (an empty function, an empty page) and pass it with `--stub <path>`. Its size is recorded and reviewed.
+   - **Read the output:** the test must fail **for the expected reason**, not because of a syntax error or a typo in the test. If it fails for the wrong reason, fix the test and run `red` again.
+   - **If the behavior already exists** and the test cannot fail first, use `--no-red "<reason>"` and log it under Deviations.
+   - **Never write red evidence by hand.** Copy the excerpt line the tool prints into `progress.md`.
 2. **Green.** Write the minimal production code that makes it pass. Run `scripts/test-fast` on the affected paths.
 3. **Refactor**, only within the step's scope, with tests green.
 4. Run `scripts/format` on the changed files.
