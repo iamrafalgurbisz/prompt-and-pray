@@ -69,7 +69,7 @@ A stack-agnostic starter for **agent-driven development with Claude Code**. Inst
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check`, `scripts/lib/toolchain.sh` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
+| `.ai-workflow/*`, the workflow agents, skills and hooks in `.claude/`, `scripts/check`, `scripts/lib/toolchain.sh`, `docs/tasks/.gitignore` | starter (**read-only** in projects, enforced by hook) | **always overwritten**; local edits are discarded |
 | `.claude/settings.json` | both | merged: upstream entries updated, your added permissions and hooks kept |
 | `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own skills, README) | project | never touched |
