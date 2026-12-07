@@ -1,6 +1,6 @@
 ---
 name: board
-description: Open a read-only local board of the backlog and all tasks (across worktrees and branches), optionally live-updating.
+description: Open a read-only local board of the backlog, all tasks (across worktrees and branches) and the project documents (PRD, architecture, ADRs…), optionally live-updating.
 argument-hint: "[live]"
 disable-model-invocation: true
 ---

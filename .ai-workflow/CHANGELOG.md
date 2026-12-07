@@ -4,6 +4,10 @@ Versions of the starter itself. `/update` puts the entries between the installed
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.14.0 — 2026-12-07
+- **Read project documents on `/board`.** A Documents bar opens the PRD, architecture, glossary, task history, ADRs and READMEs as formatted pages, including versions changed in other worktrees and branches. Every page has a sidebar with all documents and a table of contents, and relative links between files open formatted pages too.
+- **Task cards link every task file,** adding research, plan review, progress, review and security review.
+
 ## 1.13.0 — 2026-12-07
 - **Tasks record timestamps, not only dates.** `created:`, `approved_at:` and the status history hold date, time and UTC offset. Folder names keep the date only. Existing tasks are not rewritten.
   - **New `.ai-workflow/bin/task-status <task> <status>`** changes the status and writes the history line (FLOW-5), so no timestamp is typed by the model.

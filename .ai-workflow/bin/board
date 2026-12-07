@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only board of the backlog and tasks (FLOW-9): a local HTML page generated from repo files.
+# Read-only board of the backlog, tasks and project documents (FLOW-9): local HTML generated from repo files.
 # It never writes to the repo; changes go through /backlog, /task and git.
 #
 # Usage: .ai-workflow/bin/board [--watch [seconds]] [--open] [--out <file>]
@@ -40,20 +40,91 @@ ago() {
   if [ $s -lt 60 ]; then echo "just now"; elif [ $s -lt 3600 ]; then echo "$((s/60))m ago"
   elif [ $s -lt 86400 ]; then echo "$((s/3600))h ago"; else echo "$((s/86400))d ago"; fi
 }
-mdlink() {  # mdlink <label> <loc> <file> → chip linking to a formatted page of that Markdown file, if it exists
+mdpage() {  # mdpage <loc> <file> [repo path] → writes the formatted page of that Markdown file and prints its path, if it exists
   local md key page name raw=""
-  md=$(aw_read "$2" "$3"); [ -n "$md" ] || return 0
-  key=$(printf '%s' "$2/$3" | cksum | cut -d' ' -f1); page="$files/$key.html"
-  case "$2" in git:*) name="${2#git:}/$3" ;; *) name="${2#"$root"/}/$3"; raw="file://$2/$3" ;; esac
+  md=$(aw_read "$1" "$2")
+  if [ -z "$md" ]; then [ -f "$1/$2" ] || return 1; md="_This document is empty._"; fi
+  key=$(printf '%s' "$1/$2" | cksum | cut -d' ' -f1); page="$files/$key.html"
+  case "$1" in
+    git:*) name="${1#git:*:}/$2" ;;
+    *) name="$1/$2"; name=${name#"$root"/}; raw="file://$1/$2" ;;
+  esac
+  name=${3:-$name}
   {
     printf '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-    printf '<title>%s</title><link rel="stylesheet" href="doc.css"></head><body><nav><a href="file://%s">← Board</a><span>%s</span>' "$(esc "$3")" "$(esc "$out")" "$(esc "$name")"
+    printf '<title>%s</title><link rel="stylesheet" href="doc.css"></head><body><nav><a href="file://%s">← Board</a><span>%s</span>' "$(esc "$2")" "$(esc "$out")" "$(esc "$([[ "$1" == git:* ]] && echo "${1#git:}/$2" || echo "$name")")"
     [ -n "$raw" ] && printf '<a href="%s">raw</a>' "$(esc "$raw")"
-    printf '</nav><main id="md"></main><script type="application/json" id="md-source">'
+    printf '</nav><div class="layout"><aside><details id="side" open><summary>Documents</summary><div id="docs"></div></details></aside>'
+    printf '<main id="md" data-path="%s"></main><aside id="toc"></aside></div><script type="application/json" id="md-source">' "$(esc "$name")"
     jq -Rs . <<<"$md" | sed 's#</#<\\/#g'
-    printf '</script><script src="board-md.js"></script></body></html>\n'
+    printf '</script><script src="nav.js"></script><script src="board-md.js"></script></body></html>\n'
   } > "$page"
+  printf '%s\t%s\n' "$name" "${page##*/}" >> "$files/pages.tsv"   # for links between files
+  printf '%s' "$page"
+}
+mdlink() {  # mdlink <label> <loc> <file> → chip linking to the formatted page, if the file exists
+  local page; page=$(mdpage "$2" "$3") || return 0
   printf '<a class="chip" href="file://%s">%s</a>' "$(esc "$page")" "$1"
+}
+doc_list() {  # project documents of the current checkout, "<group>\t<path>" (tasks and backlog items are on their cards)
+  local f
+  for f in docs/PRD.md docs/architecture.md docs/domain/glossary.md; do [ -f "$f" ] && printf 'Project\t%s\n' "$f"; done
+  [ -f docs/tasks/HISTORY.md ] && printf 'Project\tdocs/tasks/HISTORY.md\n'
+  find docs -type f -name '*.md' ! -path 'docs/tasks/*' ! -path 'docs/backlog/*' ! -path 'docs/decisions/*' \
+    ! -path docs/PRD.md ! -path docs/architecture.md ! -path docs/domain/glossary.md 2>/dev/null | sort | sed 's/^/Project\t/'
+  find docs/decisions -type f -name '*.md' 2>/dev/null | sort | sed 's/^/Decisions\t/'
+  for f in README.md AGENTS.md CLAUDE.md CONTRIBUTING.md CHANGELOG.md; do [ -f "$f" ] && printf 'Repository\t%s\n' "$f"; done
+  for f in .ai-workflow/README.md .ai-workflow/CHANGELOG.md .ai-workflow/decisions/*.md; do [ -f "$f" ] && printf 'Workflow\t%s\n' "$f"; done
+}
+is_doc() {  # is_doc <path>: same set as doc_list, for files found in other worktrees and branches
+  case "$1" in
+    docs/tasks/HISTORY.md) ;;
+    docs/tasks/*|docs/backlog/*) return 1 ;;
+    docs/*.md|.ai-workflow/README.md|.ai-workflow/CHANGELOG.md|.ai-workflow/decisions/*.md) ;;
+    README.md|AGENTS.md|CLAUDE.md|CONTRIBUTING.md|CHANGELOG.md) ;;
+    *) return 1 ;;
+  esac
+  [[ "$1" == *.md ]]
+}
+doc_group() {
+  case "$1" in
+    docs/decisions/*) echo Decisions ;; docs/*) echo Project ;; .ai-workflow/*) echo Workflow ;; *) echo Repository ;;
+  esac
+}
+doc_variants() {  # documents changed in other worktrees or branches, "<path>\t<loc>\t<branch>"
+  local ref wt br base p in_wt=" "
+  ref=$(aw_main_ref) || return 0
+  differs() {  # differs <path>: stdin is neither what this checkout has nor what main has
+    local h; h=$(git hash-object --stdin)
+    [ "$h" != "$(git hash-object "$1" 2>/dev/null)" ] && [ "$h" != "$(git rev-parse -q --verify "$ref:$1")" ]
+  }
+  while read -r wt; do
+    [ -d "$wt" ] || continue
+    br=$(git -C "$wt" rev-parse --abbrev-ref HEAD 2>/dev/null); in_wt="$in_wt$br "
+    [ "$wt" = "$root" ] && continue
+    base=$(git -C "$wt" merge-base "$ref" HEAD 2>/dev/null) || continue
+    while read -r p; do
+      is_doc "$p" && [ -f "$wt/$p" ] && differs "$p" < "$wt/$p" || continue
+      printf '%s\t%s\t%s\n' "$p" "$wt/$(dirname "$p")" "$br"
+    done < <({ git -C "$wt" diff --name-only "$base"; git -C "$wt" ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
+  done < <(git worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p')
+  while read -r br; do
+    [[ "$in_wt" == *" $br "* ]] && continue
+    while read -r p; do
+      is_doc "$p" && git cat-file -e "$br:$p" 2>/dev/null || continue
+      git show "$br:$p" | differs "$p" || continue
+      printf '%s\t%s\t%s\n' "$p" "git:$br:$(dirname "$p")" "$br"
+    done < <(git diff --name-only "$ref...$br" 2>/dev/null)
+  done < <(git for-each-ref --format='%(refname:short)' refs/heads 2>/dev/null)
+}
+doc_title() {  # doc_title <path>
+  case "$1" in
+    docs/PRD.md) echo "PRD" ;; docs/architecture.md) echo "Architecture" ;; docs/domain/glossary.md) echo "Glossary" ;;
+    docs/tasks/HISTORY.md) echo "Task history" ;; .ai-workflow/README.md) echo "Workflow guide" ;;
+    .ai-workflow/CHANGELOG.md) echo "Workflow changelog" ;; docs/decisions/README.md) echo "Decision index" ;; .ai-workflow/decisions/README.md) echo "Workflow decision index" ;;
+    */decisions/*) local t; t=$(sed -n 's/^# //p' "$1" 2>/dev/null | head -1); echo "${t:-${1##*/}}" ;;
+    *) echo "${1##*/}" ;;
+  esac
 }
 
 base_css() { cat <<'EOF'
@@ -64,16 +135,24 @@ code{font-family:var(--mono);font-size:.9em}a{color:var(--acc)}
 EOF
 }
 doc_css() { base_css; cat <<'EOF'
-nav{position:sticky;top:0;display:flex;gap:16px;align-items:center;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line);font-size:13px}
+nav{position:sticky;top:0;z-index:2;display:flex;gap:16px;align-items:center;padding:10px 20px;background:var(--bg);border-bottom:1px solid var(--line);font-size:13px}
 nav span{color:var(--mut);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}nav a{text-decoration:none}
-main{max-width:880px;margin:0 auto;padding:24px 20px 64px;overflow-wrap:break-word}
+.layout{display:grid;grid-template-columns:240px minmax(0,880px) 220px;gap:24px;justify-content:center;padding:0 20px;align-items:start}
+aside{position:sticky;top:42px;max-height:calc(100vh - 42px);overflow-y:auto;padding:20px 0;font-size:13px}
+aside a{display:block;padding:3px 8px;border-radius:6px;text-decoration:none;color:var(--fg)}aside a:hover{background:var(--col)}
+aside a.branch{color:var(--warn);overflow-wrap:anywhere}aside a.nested{padding-left:20px}
+aside a.on{background:var(--col);color:var(--acc);font-weight:600}aside a.l3{padding-left:20px;color:var(--mut)}
+aside h4{margin:14px 8px 4px;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)}
+summary{cursor:pointer;font-weight:600;padding:0 8px}
+main{min-width:0;padding:24px 0 64px;overflow-wrap:break-word}
+@media (max-width:1150px){.layout{grid-template-columns:220px minmax(0,880px)}#toc{display:none}}
 h1,h2,h3,h4{line-height:1.25;margin:1.6em 0 .6em}h1{font-size:1.8em;margin-top:.4em}h2{font-size:1.35em;padding-bottom:.3em;border-bottom:1px solid var(--line)}h3{font-size:1.1em}
 p,ul,ol,blockquote,pre,.table{margin:0 0 1em}ul,ol{padding-left:1.6em}li{margin:.2em 0}li.task{list-style:none;margin-left:-1.4em}li.task input{margin-right:.4em}
 code{background:var(--col);padding:.1em .35em;border-radius:5px}pre{background:var(--col);padding:12px 14px;border-radius:8px;overflow-x:auto}pre code{background:none;padding:0}
 blockquote{border-left:3px solid var(--line);padding:0 1em;color:var(--mut)}hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
 .fm{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0 0 1.5em;padding:12px 14px;background:var(--col);border-radius:8px;font-size:13px}.fm dt{color:var(--mut)}.fm dd{margin:0}
 .table{overflow-x:auto}table{border-collapse:collapse;min-width:50%}th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}th{background:var(--col)}
-@media (max-width:700px){main{padding:16px 14px 48px}nav{padding:10px 14px}}
+@media (max-width:700px){.layout{display:block;padding:0 14px}aside{position:static;max-height:none;padding:12px 0 0}main{padding:16px 0 48px}nav{padding:10px 14px}}
 EOF
 }
 
@@ -81,6 +160,7 @@ render() {
   local tmp; tmp=$(mktemp)
   local cards; cards=$(mktemp)        # lines: <column>\t<sort key>\t<html>
   local started=" "
+  : > "$files/pages.tsv"
 
   # ---- tasks: worktrees first (live files), then local branches not checked out anywhere
   task_card() {  # task_card <task.md text> <events text> <dir name> <where label> <abs dir or "">
@@ -113,8 +193,11 @@ render() {
       [ -n "$(fieldt depends_on <<<"$t")" ] && [ "$status" != waiting ] && printf '<div class="meta">after: %s</div>' "$(esc "$(fieldt depends_on <<<"$t")")"
       [ -n "$last" ] && printf '<div class="ev">%s · %s</div>' "$(esc "$last")" "$when"
       [ -n "$hint" ] && printf '<div class="hint">%s</div>' "$(esc "$hint")"
-      printf '<div class="links">%s%s%s%s%s</div></article>\n' "$(mdlink task "$loc" task.md)" "$(mdlink spec "$loc" spec.md)" "$(mdlink plan "$loc" plan.md)" "$(mdlink report "$loc" report.md)" \
-        "$([ -n "$pr" ] && printf '<a class="chip pr" href="%s">PR ↗</a>' "$(esc "$pr")")"
+      local a
+      printf '<div class="links">'
+      for a in task research spec plan plan-review progress review security-review report; do mdlink "$a" "$loc" "$a.md"; done
+      [ -n "$pr" ] && printf '<a class="chip pr" href="%s">PR ↗</a>' "$(esc "$pr")"
+      printf '</div></article>\n'
     } >> "$cards"
   }
 
@@ -147,6 +230,30 @@ render() {
   # ---- page
   cp .ai-workflow/bin/board-md.js "$files/board-md.js"
   doc_css > "$files/doc.css"
+  local group path page docs="" bar="" vloc vbr
+  while IFS=$'\t' read -r group path; do
+    local dir=$root; [[ "$path" == */* ]] && dir="$root/${path%/*}"
+    page=$(mdpage "$dir" "${path##*/}") || continue
+    local title; title=$(doc_title "$path")
+    docs+="$group"$'\t'"$path"$'\t'"$title"$'\t'"${page##*/}"$'\n'
+    # the bar shows the documents people open most; the rest are one click away in the sidebar
+    case "$path" in
+      docs/PRD.md|docs/architecture.md|docs/domain/glossary.md|docs/tasks/HISTORY.md|docs/decisions/README.md|README.md|AGENTS.md|.ai-workflow/README.md)
+        bar+="<a class=\"chip\" href=\"file://$(esc "$page")\">$(esc "$title")</a>" ;;
+    esac
+  done < <(doc_list)
+  # versions changed elsewhere (e.g. an architecture update waiting in a PR)
+  while IFS=$'\t' read -r path vloc vbr; do
+    page=$(mdpage "$vloc" "${path##*/}" "$path") || continue
+    docs+="$(doc_group "$path")"$'\t'"$path"$'\t'"$(doc_title "$path")"$'\t'"${page##*/}"$'\t'"$vbr"$'\n'
+    bar+="<a class=\"chip branch\" href=\"file://$(esc "$page")\">$(esc "$(doc_title "$path") · $vbr")</a>"
+  done < <(doc_variants)
+  { printf 'window.BOARD={root:%s,docs:' "$(jq -Rn --arg r "$root" '$r')"
+    printf '%s' "$docs" | jq -Rsc 'split("\n")|map(select(length>0)|split("\t")|{group:.[0],path:.[1],title:.[2],page:.[3],branch:.[4]})'
+    printf ',pages:'
+    jq -Rsc 'split("\n")|map(select(length>0)|split("\t")|{(.[0]):.[1]})|reverse|add // {}' "$files/pages.tsv"
+    printf '};\n'; } > "$files/nav.js"
+
   local refresh=""; [ -n "$watch" ] && refresh="<meta http-equiv=\"refresh\" content=\"$watch\">"
   local repo; repo=$(esc "$(basename "$root")")
   {
@@ -159,6 +266,7 @@ header{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px so
 h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:12px;flex:1 1 260px}
 .live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;animation:p 2s infinite}@keyframes p{50%{opacity:.3}}
 #q{font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);width:min(260px,100%)}
+.docbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 20px 0}.docbar b{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin-right:4px}.docbar .chip{font-size:13px;padding:4px 12px;border:1px solid var(--line);background:var(--card)}.docbar .chip:hover{background:var(--acc)}.docbar .branch{border-style:dashed;color:var(--warn)}
 .board{display:flex;gap:12px;padding:16px 20px 24px;overflow-x:auto;scroll-snap-type:x proximity;align-items:flex-start}
 .col{flex:1 1 220px;min-width:220px;background:var(--col);border-radius:12px;padding:10px;scroll-snap-align:start;min-height:80px}.col.none{flex:0 1 140px;min-width:140px}
 .col h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:2px 4px 10px;display:flex;align-items:center;gap:8px}
@@ -182,8 +290,9 @@ h1{font-size:17px;margin:0}.sub{color:var(--mut);font-size:12px;flex:1 1 260px}
 }
 </style></head><body>
 <header><h1>$repo</h1>
-<span class="sub">$([ -n "$watch" ] && echo "<span class=\"live\"></span>live · every ${watch}s" || echo "snapshot (--watch for live)") · read-only view of docs/backlog and docs/tasks across worktrees and branches · $(date '+%Y-%m-%d %H:%M:%S')</span>
+<span class="sub">$([ -n "$watch" ] && echo "<span class=\"live\"></span>live · every ${watch}s" || echo "snapshot (--watch for live)") · read-only view · tasks from all worktrees and branches, documents from this checkout, dashed ones changed on another branch · $(date '+%Y-%m-%d %H:%M:%S')</span>
 <input id="q" type="search" placeholder="Filter cards…" aria-label="Filter cards"></header>
+<div class="docbar"><b>Documents</b>$bar</div>
 <main class="board">
 EOF
     local c label sortflag
