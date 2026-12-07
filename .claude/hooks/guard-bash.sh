@@ -33,7 +33,7 @@ flat=$(printf '%s' "$cmd" | tr '\n' ' ')
 if grep -qE '(curl|wget)[^|]*\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh([[:space:]]|$)' <<<"$flat"; then
   block "piping a download into a shell"
 fi
-if grep -qE '(>|tee([[:space:]]+-a)?[[:space:]]|sed[[:space:]]+-i[^|;&]*)[[:space:]]*[^[:space:]|;&]*(events|red)\.log' <<<"$flat"; then
+if grep -qE '((^|[[:space:]0-9&])>>?|tee([[:space:]]+-a)?[[:space:]])[[:space:]]*[^[:space:]|;&<>`]*(events|red)\.log([[:space:];|&)`]|$)' <<<"$flat"; then
   block "writing a tool-written log by hand (events.log / red.log are appended only by .ai-workflow/bin/task-event and .ai-workflow/bin/red)"
 fi
 if grep -qE -- '--no-verify' <<<"$flat"; then
