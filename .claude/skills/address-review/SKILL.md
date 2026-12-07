@@ -54,7 +54,7 @@ For each `- [x]` item under "Proposed starter changes" in the PR body that is no
 Unticked items stay as they are.
 
 ## 5. Update the PR
-1. Update `report.md`: add a "Review round N" section listing what changed and the new verification and review results. Commit and push.
+1. Update `report.md`: add a "Review round N" section listing what changed and the new verification and review results. Commit the whole task folder, logs included (`git add <dir>`), and push.
 2. `gh pr edit <n> --body-file <dir>/report.md`
 3. Post **one** summary comment with `gh pr comment <n> --body-file -`: for each user comment, a short reference, then what was done (commit sha) or the answer.
 4. Report to the user in their language: what changed, anything disputed or needing their decision, and the PR link.

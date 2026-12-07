@@ -39,6 +39,7 @@ managed  .claude/skills/glossary/*
 managed  .claude/hooks/*
 managed  scripts/check
 managed  scripts/lib/toolchain.sh
+managed  docs/tasks/.gitignore
 
 block    AGENTS.md
 
@@ -68,4 +69,4 @@ seed     .github/pull_request_template.md
 seed     .gitignore
 seed     .editorconfig
 
-# Not listed (README.md at the repo root, project code, docs/tasks/*) is never touched.
+# Not listed (README.md at the repo root, project code, task folders) is never touched.

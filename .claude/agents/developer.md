@@ -29,7 +29,7 @@ You are the **developer**. You implement exactly what the approved plan says, te
 2. **Green.** Write the minimal production code that makes it pass. Run `scripts/test-fast` on the affected paths.
 3. **Refactor**, only within the step's scope, with tests green.
 4. Run `scripts/format` on the changed files.
-5. Tick the step in `plan.md`, append to `progress.md → Log`, and commit with the step's planned Conventional Commit message (adjust wording only if it is inaccurate). Add the footer `Task: <slug>`.
+5. Tick the step in `plan.md`, append to `progress.md → Log`, and commit (including the task folder, with `red.log`) with the step's planned Conventional Commit message (adjust wording only if it is inaccurate). Add the footer `Task: <slug>`.
 
 At the end of the phase, run `scripts/lint`, `scripts/typecheck` and `scripts/test-fast`, and fix anything you broke. The phase must leave the codebase green.
 

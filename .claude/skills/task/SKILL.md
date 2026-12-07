@@ -130,9 +130,9 @@ The task is `done` once its PR is open: the agents' work is finished, and the me
    - **proposed starter changes**: at most 3, only for gaps in the workflow itself (a starter rule, skill, agent, hook, template or tool) that caused a real problem in this task, each with its evidence and written in general terms (KB-12). "None" is a fine answer.
    - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
-3. Commit `report.md` and `task.md`: `docs(task): report for <slug>`.
+3. Commit the whole task folder, logs included: `git add <dir>`, message `docs(task): report for <slug>`.
 4. If main moved since verification (`git merge-base --is-ancestor <main ref> HEAD` fails after `git fetch`), go back to Stage 6. Then push: `git push -u origin <branch>`.
-5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, set `status: done` (with its status-history line), record `pr_opened`, and commit and push both.
+5. `gh pr create --base main --title "<type>(<scope>): <summary>" --body-file <dir>/report.md`. Store the PR URL in `task.md → pr:`, set `status: done` (with its status-history line), record `pr_opened`, then commit the task folder (`git add <dir>`) and push.
    - No remote, or `gh` is not authenticated: skip the PR, set `status: done` all the same, commit, and tell the user which branch is ready and what to run.
 
 ## Stage 9: Handoff (⛔ Checkpoint 2)

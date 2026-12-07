@@ -4,6 +4,13 @@ Versions of the starter itself. `/update` puts the entries between the installed
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 1.12.1 — 2026-12-07
+- **Task logs are committed (FLOW-6, TEST-4, #14).** The seed `.gitignore` has `*.log`, which also ignored every task's `events.log` and `red.log`. They stayed on one machine and were lost with their worktree.
+  - **New `docs/tasks/.gitignore`** (starter-managed) re-includes both logs, so existing projects get the fix from `/update`.
+  - **`healthcheck` fails** when git still ignores a task log, for example when the project ignores all of `docs/`.
+  - **`/task`, `/address-review` and the developer** now commit the whole task folder, so the last events are not left behind.
+  - **Old logs:** those in the folder where you run `/update` go into its PR. Other worktrees keep ignoring theirs until main is merged into them; then commit them before removing the worktree. Logs of already removed worktrees are lost.
+
 ## 1.12.0 — 2026-12-07
 - **Two tiers for tasks (FLOW-3).** `/task` chooses `tier: small` or `tier: standard` at intake, and records it in `task.md` and in the `started` event.
   - **small** (for one module, no new or changed contract, no new dependency, no migration, no SEC-1 trigger, no `depends_on`/`consumes`, at most 3 ACs): research and plan review are skipped; the architect writes one short spec and plan. Checkpoint 1, verification, code review, security review when triggered, and the PR are unchanged.
