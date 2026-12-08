@@ -7,7 +7,7 @@
 #
 #   <test-path>  the test file(s) of this AC; one of them must carry the tag [<slug>:AC-n]
 #   --stub       a non-test file the test needs to load (an empty function, an empty route);
-#                its size is recorded so the code-reviewer can check it is only a stub
+#                its size is recorded so the tech-lead can check it is only a stub
 #   --no-red     the test cannot fail first (say why); recorded as an exception for the report
 #
 # Refuses when files other than the tests, the stubs and the task folder have changed (the

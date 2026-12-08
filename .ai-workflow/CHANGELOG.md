@@ -1,8 +1,21 @@
 # ai-workflow changelog
 
-Versions of the starter itself. `/update` puts the entries between the installed and the new version in its PR body.
+Versions of the starter itself. `/workflow-update` puts the entries between the installed and the new version in its PR body.
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
+
+## 2.0.0 — 2026-12-08
+- **The workflow runs on opencode 2 only** ([ADR-0005](decisions/0005-opencode-only.md)). `.claude/` is replaced by `opencode.json` and `.opencode/`.
+- **New agent names:** researcher → `technical-analyst`, architect → `solution-architect`, plan-reviewer → `principal-engineer`, developer → `software-engineer`, code-reviewer → `tech-lead`, security-reviewer → `security-engineer`. The main session is `delivery-lead`.
+- **Models:** `openrouter/deepseek/deepseek-v4.1-flash-1017` for delivery-lead, technical-analyst and software-engineer; `claude-agent/sonnet` for the other four.
+- **Renamed commands:** `/status` → `/task-status`, `/update` → `/workflow-update` (opencode uses both names).
+- **Hooks → plugin.** Same blocks as before, plus a bare `env` command. `/task` and `/resume` are still refused as you type them (the plugin registers them, from `.opencode/procedures/`). `new-task` is refused while preflight fails, and so is a status change to planning or implementing while dependencies are unmet.
+- **Implementation needs your approval, checked in code** (AUTO-1): `task-status <task> implementing` is refused without an `approved` event newer than the last `plan_ready`.
+- **New `.ai-workflow/bin/sec-check`** decides the path-based security-review triggers (SEC-1). List project paths in §12 as ``- Security-sensitive paths: `a/**` ``.
+- **ROLE-1 matches the commands:** it names the bookkeeping the delivery lead writes. Its edits outside the knowledge base ask you first (`/bootstrap` will ask for each file it writes).
+- **Permissions:** opencode allows what no rule denies or asks about, so unlisted shell commands no longer prompt.
+- **Metrics** count runs on Claude instead of opus runs. Earlier tasks recorded the old role names and show 0.
+- **Updating a 1.x project:** run `.ai-workflow/bin/update` in a terminal. It deletes the old `.claude/` agents, skills and hooks. Delete `.claude/settings.json` (and `settings.local.json`) yourself.
 
 ## 1.14.0 — 2026-12-07
 - **Read project documents on `/board`.** A Documents bar opens the PRD, architecture, glossary, task history, ADRs and READMEs as formatted pages, including versions changed in other worktrees and branches. Every page has a sidebar with all documents and a table of contents, and relative links between files open formatted pages too.

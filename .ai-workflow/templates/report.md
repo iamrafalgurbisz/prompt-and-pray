@@ -51,7 +51,7 @@ None
 None
 
 ## Proposed starter changes
-<!-- Gaps in the ai-workflow starter itself (a rule, skill, agent, hook, template or tool), never patched here (SAFE-4).
+<!-- Gaps in the ai-workflow starter itself (a rule, command, agent, plugin, template or tool), never patched here (SAFE-4).
      Tick to approve; /address-review files ticked items as suggestions on the starter repository (KB-12).
      Describe the problem in general terms with evidence: no project code, data or secrets. "None" otherwise. -->
 None

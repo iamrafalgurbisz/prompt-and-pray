@@ -21,7 +21,8 @@ sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 
 # ------------------------------------------------------------------------------------------
 section "Tools"
 command -v git >/dev/null && out PASS GIT-1 "git installed" || out FAIL GIT-1 "git is not installed"
-command -v jq  >/dev/null && out PASS SAFE-1 "jq installed (needed by safety hooks)" || out FAIL SAFE-1 "jq is not installed: safety hooks block all tool use without it"
+command -v jq  >/dev/null && out PASS SAFE-4 "jq installed (needed by /workflow-update)" || out FAIL SAFE-4 "jq is not installed: /workflow-update needs it"
+command -v opencode >/dev/null && out PASS ROLE-1 "opencode installed" || out WARN ROLE-1 "opencode is not on PATH"
 if command -v gh >/dev/null; then
   gh auth status >/dev/null 2>&1 && out PASS GIT-6 "gh installed and authenticated" || out WARN GIT-6 "gh is not authenticated: PRs cannot be opened (gh auth login)"
 else out WARN GIT-6 "gh is not installed: PRs cannot be opened"; fi
@@ -37,8 +38,8 @@ if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 else
   out FAIL GIT-1 "not a git repository"
 fi
-if grep -qE '^\.env$' .gitignore 2>/dev/null && grep -q 'settings.local.json' .gitignore 2>/dev/null; then out PASS SAFE-1 ".gitignore covers .env and personal Claude settings"
-else out WARN SAFE-1 ".gitignore should contain .env and .claude/settings.local.json"; fi
+if grep -qE '^\.env$' .gitignore 2>/dev/null; then out PASS SAFE-1 ".gitignore covers .env"
+else out WARN SAFE-1 ".gitignore should contain .env"; fi
 # Probe paths, so this works before any task exists; --no-index so tracked files do not hide a rule.
 ignored=""
 for p in docs/tasks/{,archive/}probe/{events,red}.log; do
@@ -50,7 +51,7 @@ else out FAIL FLOW-6 "git ignores task logs, so events and red evidence are neve
 # ------------------------------------------------------------------------------------------
 section "Starter installation"
 for f in .ai-workflow/manifest .ai-workflow/VERSION; do
-  [ -f "$f" ] && out PASS SAFE-4 "$f present" || out FAIL SAFE-4 "$f missing: run /update"
+  [ -f "$f" ] && out PASS SAFE-4 "$f present" || out FAIL SAFE-4 "$f missing: run /workflow-update"
 done
 if $upstream; then
   out PASS SAFE-4 "upstream starter repository (IS_UPSTREAM): lock and checksum checks skipped"
@@ -58,7 +59,7 @@ else
   if [ -f .ai-workflow/lock ]; then
     out PASS SAFE-4 "linked to upstream: $(sed -n 's/^url=//p' .ai-workflow/lock) @ $(sed -n 's/^version=//p' .ai-workflow/lock)"
   else
-    out WARN SAFE-4 "no .ai-workflow/lock (installed by copying): run /update <starter-url> once"
+    out WARN SAFE-4 "no .ai-workflow/lock (installed by copying): run /workflow-update <starter-url> once"
   fi
   if [ -f .ai-workflow/checksums ]; then
     modified=(); missing=()
@@ -67,10 +68,10 @@ else
       if [ ! -f "$path" ]; then missing+=("$path")
       elif [ "$(sha "$path" | cut -d' ' -f1)" != "$sum" ]; then modified+=("$path"); fi
     done < .ai-workflow/checksums
-    [ ${#missing[@]} -eq 0 ] && out PASS SAFE-4 "all starter-managed files present" || out FAIL SAFE-4 "starter-managed files missing: ${missing[*]} (run /update)"
-    [ ${#modified[@]} -eq 0 ] && out PASS SAFE-4 "starter-managed files unmodified" || out FAIL SAFE-4 "starter-managed files edited locally: ${modified[*]} (they are read-only; /update restores them, move project needs to §13)"
+    [ ${#missing[@]} -eq 0 ] && out PASS SAFE-4 "all starter-managed files present" || out FAIL SAFE-4 "starter-managed files missing: ${missing[*]} (run /workflow-update)"
+    [ ${#modified[@]} -eq 0 ] && out PASS SAFE-4 "starter-managed files unmodified" || out FAIL SAFE-4 "starter-managed files edited locally: ${modified[*]} (they are read-only; /workflow-update restores them, move project needs to §13)"
   else
-    out WARN SAFE-4 "no .ai-workflow/checksums: cannot detect local edits to starter files (run /update)"
+    out WARN SAFE-4 "no .ai-workflow/checksums: cannot detect local edits to starter files (run /workflow-update)"
   fi
 fi
 
@@ -83,7 +84,7 @@ else
   lb=$(grep -n 'AI-WORKFLOW:BEGIN' AGENTS.md | head -1 | cut -d: -f1)
   le=$(grep -n 'AI-WORKFLOW:END' AGENTS.md | tail -1 | cut -d: -f1)
   if [ "$nb" -ge 1 ] && [ "$ne" -ge 1 ] && [ "${lb:-0}" -lt "${le:-0}" ]; then out PASS SAFE-4 "AI-WORKFLOW block markers present"
-  else out FAIL SAFE-4 "AI-WORKFLOW:BEGIN/END markers missing or out of order (run /update to restore)"; fi
+  else out FAIL SAFE-4 "AI-WORKFLOW:BEGIN/END markers missing or out of order (run /workflow-update to restore)"; fi
   tail -n +"${le:-1}" AGENTS.md | grep -q '^## 12\. Stack & commands' && tail -n +"${le:-1}" AGENTS.md | grep -q '^## 13\. Project rules' \
     && out PASS CMD-3 "§12 and §13 present below the block" || out FAIL CMD-3 "§12 Stack & commands and/or §13 Project rules missing below the AI-WORKFLOW block"
 
@@ -96,16 +97,16 @@ else
   dangling=()
   while IFS=: read -r file id; do
     grep -qx "$id" <<<"$ids" || dangling+=("$id in $file")
-  done < <(grep -roE "$refre" .claude .ai-workflow/templates .ai-workflow/bin .ai-workflow/README.md AGENTS.md 2>/dev/null | sort -u)
-  [ ${#dangling[@]} -eq 0 ] && out PASS ROLE-3 "every rule ID referenced by agents/skills/templates/tools exists" \
+  done < <(grep -roE "$refre" .opencode .ai-workflow/templates .ai-workflow/bin .ai-workflow/README.md AGENTS.md 2>/dev/null | sort -u)
+  [ ${#dangling[@]} -eq 0 ] && out PASS ROLE-3 "every rule ID referenced by agents/commands/templates/tools exists" \
     || out FAIL ROLE-3 "references to undefined rules: ${dangling[*]}"
 
   noimpl=()
-  for f in .claude/agents/*.md .claude/skills/*/SKILL.md; do
+  for f in .opencode/agents/*.md .opencode/commands/*.md .opencode/procedures/*.md; do
     [ -f "$f" ] || continue
     grep -q 'Implements AGENTS.md rules' "$f" || noimpl+=("$f")
   done
-  [ ${#noimpl[@]} -eq 0 ] && out PASS ROLE-3 "every agent and skill declares the rules it implements" \
+  [ ${#noimpl[@]} -eq 0 ] && out PASS ROLE-3 "every agent and command declares the rules it implements" \
     || out WARN ROLE-3 "no 'Implements AGENTS.md rules' line (fine for project-owned files): ${noimpl[*]}"
 
   badov=()
@@ -139,68 +140,71 @@ for s in format lint typecheck test-fast test build check; do
     $upstream && out PASS CMD-3 "$f stub (correct for the starter)" || out WARN CMD-3 "$f not configured (run /bootstrap)"
   else out PASS CMD-3 "$f ready"; fi
 done
-[ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /update)"
-for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary red suggest sync update; do
-  [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /update)"
+[ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /workflow-update)"
+for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary red suggest sync update session-context sec-check; do
+  [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /workflow-update)"
 done
 out PASS CMD-4 "agent tooling checked"
 
 # ------------------------------------------------------------------------------------------
-section "Claude Code configuration"
-S=.claude/settings.json
+section "opencode configuration"
+S=opencode.json
 if ! jq -e . "$S" >/dev/null 2>&1; then
   out FAIL SAFE-1 "$S missing or invalid JSON"
 else
   out PASS SAFE-1 "$S valid"
-  hook_ok() {  # hook_ok <event> <script> [matcher-regex]
-    jq -e --arg e "$1" --arg s "$2" --arg m "${3:-}" '
-      (.hooks[$e] // []) | any(.[]; ((.matcher // "") | test($m)) and any(.hooks[]?; (.command // "") | contains($s)))' "$S" >/dev/null
+  rule() {  # rule <action> <resource> <effect>: the last rule for that action and resource wins
+    jq -e --arg a "$1" --arg r "$2" --arg e "$3" '[ .permissions[]? | select(.action == $a and .resource == $r) ] | last | .effect == $e' "$S" >/dev/null
   }
-  check_hook() {  # <rule> <event> <script> <matcher-regex> <label>
-    if ! hook_ok "$2" "$3" "$4"; then out FAIL "$1" "hook not registered: $5 ($2 → $3)"
-    elif [ ! -x ".claude/hooks/$3" ]; then out FAIL "$1" "hook script missing or not executable: .claude/hooks/$3"
-    else out PASS "$1" "hook active: $5"; fi
-  }
-  check_hook SAFE-1 PreToolUse guard-bash.sh 'Bash' "bash guard"
-  check_hook SAFE-1 PreToolUse guard-files.sh 'Edit' "file guard"
-  check_hook CMD-1 PostToolUse post-edit-format.sh 'Edit' "format after edit"
-  check_hook FLOW-2 UserPromptSubmit task-gate.sh '' "/task gate"
-  check_hook ROLE-1 SessionStart session-start.sh '' "session context"
-  for r in 'Edit(./docs/PRD.md)' 'Edit(./.claude/settings.json)' 'Edit(./.claude/hooks/**)'; do
-    jq -e --arg r "$r" '(.permissions.ask // []) | index($r)' "$S" >/dev/null && out PASS SAFE-3 "ask rule: $r" || out FAIL SAFE-3 "ask rule missing: $r"
+  for r in docs/PRD.md opencode.json '.opencode/plugins/*' '.opencode/lib/*'; do
+    rule edit "$r" ask && out PASS SAFE-3 "ask rule: edit $r" || out FAIL SAFE-3 "ask rule missing: edit $r"
   done
-  jq -e '(.permissions.deny // []) | any(.[]; startswith("Bash(gh pr merge"))' "$S" >/dev/null && out PASS GIT-5 "deny rule: gh pr merge" || out WARN GIT-5 "deny rule for 'gh pr merge' missing (guard hook still blocks it)"
+  rule shell 'gh pr merge *' deny && out PASS GIT-5 "deny rule: gh pr merge" || out WARN GIT-5 "deny rule for 'gh pr merge' missing (the guard plugin still blocks it)"
+  [ "$(jq -r '.default_agent // empty' "$S")" = delivery-lead ] && out PASS ROLE-1 "default agent: delivery-lead" || out WARN ROLE-1 "default_agent is not delivery-lead"
 fi
 
-# Hook smoke tests (synthetic inputs, nothing is executed)
-if command -v jq >/dev/null && [ -x .claude/hooks/guard-bash.sh ]; then
-  hb() { jq -nc --arg c "$1" --arg d "$root" '{tool_input:{command:$c},cwd:$d}' | CLAUDE_PROJECT_DIR="$root" .claude/hooks/guard-bash.sh >/dev/null 2>&1; echo $?; }
+for f in .opencode/plugins/ai-workflow.js .opencode/lib/guard.mjs; do
+  [ -f "$f" ] && out PASS SAFE-1 "$f present" || out FAIL SAFE-1 "$f missing: guards and gates are off (run /workflow-update)"
+done
+
+# A plugin that fails to load turns every guard off without any other sign, so ask opencode itself.
+if command -v opencode >/dev/null; then
+  state=$(timeout 60 opencode api get "/api/plugin?location%5Bdirectory%5D=${root// /%20}" 2>/dev/null \
+    | jq -r '[ .data[]? | select(.id == "ai-workflow" or ((.source.path? // "") | endswith("/ai-workflow.js"))) | .state.status ] | first // "not loaded"' 2>/dev/null)
+  case "$state" in
+    active) out PASS SAFE-1 "opencode loaded the ai-workflow plugin" ;;
+    '') out WARN SAFE-1 "could not ask opencode whether the plugin loaded" ;;
+    *) out FAIL SAFE-1 "ai-workflow plugin is $state: guards and gates are OFF (see ~/.local/share/opencode/log, then 'opencode reload')" ;;
+  esac
+fi
+
+# Guard smoke tests (the strings are only checked, nothing is executed)
+if command -v node >/dev/null && [ -f .opencode/lib/guard.mjs ]; then
+  g() { node .opencode/lib/guard.mjs "$1" "$2" >/dev/null 2>&1; echo $?; }
   fp='git push --for''ce origin x'   # split so this file never contains the literal pattern
-  [ "$(hb "$fp")" = 2 ] && [ "$(hb 'git status')" = 0 ] && [ "$(hb 'cat .env')" = 2 ] \
-    && out PASS SAFE-1 "guard-bash smoke test (blocks force push and .env, allows git status)" || out FAIL SAFE-1 "guard-bash smoke test failed"
-fi
-if command -v jq >/dev/null && [ -x .claude/hooks/guard-files.sh ]; then
-  hf() { jq -nc --arg t "$1" --arg p "$2" '{tool_name:$t,tool_input:{file_path:$p}}' | CLAUDE_PROJECT_DIR="$root" .claude/hooks/guard-files.sh >/dev/null 2>&1; echo $?; }
-  [ "$(hf Read "$root/.env")" = 2 ] && [ "$(hf Edit "$root/src/x.ts")" = 0 ] \
-    && out PASS SAFE-1 "guard-files smoke test (blocks .env, allows source edits)" || out FAIL SAFE-1 "guard-files smoke test failed"
+  [ "$(g shell "$fp")" = 2 ] && [ "$(g shell 'git status')" = 0 ] && [ "$(g shell 'cat .env')" = 2 ] \
+    && out PASS SAFE-1 "shell guard smoke test (blocks force push and .env, allows git status)" || out FAIL SAFE-1 "shell guard smoke test failed"
+  [ "$(g read .env)" = 2 ] && [ "$(g edit src/x.ts)" = 0 ] \
+    && out PASS SAFE-1 "file guard smoke test (blocks .env, allows source edits)" || out FAIL SAFE-1 "file guard smoke test failed"
   if ! $upstream; then
-    [ "$(hf Edit "$root/.claude/agents/developer.md")" = 2 ] && out PASS SAFE-4 "guard-files blocks edits to starter-managed files" || out FAIL SAFE-4 "guard-files does not protect starter-managed files"
+    [ "$(g edit .opencode/agents/software-engineer.md)" = 2 ] && out PASS SAFE-4 "file guard protects starter-managed files" || out FAIL SAFE-4 "file guard does not protect starter-managed files"
   fi
-fi
-if command -v jq >/dev/null && [ -x .claude/hooks/task-gate.sh ]; then
-  tg() { jq -nc --arg p "$1" '{prompt:$p}' | CLAUDE_PROJECT_DIR="$root" .claude/hooks/task-gate.sh >/dev/null 2>&1; echo $?; }
-  [ "$(tg 'hello')" = 0 ] && out PASS FLOW-2 "task-gate lets ordinary prompts through" || out FAIL FLOW-2 "task-gate blocks ordinary prompts"
+else
+  out WARN SAFE-1 "node is not installed: guard smoke tests skipped"
 fi
 
-for a in researcher architect plan-reviewer developer code-reviewer security-reviewer; do
-  f=.claude/agents/$a.md
-  [ -f "$f" ] && grep -q "^name: $a$" "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
+for a in delivery-lead technical-analyst solution-architect principal-engineer software-engineer tech-lead security-engineer; do
+  f=.opencode/agents/$a.md
+  [ -f "$f" ] && grep -q '^mode: ' "$f" && grep -q '^model: ' "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
 done
 out PASS ROLE-2 "agents checked"
-for k in task approve resume status address-review bootstrap cleanup adr update healthcheck metrics backlog board glossary; do
-  [ -f ".claude/skills/$k/SKILL.md" ] || out FAIL ROLE-1 "skill missing: /$k"
+for k in approve task-status address-review bootstrap cleanup adr workflow-update healthcheck metrics backlog board glossary; do
+  [ -f ".opencode/commands/$k.md" ] || out FAIL ROLE-1 "command missing: /$k"
 done
-out PASS ROLE-1 "skills checked"
+for k in task resume; do
+  [ -f ".opencode/procedures/$k.md" ] || out FAIL ROLE-1 "procedure missing: /$k"
+done
+out PASS ROLE-1 "commands checked"
 
 # ------------------------------------------------------------------------------------------
 section "Knowledge base & tasks"
@@ -231,7 +235,7 @@ for t in docs/tasks/*/task.md; do
   [ "$st" = blocked ] && blocked+=("$(basename "$(dirname "$t")")")
 done
 [ ${#bad[@]} -eq 0 ] && out PASS FLOW-5 "task statuses valid" || out FAIL FLOW-5 "invalid task status: ${bad[*]}"
-[ -f .ai-workflow/bin/lib-tasks.sh ] || out FAIL CMD-4 ".ai-workflow/bin/lib-tasks.sh missing (run /update)"
+[ -f .ai-workflow/bin/lib-tasks.sh ] || out FAIL CMD-4 ".ai-workflow/bin/lib-tasks.sh missing (run /workflow-update)"
 [ ${#blocked[@]} -eq 0 ] || out WARN AUTO-5 "blocked tasks waiting for a decision: ${blocked[*]} (/resume <slug>)"
 if [ -x .ai-workflow/bin/cleanup-check ]; then
   c=$(.ai-workflow/bin/cleanup-check)

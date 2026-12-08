@@ -50,7 +50,7 @@ None
 Justified exceptions (> 1 test per AC): none
 
 ## Implementation phases
-<!-- One fresh developer per phase. Every phase leaves the codebase green. ≤ 5 steps per phase, one commit per step.
+<!-- One fresh software engineer per phase. Every phase leaves the codebase green. ≤ 5 steps per phase, one commit per step.
      A behavior step starts by writing its AC test and recording it failing with .ai-workflow/bin/red, before any implementation (TEST-4). -->
 
 ### Phase 1: <name>

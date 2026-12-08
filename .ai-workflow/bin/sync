@@ -140,17 +140,14 @@ while IFS=$'\t' read -r meta path; do
       if [ -n "$old" ] && up cat-file -e "$old:$path" 2>/dev/null; then up show "$old:$path" > "$tmp/old.json"; oldj="$tmp/old.json"; fi
       jq -n --slurpfile o "$oldj" --slurpfile n "$newf" --slurpfile l "$loc" '
         ($o[0]) as $o | ($n[0]) as $n | ($l[0]) as $l |
-        def minus(a; b): [ (a // [])[] as $x | select(((b // []) | any(.[]; . == $x)) | not) | $x ];
+        def list: if type == "array" then . else [] end;
+        def minus(a; b): [ (a | list)[] as $x | select(((b | list) | any(.[]; . == $x)) | not) | $x ];
         def dedupe: reduce .[] as $x ([]; if any(.[]; . == $x) then . else . + [$x] end);
+        # Starter rules first, then rules the project added: the last matching rule wins in opencode.
         ($l * $n)
-        | .permissions = (($l.permissions // {}) * ($n.permissions // {}))
-        | reduce ("allow","ask","deny","additionalDirectories") as $k (.;
-            if ($n.permissions[$k] != null) or ($l.permissions[$k] != null) then
-              .permissions[$k] = ((($n.permissions[$k] // []) + minus($l.permissions[$k]; $o.permissions[$k])) | dedupe)
-            else . end)
-        | .hooks = (reduce ((($n.hooks // {}) + ($l.hooks // {})) | keys[]) as $e ({};
-            .[$e] = ((($n.hooks[$e] // []) + minus($l.hooks[$e]; $o.hooks[$e])) | dedupe)))
-        | if (.hooks | length) == 0 then del(.hooks) else . end' > "$tmp/out.json"
+        | if ($n.permissions != null) or ($l.permissions != null) then
+            .permissions = ((($n.permissions | list) + minus($l.permissions; $o.permissions)) | dedupe)
+          else . end' > "$tmp/out.json"
       if ! jq -S . "$loc" | cmp -s - <(jq -S . "$tmp/out.json"); then
         put "$tmp/out.json" "$loc" "$mode"; say "UPDATED" "$path (starter entries set, project entries kept)"
       fi

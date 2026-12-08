@@ -1,8 +1,8 @@
-# ai-workflow manifest: which files belong to the starter and how /update treats them.
-# Read from the UPSTREAM version on every /update. Format: <kind> <glob>   (* matches across "/")
+# ai-workflow manifest: which files belong to the starter and how /workflow-update treats them.
+# Read from the UPSTREAM version on every /workflow-update. Format: <kind> <glob>   (* matches across "/")
 #
 #   managed  starter-owned file: always overwritten on update (local edits are discarded).
-#            Read-only in projects (enforced by .claude/hooks/guard-files.sh).
+#            Read-only in projects (enforced by .opencode/plugins/ai-workflow.js).
 #   block    only the part between "AI-WORKFLOW:BEGIN" and "AI-WORKFLOW:END" markers is overwritten;
 #            everything outside the markers belongs to the project.
 #   json     JSON settings: upstream keys/entries updated, project-added entries kept.
@@ -16,34 +16,36 @@ exclude  .ai-workflow/IS_UPSTREAM
 exclude  .ai-workflow/checksums
 
 managed  .ai-workflow/*
-managed  .claude/agents/researcher.md
-managed  .claude/agents/architect.md
-managed  .claude/agents/plan-reviewer.md
-managed  .claude/agents/developer.md
-managed  .claude/agents/code-reviewer.md
-managed  .claude/agents/security-reviewer.md
-managed  .claude/skills/task/*
-managed  .claude/skills/approve/*
-managed  .claude/skills/resume/*
-managed  .claude/skills/status/*
-managed  .claude/skills/address-review/*
-managed  .claude/skills/bootstrap/*
-managed  .claude/skills/cleanup/*
-managed  .claude/skills/adr/*
-managed  .claude/skills/update/*
-managed  .claude/skills/healthcheck/*
-managed  .claude/skills/metrics/*
-managed  .claude/skills/backlog/*
-managed  .claude/skills/board/*
-managed  .claude/skills/glossary/*
-managed  .claude/hooks/*
+managed  .opencode/agents/delivery-lead.md
+managed  .opencode/agents/technical-analyst.md
+managed  .opencode/agents/solution-architect.md
+managed  .opencode/agents/principal-engineer.md
+managed  .opencode/agents/software-engineer.md
+managed  .opencode/agents/tech-lead.md
+managed  .opencode/agents/security-engineer.md
+managed  .opencode/procedures/task.md
+managed  .opencode/commands/approve.md
+managed  .opencode/procedures/resume.md
+managed  .opencode/commands/task-status.md
+managed  .opencode/commands/address-review.md
+managed  .opencode/commands/bootstrap.md
+managed  .opencode/commands/cleanup.md
+managed  .opencode/commands/adr.md
+managed  .opencode/commands/workflow-update.md
+managed  .opencode/commands/healthcheck.md
+managed  .opencode/commands/metrics.md
+managed  .opencode/commands/backlog.md
+managed  .opencode/commands/board.md
+managed  .opencode/commands/glossary.md
+managed  .opencode/plugins/ai-workflow.js
+managed  .opencode/lib/guard.mjs
 managed  scripts/check
 managed  scripts/lib/toolchain.sh
 managed  docs/tasks/.gitignore
 
 block    AGENTS.md
 
-json     .claude/settings.json
+json     opencode.json
 
 seed     scripts/format
 seed     scripts/lint

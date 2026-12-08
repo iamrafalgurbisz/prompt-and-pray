@@ -1,4 +1,4 @@
-# Sourced by every scripts/* command and by the session-start hook (AGENTS.md CMD-5).
+# Sourced by every scripts/* command and by the opencode plugin (AGENTS.md CMD-5).
 # Agents and CI run non-interactive shells that never read ~/.bashrc, so version managers
 # set up there (nvm, fnm, …) are missing and tools such as node or pnpm are not on PATH.
 # This puts them back. Starter-managed: project-specific setup belongs in the scripts themselves.

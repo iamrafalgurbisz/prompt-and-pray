@@ -9,7 +9,7 @@
 #   4. red evidence (TEST-4): every AC has an entry in <task-dir>/red.log, written by .ai-workflow/bin/red
 #      before the implementation existed. A task whose `created:` has a time (1.13.0+) must have a red.log;
 #      older ones without a red.log are not checked.
-# Tags are searched outside docs/, .claude/, AGENTS.md, README.md (git-tracked + untracked files, respecting .gitignore).
+# Tags are searched outside docs/, .opencode/, AGENTS.md, README.md (git-tracked + untracked files, respecting .gitignore).
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -35,9 +35,9 @@ fi
 # Search tags in project files outside docs/
 search() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    git grep -nE --untracked -e "$1" -- . ':(exclude)docs/**' ':(exclude).claude/**' ':(exclude)AGENTS.md' ':(exclude)README.md' 2>/dev/null
+    git grep -nE --untracked -e "$1" -- . ':(exclude)docs/**' ':(exclude).opencode/**' ':(exclude)AGENTS.md' ':(exclude)README.md' 2>/dev/null
   else
-    grep -rnE --exclude-dir=.git --exclude-dir=docs --exclude-dir=.claude --exclude-dir=node_modules --exclude=AGENTS.md --exclude=README.md -e "$1" . 2>/dev/null
+    grep -rnE --exclude-dir=.git --exclude-dir=docs --exclude-dir=.opencode --exclude-dir=node_modules --exclude=AGENTS.md --exclude=README.md -e "$1" . 2>/dev/null
   fi
 }
 tags=$(search "\[$slug:AC-[0-9]+\]")

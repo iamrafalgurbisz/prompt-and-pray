@@ -1,0 +1,227 @@
+// ai-workflow plugin: enforces the rules that carry a ⚙ tag in AGENTS.md.
+//   guards         shell and file tools (SAFE-1, SAFE-4, GIT-1, GIT-4, GIT-5, FLOW-6, TEST-4)
+//   gates          /task and /resume are refused as you type them (FLOW-2, FLOW-10); the same
+//                  checks run again when a task is created or changes status; implementing
+//                  needs a recorded approval of the latest plan (AUTO-1)
+//   format         scripts/format after an edit (CMD-1)
+//   toolchain      PATH for non-interactive shells (CMD-5)
+//   session        workflow context for the delivery lead (ROLE-1)
+import { execFile, execFileSync } from "node:child_process"
+import { existsSync, readdirSync, readFileSync } from "node:fs"
+import path from "node:path"
+import { checkFile, checkShell, patchPaths } from "../lib/guard.mjs"
+
+const SUBAGENTS = new Set(["technical-analyst", "solution-architect", "principal-engineer",
+  "software-engineer", "tech-lead", "security-engineer"])
+
+function run(file, args, cwd, timeout = 30_000) {
+  return new Promise((resolve) => {
+    execFile(file, args, { cwd, timeout, encoding: "utf8" }, (error, stdout, stderr) =>
+      resolve({ ok: !error, output: `${stdout}${stderr}`.trim() }))
+  })
+}
+
+function block(reason, target) {
+  throw new Error(`BLOCKED by ai-workflow: ${reason}${target ? ` (${target})` : ""}. ` +
+    "Rule: AGENTS.md. Do not try to bypass this; change the approach or report to the user.")
+}
+
+async function checkGates(command, root) {
+  const bin = path.join(root, ".ai-workflow/bin")
+
+  if (/\.ai-workflow\/bin\/new-task\b/.test(command)) await requireReady(root)
+
+  const status = command.match(/\.ai-workflow\/bin\/task-status\s+(\S+)\s+["']?(planning|implementing)\b/)
+  if (status) {
+    const target = status[1].replace(/^["']|["']$/g, "")
+    // Fail closed: a gate that cannot tell which task this is must not let it through.
+    if (target.includes("$")) block("task-status: write the task folder or slug literally, not as a variable")
+    if (status[2] === "implementing") requireApproval(target, root)
+    const stage = status[2] === "planning" ? "plan" : "implement"
+    const r = await run(path.join(bin, "deps"), [target, "--stage", stage], root, 60_000)
+    if (!r.ok) block(`FLOW-10: the task's dependencies are not satisfied; set status waiting instead.\n${r.output}`)
+  }
+}
+
+// The user's approval (AUTO-1) must be recorded, and be newer than the last plan presented to them.
+function requireApproval(target, root) {
+  const direct = path.resolve(root, target)
+  const dir = existsSync(path.join(direct, "task.md"))
+    ? direct
+    : tasks(root).find((t) => t.slug === target)?.dir
+  if (!dir) block(`AUTO-1: no task found for '${target}'`)
+  const log = path.join(dir, "events.log")
+  const events = existsSync(log) ? readFileSync(log, "utf8").split("\n") : []
+  const last = (name) => events.findLastIndex((line) => line.split(/\s+/).includes(name))
+  if (last("approved") === -1 || last("approved") < last("plan_ready"))
+    block("AUTO-1: the user has not approved this plan. Present checkpoint 1 and wait; record `approved` only after they approve")
+}
+
+// Front-matter value in a task.md (first word, without the trailing comment).
+const field = (text, name) => text.match(new RegExp(`^${name}:[ \\t]*([^\\s#]+)`, "m"))?.[1] ?? ""
+
+function tasks(root) {
+  const dir = path.join(root, "docs/tasks")
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .map((name) => path.join(dir, name))
+    .filter((task) => existsSync(path.join(task, "task.md")))
+    .map((task) => {
+      const text = readFileSync(path.join(task, "task.md"), "utf8")
+      return { dir: task, slug: field(text, "slug"), status: field(text, "status"), branch: field(text, "branch") }
+    })
+}
+
+const currentBranch = async (root) => (await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], root)).output
+
+// Checks that run when the user types the command, before anything reaches a model.
+// A gate throws to refuse the command, or returns a note for the delivery lead.
+const GATES = {
+  async task(args, root) {
+    const bin = path.join(root, ".ai-workflow/bin")
+    await requireReady(root)
+    if (/^B-\d+$/.test(args)) {
+      const r = await run(path.join(bin, "deps"), [args, "--stage", "plan", "--no-fetch"], root)
+      if (!r.ok) block(`FLOW-10: ${args} depends on work that has no approved plan yet.\n${r.output}`)
+    }
+    const branch = await currentBranch(root)
+    const busy = !["main", "master"].includes(branch) && tasks(root).find((t) => t.branch === branch && t.status !== "done")
+    return busy
+      ? `NOTE (GIT-2): this folder is busy with task '${busy.slug}' (status: ${busy.status}) on branch ${branch}. Run the new task in its own worktree (/task Stage 0, step 3).`
+      : ""
+  },
+
+  async resume(args, root) {
+    const branch = await currentBranch(root)
+    for (const t of tasks(root)) {
+      if (t.status !== "waiting" || !(args ? t.slug === args : t.branch === branch)) continue
+      const r = await run(path.join(root, ".ai-workflow/bin/deps"), [t.dir], root, 60_000)
+      if (!r.ok) block(`FLOW-10: task '${t.slug}' is still waiting.\n${r.output}`)
+    }
+    return ""
+  },
+}
+
+async function requireReady(root) {
+  if (existsSync(path.join(root, ".ai-workflow/IS_UPSTREAM")))
+    block("FLOW-2: this is the ai-workflow starter repository; /task is for projects that use the starter")
+  const r = await run(path.join(root, ".ai-workflow/bin/preflight"), [], root)
+  if (!r.ok) block(`FLOW-2: /task needs a complete PRD and a configured stack. Run /bootstrap first.\n${r.output}`)
+}
+
+// /task and /resume are registered here instead of in .opencode/commands/, so their gate can refuse them.
+async function registerGatedCommands(ctx, root) {
+  const procedures = Object.keys(GATES)
+    .map((name) => ({ name, file: path.join(root, `.opencode/procedures/${name}.md`) }))
+    .filter(({ file }) => existsSync(file))
+    .map(({ name, file }) => {
+      const [, meta, template] = readFileSync(file, "utf8").match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+      return { name, template, description: meta.match(/^description: "(.*)"$/m)?.[1] }
+    })
+
+  await ctx.command.transform((editor) => {
+    for (const { name, template, description } of procedures) {
+      editor.add({
+        name,
+        description,
+        async execute({ sessionID, prompt, delivery }) {
+          const args = (prompt.text ?? "").trim()
+          const note = await GATES[name](args, root)
+          await ctx.session.switchAgent({ sessionID, agent: "delivery-lead" })
+          const lead = await ctx.agent.get({ agentID: "delivery-lead" })
+          if (lead.data?.model) await ctx.session.switchModel({ sessionID, model: lead.data.model })
+          const text = template.replaceAll("$ARGUMENTS", () => args)
+          await ctx.session.prompt({ ...prompt, sessionID, delivery, text: note ? `${text}\n\n${note}` : text })
+        },
+      })
+    }
+  })
+}
+
+function toolchainPath(root) {
+  if (!existsSync(path.join(root, "scripts/lib/toolchain.sh"))) return null
+  try {
+    return execFileSync("bash", ["-c", '. scripts/lib/toolchain.sh >/dev/null 2>&1; printf %s "$PATH"'],
+      { cwd: root, encoding: "utf8", timeout: 15_000 }) || null
+  } catch {
+    return null
+  }
+}
+
+export default {
+  id: "ai-workflow",
+  async setup(ctx) {
+    const directory = ctx.location.directory
+    let root = directory
+    try {
+      root = execFileSync("git", ["-C", directory, "rev-parse", "--show-toplevel"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim()
+    } catch {
+      // not a git repository yet
+    }
+    const PATH = toolchainPath(root)
+    const contexts = new Map()
+
+    await registerGatedCommands(ctx, root)
+
+    await ctx.tool.hook("execute.before", async (event) => {
+      const input = event.input ?? {}
+
+      if (event.tool === "shell") {
+        // Fail closed: a guard that cannot see the command must not let it through.
+        if (typeof input.command !== "string") block("cannot read the shell command")
+        const cwd = path.resolve(directory, input.workdir ?? ".")
+        const reason = checkShell(input.command, { cwd, root })
+        if (reason) block(reason)
+        await checkGates(input.command, root)
+        return
+      }
+
+      if (["read", "edit", "write", "grep", "glob"].includes(event.tool)) {
+        if (typeof input.path !== "string") {
+          if (event.tool === "grep" || event.tool === "glob") return
+          block("cannot read the file path")
+        }
+        const mode = event.tool === "edit" || event.tool === "write" ? "edit" : "read"
+        const reason = checkFile(path.resolve(directory, input.path), mode, { root })
+        if (reason) block(reason, input.path)
+        return
+      }
+
+      if (event.tool === "patch") {
+        if (typeof input.patchText !== "string") block("cannot read the patch")
+        for (const file of patchPaths(input.patchText)) {
+          const reason = checkFile(path.resolve(directory, file), "edit", { root })
+          if (reason) block(reason, file)
+        }
+      }
+    })
+
+    await ctx.tool.hook("execute.after", async (event) => {
+      if (event.status !== "completed" || !["edit", "write", "patch"].includes(event.tool)) return
+      const format = path.join(root, "scripts/format")
+      // A no-op until /bootstrap configures it. Never blocks; problems surface in scripts/check.
+      if (!existsSync(format) || readFileSync(format, "utf8").includes("NOT_CONFIGURED")) return
+      const files = event.tool === "patch" ? patchPaths(event.input?.patchText ?? "") : [event.input?.path]
+      for (const file of files) {
+        if (!file) continue
+        const absolute = path.resolve(directory, file)
+        if (absolute.startsWith(`${root}/`) && existsSync(absolute)) await run(format, [absolute], root)
+      }
+    })
+
+    await ctx.shell.hook("create.before", (event) => {
+      if (PATH) event.env.PATH = PATH
+    })
+
+    await ctx.session.hook("context", async (event) => {
+      if (SUBAGENTS.has(event.agent)) return
+      const script = path.join(root, ".ai-workflow/bin/session-context")
+      if (!existsSync(script)) return
+      // Computed once per session, so the system prompt stays stable (prompt cache).
+      if (!contexts.has(event.sessionID)) contexts.set(event.sessionID, run(script, [], root))
+      const { output } = await contexts.get(event.sessionID)
+      if (output) event.system.push({ type: "text", text: output })
+    })
+  },
+}

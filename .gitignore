@@ -7,9 +7,6 @@
 *.pem
 *.key
 
-# Claude Code: personal settings
-.claude/settings.local.json
-
 # OS / editors
 .DS_Store
 Thumbs.db
