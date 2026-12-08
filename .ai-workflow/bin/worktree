@@ -2,7 +2,7 @@
 # Create a git worktree for a parallel task (AGENTS.md §5).
 # Usage: .ai-workflow/bin/worktree <type>/<slug> [base-branch]
 #        .ai-workflow/bin/worktree --list
-# Creates ../<repo>--<slug> on a new branch <type>/<slug>. Then: cd there and start `claude`.
+# Creates ../<repo>--<slug> on a new branch <type>/<slug>. Then: cd there and start `opencode`.
 set -euo pipefail
 
 if [ "${1:-}" = "--list" ]; then git worktree list; exit 0; fi
@@ -27,5 +27,5 @@ path="$(dirname "$root")/$(basename "$root")--$slug"
 git worktree add -b "$branch" "$path" "$start"
 echo
 echo "Worktree ready: $path (branch $branch from $start)"
-echo "Next:  cd \"$path\" && claude      then: /task <description>"
+echo "Next:  cd \"$path\" && opencode      then: /task <description>"
 echo "Done:  git worktree remove \"$path\"   (after the PR is merged)"

@@ -7,7 +7,7 @@
 #       implement : every dependency is merged into main, and every consumed contract still
 #                   matches the fingerprint pinned when this task was planned
 #       Default stage: plan if this task is not approved yet, implement otherwise.
-#   .ai-workflow/bin/deps --contracts <task>   print the consumed contracts (for the architect)
+#   .ai-workflow/bin/deps --contracts <task>   print the consumed contracts (for the solution architect)
 #   .ai-workflow/bin/deps --pin <task-dir>     write fingerprints into `consumes:` (before approval only)
 #
 # task.md (or a backlog item) declares:

@@ -1,7 +1,7 @@
 # Progress: {{slug}}
 
 ## Log
-<!-- Append-only, written by developers. One entry per step:
+<!-- Append-only, written by software engineers. One entry per step:
 - YYYY-MM-DD step 1.1 — red: `<excerpt printed by .ai-workflow/bin/red>` — green ✔ — commit abc1234
 The red evidence itself is red.log, written only by .ai-workflow/bin/red (TEST-4).
 -->
@@ -20,7 +20,7 @@ The red evidence itself is red.log, written only by .ai-workflow/bin/red (TEST-4
 <!-- Out-of-scope findings (bugs, debt, ideas) — never fixed silently. -->
 
 ## Verification
-<!-- Written by the orchestrator, one block per run:
+<!-- Written by the delivery lead, one block per run:
 ### Run N (YYYY-MM-DD, commit abc1234)
 | Check | Result |
 |---|---|

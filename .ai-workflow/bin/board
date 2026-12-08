@@ -73,7 +73,7 @@ doc_list() {  # project documents of the current checkout, "<group>\t<path>" (ta
   find docs -type f -name '*.md' ! -path 'docs/tasks/*' ! -path 'docs/backlog/*' ! -path 'docs/decisions/*' \
     ! -path docs/PRD.md ! -path docs/architecture.md ! -path docs/domain/glossary.md 2>/dev/null | sort | sed 's/^/Project\t/'
   find docs/decisions -type f -name '*.md' 2>/dev/null | sort | sed 's/^/Decisions\t/'
-  for f in README.md AGENTS.md CLAUDE.md CONTRIBUTING.md CHANGELOG.md; do [ -f "$f" ] && printf 'Repository\t%s\n' "$f"; done
+  for f in README.md AGENTS.md CONTRIBUTING.md CHANGELOG.md; do [ -f "$f" ] && printf 'Repository\t%s\n' "$f"; done
   for f in .ai-workflow/README.md .ai-workflow/CHANGELOG.md .ai-workflow/decisions/*.md; do [ -f "$f" ] && printf 'Workflow\t%s\n' "$f"; done
 }
 is_doc() {  # is_doc <path>: same set as doc_list, for files found in other worktrees and branches
@@ -81,7 +81,7 @@ is_doc() {  # is_doc <path>: same set as doc_list, for files found in other work
     docs/tasks/HISTORY.md) ;;
     docs/tasks/*|docs/backlog/*) return 1 ;;
     docs/*.md|.ai-workflow/README.md|.ai-workflow/CHANGELOG.md|.ai-workflow/decisions/*.md) ;;
-    README.md|AGENTS.md|CLAUDE.md|CONTRIBUTING.md|CHANGELOG.md) ;;
+    README.md|AGENTS.md|CONTRIBUTING.md|CHANGELOG.md) ;;
     *) return 1 ;;
   esac
   [[ "$1" == *.md ]]

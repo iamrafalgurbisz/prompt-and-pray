@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# /update in one step: bring the starter part of this project to the upstream version and open a PR.
+# /workflow-update in one step: bring the starter part of this project to the upstream version and open a PR.
 #
 # Usage: .ai-workflow/bin/update [git-url] [ref]   (default: url/ref from .ai-workflow/lock, ref main)
 #
@@ -22,12 +22,12 @@ tmp=$AW_UPDATE_TMP
 trap 'rm -rf -- "$tmp"' EXIT
 cd "$(git rev-parse --show-toplevel)"
 
-[ -e .ai-workflow/IS_UPSTREAM ] && die "this is the starter repository itself; /update runs in projects"
+[ -e .ai-workflow/IS_UPSTREAM ] && die "this is the starter repository itself; /workflow-update runs in projects"
 lock_get() { [ -f .ai-workflow/lock ] && sed -n "s/^$1=//p" .ai-workflow/lock | head -1 || true; }
 url=${1:-$(lock_get url)}
 ref=${2:-}
-[ -n "$url" ] || { echo "update: no upstream URL known. Run /update <starter-git-url> once."; exit 2; }
-[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes: commit or stash them, then run /update again"
+[ -n "$url" ] || { echo "update: no upstream URL known. Run /workflow-update <starter-git-url> once."; exit 2; }
+[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes: commit or stash them, then run /workflow-update again"
 
 main=""
 for b in main master; do git rev-parse --verify -q "refs/heads/$b" >/dev/null && { main=$b; break; }; done
@@ -77,7 +77,7 @@ git commit -q -m "chore(ai-workflow): update starter to v$new_version ($short)" 
 
 {
   echo "Updates the ai-workflow starter part from **${old_version:-unknown}** to **$new_version** (\`$short\`)."
-  echo "It contains only starter files; project files are untouched. **Restart Claude Code after merging** (agents, skills and hooks load at session start)."
+  echo "It contains only starter files; project files are untouched. **Run `opencode reload` or restart opencode after merging.**"
   echo
   echo "## What changed"
   awk -v old="$old_version" '
@@ -101,4 +101,4 @@ if [ -n "$pr" ]; then
 else
   echo "update: could not open the PR automatically; push $branch and open it yourself."
 fi
-echo "update: review and merge it, then restart Claude Code."
+echo "update: review and merge it, then run 'opencode reload' or restart opencode."

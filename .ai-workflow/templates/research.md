@@ -1,9 +1,9 @@
 # Research: {{title}}
 
-> Task: `{{slug}}` · Researcher · YYYY-MM-DD
+> Task: `{{slug}}` · Technical analyst · YYYY-MM-DD
 
 ## Summary
-<!-- ≤ 10 lines: what the architect most needs to know. -->
+<!-- ≤ 10 lines: what the solution architect most needs to know. -->
 
 ## Relevant code
 | Location | What it is / why it matters |
@@ -33,7 +33,7 @@
 |---|---|---|
 
 ## Candidate approaches
-<!-- Options with trade-offs. Do NOT choose — that is the architect's job. -->
+<!-- Options with trade-offs. Do NOT choose — that is the solution architect's job. -->
 
 ## Risks & unknowns
 <!-- What could not be determined, and what it affects. -->
