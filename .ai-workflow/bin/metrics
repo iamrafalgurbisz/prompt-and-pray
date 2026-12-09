@@ -75,7 +75,6 @@ for d in "${dirs[@]}"; do
         unblocked) [ -n "$block_at" ] && bwait=$((bwait + ts - block_at)); block_at="" ;;
         pr_opened) [ -z "$pr_opened" ] && pr_opened=$ts ;;
         review_feedback) user_rounds=$((user_rounds+1)) ;;
-        merged) merged=$ts ;;
         escalated) esc=$((esc+1)) ;;
         subagent_run)  # cost proxy (FLOW-6): the model comes from the agent file, not from the agent
           runs=$((runs+1)); role=$(sed -n 's/.*role=\([^ ]*\).*/\1/p' <<<"$rest")
@@ -87,7 +86,7 @@ for d in "${dirs[@]}"; do
   if $use_gh && [ -n "$pr" ]; then
     j=$(gh pr view "$pr" --json mergedAt,additions,deletions,changedFiles,state 2>/dev/null || true)
     if [ -n "$j" ]; then
-      m=$(jq -r '.mergedAt // empty' <<<"$j"); [ -n "$m" ] && [ -z "$merged" ] && merged=$(to_epoch "$m")
+      m=$(jq -r '.mergedAt // empty' <<<"$j"); [ -n "$m" ] && merged=$(to_epoch "$m")
       add=$(jq -r .additions <<<"$j"); del=$(jq -r .deletions <<<"$j"); files=$(jq -r .changedFiles <<<"$j")
     fi
   fi
