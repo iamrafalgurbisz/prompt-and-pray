@@ -101,8 +101,10 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
 
+After you merge a PR, `/cleanup`, `/resume` and `/task-status` run `.ai-workflow/bin/prune-merged` first: it deletes the task's local branch and removes its worktree, but only when the worktree is clean and the branch is fully merged (never `-f` or `-D`; anything it will not touch, it lists).
+
 ### Parallel tasks
-Just run `/task …` again. If the current folder is busy with another task (or has uncommitted changes), `/task` creates a worktree `../<repo>--<slug>` on a new branch and moves the session there; the other task stays untouched. To go back to the first task, open opencode in its folder and run `/resume`. `git worktree remove <path>` after merge.
+Just run `/task …` again. If the current folder is busy with another task (or has uncommitted changes), `/task` creates a worktree `../<repo>--<slug>` on a new branch and moves the session there; the other task stays untouched. To go back to the first task, open opencode in its folder and run `/resume`. Once the PR is merged, `.ai-workflow/bin/prune-merged` removes the worktree and the local branch (see above).
 
 ---
 
@@ -115,7 +117,7 @@ AGENTS.md                         THE rulebook: §1–§11 workflow rules with I
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            preflight, healthcheck, new-task, sec-check, trace-ac, red, glossary, tasks, worktree, cleanup-check, suggest, sync, update, …
+  bin/                            preflight, healthcheck, new-task, sec-check, trace-ac, red, glossary, tasks, worktree, cleanup-check, prune-merged, suggest, sync, update, …
   README.md                       this guide
 opencode.json                     default model and agent, permission rules
 .opencode/

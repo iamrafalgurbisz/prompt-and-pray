@@ -6,9 +6,10 @@ description: "Resume an unfinished task from its recorded status (after a new se
 
 Arguments: `$ARGUMENTS`
 
-1. **Find the task**: use the given slug, otherwise the active task whose `branch:` equals the current branch (`.ai-workflow/bin/tasks --active`). If that is ambiguous, list the candidates and stop.
-2. Make sure you are on the task's branch (`git switch <branch>` if the tree is clean). Read `task.md`, `progress.md`, and `git log --oneline main..HEAD`.
-3. Re-enter `.opencode/procedures/task.md` at the stage that matches the status, **re-checking what is already done** so nothing runs twice:
+1. Run `.ai-workflow/bin/prune-merged` first; it removes the local branches and worktrees of merged tasks. Mention in one line what it removed.
+2. **Find the task**: use the given slug, otherwise the active task whose `branch:` equals the current branch (`.ai-workflow/bin/tasks --active`). If that is ambiguous, list the candidates and stop.
+3. Make sure you are on the task's branch (`git switch <branch>` if the tree is clean). Read `task.md`, `progress.md`, and `git log --oneline main..HEAD`.
+4. Re-enter `.opencode/procedures/task.md` at the stage that matches the status, **re-checking what is already done** so nothing runs twice:
 
 | status | Resume at |
 |---|---|
@@ -23,4 +24,4 @@ Arguments: `$ARGUMENTS`
 | waiting | Run `.ai-workflow/bin/deps <dir>`. Still not satisfied: show its output and stop. Satisfied: record `unblocked`, then continue at Stage 2 if the plan is not approved yet (`approved_at:` empty), otherwise at Stage 5. |
 | done | PR still open: suggest `/address-review` if it has comments; otherwise nothing to resume |
 
-4. Tell the user in one line where you are resuming and why.
+5. Tell the user in one line where you are resuming and why.

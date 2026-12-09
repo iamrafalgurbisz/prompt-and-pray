@@ -141,7 +141,7 @@ for s in format lint typecheck test-fast test build check; do
   else out PASS CMD-3 "$f ready"; fi
 done
 [ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /workflow-update)"
-for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check glossary red suggest sync update session-context sec-check; do
+for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check prune-merged glossary red suggest sync update session-context sec-check; do
   [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /workflow-update)"
 done
 out PASS CMD-4 "agent tooling checked"
