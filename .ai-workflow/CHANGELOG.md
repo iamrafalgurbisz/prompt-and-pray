@@ -4,6 +4,10 @@ Versions of the starter itself. `/workflow-update` puts the entries between the 
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 2.1.0 — 2026-12-10
+- **Merged tasks are cleaned up locally: new `.ai-workflow/bin/prune-merged`.** After you merge a PR, `/task-status`, `/resume` and `/cleanup` run it first: it removes the task's worktree (only when that worktree is clean, never `-f`) and deletes its local branch (always `-d`, never `-D`; a refusal is reported and skipped). The current branch, `main`/`master`, remote branches and stashes are never touched. `--dry-run` prints what it would do; `--quiet` silences it.
+- **Three dead events removed (FLOW-6).** `task-event` no longer accepts `research_done`, `merged` and `abandoned`; nothing emitted them. `/metrics` takes merge times from `gh pr view mergedAt`, so its `events.log` case for `merged` is gone too.
+
 ## 2.0.0 — 2026-12-08
 - **The workflow runs on opencode 2 only** ([ADR-0005](decisions/0005-opencode-only.md)). `.claude/` is replaced by `opencode.json` and `.opencode/`.
 - **New agent names:** researcher → `technical-analyst`, architect → `solution-architect`, plan-reviewer → `principal-engineer`, developer → `software-engineer`, code-reviewer → `tech-lead`, security-reviewer → `security-engineer`. The main session is `delivery-lead`.
