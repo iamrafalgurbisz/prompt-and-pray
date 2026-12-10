@@ -1,5 +1,5 @@
 ---
-description: "Show how well the AI workflow performs (flow times, first-pass rates, rework, escaped defects) from task artifacts, events, git and GitHub, and point out where the workflow loses time or quality. Arguments: [--since YYYY-MM-DD] [--task <slug>]"
+description: "Show how well the AI workflow performs (flow times, stage and blocked time, rework, verification failures, review categories, cost per period, escaped defects) from task artifacts, tool-written logs, git, GitHub and opencode's measured usage, and point out where the workflow loses time or quality. Arguments: [--since YYYY-MM-DD] [--until YYYY-MM-DD] [--task <slug>] [--json] [--no-gh] [--no-cost]"
 agent: delivery-lead
 ---
 
@@ -8,6 +8,8 @@ agent: delivery-lead
 Arguments: `$ARGUMENTS`
 
 1. Run `.ai-workflow/bin/metrics $ARGUMENTS`. It is read-only. Do not compute or estimate numbers yourself, and do not "correct" them from memory of how a task went (FLOW-7).
+   - `--json` prints the same numbers as one document (schema 1): the source for the board and for publishing, and the fastest way to answer a precise question.
+   - `--since` / `--until` compare periods (inclusive, by task folder date); `--task` shows one task's block; `--no-gh` and `--no-cost` work offline (and say so in the output).
 2. Present the result to the user in their language: the summary tables as printed, then at most **3 observations**. Each observation must:
    - point to a number (and the tasks behind it, from the per-task table)
    - say which stage it implicates, using the guide below
@@ -28,5 +30,13 @@ Arguments: `$ARGUMENTS`
 | Fix tasks (`fixes:`) or reverts appear | Defects escape all gates | The fixed task's ACs and test plan |
 | Many deviations or follow-ups | Plans are too coarse, or scope creeps | `progress.md` |
 | Diff per PR grows | Tasks are too big; split them | Plan phases |
+| Stage time sits in one status | That stage is the bottleneck (planning, implementing, reviewing) | The status history table; the stage's command or procedure |
+| Blocked or waiting time is high | Plans miss dependencies, or a decision stalled | The blocked/waiting reasons in the per-task data; `progress.md → Blockers` |
+| Red rework is high (re-entries per AC) | Tests were written before the design settled, or the AC does not match the code | `red.log`; the AC's wording in `spec.md` |
+| Verification fails in the same script | A gate the implementation habitually breaks (lint, typecheck, tests) | `verify.log`; `progress.md → Verification` |
+| Review findings cluster in one category | One review lens is weak (correctness, tests, security, design, scope, docs, style) | `review.md` findings by `Category` |
+| Cost per period is high | Long research, large tasks, many subagent runs | Sessions, steps and tokens in the cost block; task size and tier |
 
 Throughput and speed are only meaningful together with the quality rates: faster with more rework is worse.
+
+Cost is measured by opencode itself (`opencode stats --json`) and reported **per period, not per task**: opencode records usage per session, and a session is not attributable to a task. USD totals are partial (providers without per-token billing report 0), and sessions of checkouts opencode tracks as another project are not included. Never read opencode's database or session content for this.

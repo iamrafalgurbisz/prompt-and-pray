@@ -190,15 +190,20 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 `/metrics` (or `.ai-workflow/bin/metrics`) answers "is the workflow getting better or worse?". Three principles (FLOW-7):
 
 1. **Outcomes and rework, not activity.** Lines of code, commits or test counts are not measured; the test budget caps tests on purpose.
-2. **Evidence, not self-reports.** Numbers come from the task artifacts (review rounds, verification runs, deviations), `events.log` (timestamps written by `task-event`, FLOW-6), git and GitHub. Agents never rate themselves.
+2. **Evidence, not self-reports.** Numbers come from tool-written sources: `## Status history` (written by `task-status`), `events.log` (`task-event` and the plugin), `red.log` (`red`), `verify.log` (`verify`), git and GitHub, plus the usage opencode measures itself (`opencode stats --json`: sessions, steps, tokens, cost). Agents never rate themselves, and opencode's database and session content are never read.
 3. **Trends, not single tasks.** Compare periods (`--since`), for example before and after a starter update or a new §13 lesson.
 
 | Group | Metrics |
 |---|---|
 | Flow (medians) | lead time (start → merged), time to plan, **waiting for your approval**, autonomous build time (excluding blocked time), PR open → merged |
+| Stage time | per-status durations from the status history; blocked and waiting time with the recorded reason |
 | First-pass rates | plan approved without feedback, ran without getting blocked, verification green on first run, code review passed on first round, **PR merged without your change requests** (the key one) |
+| Rework | red entries per AC (and re-entries), verification runs and the scripts that failed, review findings by category |
 | Escaped defects | tasks with `fixes: <earlier-slug>`, reverts on main, blocker/major review findings |
 | Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
+| Cost | tokens, sessions and cost per period and per model from `opencode stats --json` |
+
+Cost is measured by opencode and reported **per period, not per task**: usage is recorded per session, and a session is not attributable to a task. USD totals are partial — providers without per-token billing report 0 — and sessions of checkouts opencode tracks as another project are not included. `metrics --json` prints the same numbers as one document (schema 1), which the board reads.
 
 Each PR report also contains that task's metrics block.
 
