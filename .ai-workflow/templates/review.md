@@ -5,9 +5,15 @@
 **Diff:** `main...<branch>` @ `<sha>`  ·  **Trigger (security only):** <why>
 
 ### Findings
-| ID | Severity | Location | Finding | Evidence | Suggested fix | Resolution |
-|---|---|---|---|---|---|---|
-| R-1 | major | `path:42` | | | | open / fixed in abc1234 / disputed: … |
+| ID | Severity | Category | Location | Finding | Evidence | Suggested fix | Resolution |
+|---|---|---|---|---|---|---|---|
+| R-1 | major | | `path:42` | | | | open / fixed in abc1234 / disputed: … |
+
+<!-- Category is one value from: correctness · tests · security · design · scope · docs · style ·
+plan-mismatch. `/metrics` tallies findings by it, matching the header name (not the position), so
+keep the column and its name; a row without it counts as `uncategorized`. Severity is one of
+blocker · major · minor · nit. Keep the `**Verdict:**` line in the shape above: `/metrics` reads
+the counts from it. -->
 
 ### Traceability (.ai-workflow/bin/trace-ac)
 ```
