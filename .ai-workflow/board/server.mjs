@@ -371,6 +371,7 @@ function buildBoard(root) {
       pr: field(markdown, "pr"),
       source: entry.label,
       depends_on: field(markdown, "depends_on"),
+      backlog: field(markdown, "backlog"),
       ...lastEvent(readTaskFile(root, entry.loc, "events.log")),
       column: columnFor(field(markdown, "status"), entry.merged),
       files,

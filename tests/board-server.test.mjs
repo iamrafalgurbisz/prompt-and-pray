@@ -192,7 +192,7 @@ test("[metrics-board:AC-14] the board shows every task once across worktrees, br
   })
 
   await t.test("every card has the I-3 fields and the values of its task", () => {
-    const keys = ["branch", "column", "depends_on", "files", "last_event", "last_event_epoch", "pr",
+    const keys = ["backlog", "branch", "column", "depends_on", "files", "last_event", "last_event_epoch", "pr",
       "slug", "source", "status", "tier", "title", "type"]
     for (const task of first.tasks) assert.deepEqual(Object.keys(task).sort(), keys, task.slug)
     const bySlug = Object.fromEntries(first.tasks.map((task) => [task.slug, task]))
@@ -201,6 +201,7 @@ test("[metrics-board:AC-14] the board shows every task once across worktrees, br
     assert.equal(bySlug.alpha.type, "feat")
     assert.equal(bySlug.alpha.tier, "standard")
     assert.equal(bySlug.alpha.pr, "42")
+    assert.equal(bySlug.alpha.backlog, "B-002")
     assert.equal(bySlug.alpha.depends_on, "")
     assert.equal(bySlug.alpha.source, main)
     assert.equal(bySlug.alpha.last_event, "started")

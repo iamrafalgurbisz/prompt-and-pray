@@ -90,6 +90,7 @@ function taskCard(task) {
   const meta = el("div", null, "meta")
   meta.append(el("code", task.slug), document.createTextNode(` · ${task.source}`))
   article.append(meta)
+  if (task.backlog) article.append(el("div", `from ${task.backlog}`, "meta"))
   if (task.depends_on && task.status !== "waiting") article.append(el("div", `after: ${task.depends_on}`, "meta"))
   if (task.last_event) article.append(el("div", `${task.last_event} · ${ago(task.last_event_epoch)}`, "ev"))
   const hint = hintFor(task)
