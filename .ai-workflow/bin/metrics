@@ -4,12 +4,15 @@
 #
 # Usage: .ai-workflow/bin/metrics [--json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
 #                                 [--task <slug>] [--no-gh] [--no-cost]
+#                                 [--publish [--dry-run]]
 #   --json    the C-1 document (the single data source for the report, the board and publishing)
 #   --since   only tasks created on/after this date (inclusive)
 #   --until   only tasks created on/before this date (inclusive)
 #   --task    one task only (compact block in the text report)
 #   --no-gh   do not query GitHub (no merge times / diff sizes from PRs)
 #   --no-cost do not query opencode stats (no tokens / cost)
+#   --publish post the aggregate payload to the starter's metrics issue (manual, ADR-0006);
+#             --dry-run prints the payload and the target and sends nothing
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 command -v node >/dev/null 2>&1 || { echo "metrics: node (>= 20) is required (see .ai-workflow/README.md)" >&2; exit 1; }

@@ -46,6 +46,27 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     assert.match(command, /--json/)
   })
 
+  await t.test("/metrics defines publish as manual, and nothing else can publish", () => {
+    const command = read(".opencode/commands/metrics.md")
+    assert.match(command, /--publish --dry-run/)
+    assert.match(command, /payload/i)
+    assert.match(command, /target/i)
+    assert.match(command, /explicit(ly)? (yes|confirm)|explicit yes/i)
+    // Egress is opt-in: no other command, procedure or agent file may trigger a publish.
+    const others = readdirSync(path.join(REPO, ".opencode"), { recursive: true })
+      .filter((file) => file.endsWith(".md") && !file.endsWith("commands/metrics.md"))
+      .filter((file) => /--publish/.test(read(path.join(".opencode", file))))
+    assert.deepEqual(others, [])
+  })
+
+  await t.test("ADR-0006 records the publishing decision and is indexed", () => {
+    const adr = read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md")
+    assert.match(adr, /publish/i)
+    assert.match(adr, /allowlist/i)
+    assert.match(adr, /never per task|per period/i)
+    assert.match(read(".ai-workflow/decisions/README.md"), /0006-measured-metrics-and-publishing\.md/)
+  })
+
   await t.test("the README measuring section lists the measured sources", () => {
     const section = read(".ai-workflow/README.md").split("## Measuring the workflow")[1].split("\n## ")[0]
     assert.match(section, /opencode stats --json/)
