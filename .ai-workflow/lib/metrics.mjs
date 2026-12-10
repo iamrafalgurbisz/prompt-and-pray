@@ -558,16 +558,73 @@ function build({ root = process.cwd(), now = Math.floor(Date.now() / 1000), sinc
     summary: summarize(derived, root, since),
     tasks: derived.map(({ task }) => task),
     series: seriesOf(derived),
-    cost: costOf(cost),
+    cost: costOf(cost, { root, since, until }),
     warnings: derived.flatMap(({ warnings }) => warnings),
   }
   return { doc, derived }
 }
 
-// Cost is measured usage only (AC-8, step 2.4); the flag exists from the CLI step (AC-7).
-function costOf(enabled) {
+// Cost and tokens are measured usage from the documented CLI (AC-8), per period for the opencode
+// project — never per task, and never read from opencode's database, which holds credentials.
+const COST_NOTE = "Cost is per period for the opencode project, not per task. It is partial: providers without per-token billing report 0. Sessions of checkouts that opencode tracks as another project are not included."
+
+const modelName = (model) => {
+  if (typeof model === "string") return model
+  return model?.id ?? model?.name ?? "unknown"
+}
+
+function costOf(enabled, { root, since, until }) {
   if (!enabled) return { available: false, reason: "disabled by --no-cost" }
-  return { available: false, reason: "opencode stats not queried yet" }
+  if (until !== null) {
+    return { available: false, reason: "a range with an end date cannot be priced: opencode stats has steps per day, not cost per day" }
+  }
+  const args = ["stats", "--json", "--project", "."]
+  if (since === null) {
+    args.push("--all")
+  } else {
+    const now = new Date()
+    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
+    const days = Math.max(0, Math.floor((today - Date.parse(`${since}T00:00:00Z`)) / 86400000))
+    args.push("--days", String(days))
+  }
+  let raw
+  try {
+    raw = execFileSync("opencode", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+  } catch (error) {
+    return { available: false, reason: error.code === "ENOENT" ? "opencode is not installed" : "opencode stats failed" }
+  }
+  let stats
+  try {
+    stats = JSON.parse(raw)
+  } catch {
+    return { available: false, reason: "opencode stats returned invalid JSON" }
+  }
+  if (typeof stats?.range?.from !== "number" || typeof stats?.range?.to !== "number") {
+    return { available: false, reason: "opencode stats returned an unexpected shape" }
+  }
+  const tokens = stats.tokens ?? {}
+  return {
+    available: true,
+    scope: "project",
+    range: { from: Math.floor(stats.range.from / 1000), to: Math.floor(stats.range.to / 1000) },
+    sessions: stats.sessions ?? 0,
+    subagents: stats.subagents ?? 0,
+    steps: stats.steps ?? 0,
+    tokens: {
+      input: tokens.input ?? 0,
+      output: tokens.output ?? 0,
+      reasoning: tokens.reasoning ?? 0,
+      cache_read: tokens.cache?.read ?? 0,
+      cache_write: tokens.cache?.write ?? 0,
+    },
+    cost_usd: stats.cost ?? 0,
+    models: (stats.models ?? []).map((row) => ({
+      model: modelName(row.model),
+      steps: row.steps ?? 0,
+      cost_usd: row.cost ?? 0,
+    })),
+    note: COST_NOTE,
+  }
 }
 
 export function buildMetrics(options) {
@@ -679,12 +736,21 @@ function render(doc, derived, { taskSlug = null } = {}) {
   }
   lines.push("")
 
-  lines.push("## Cost (per period, from opencode stats)", "",
-    doc.cost.available
-      ? table(["Sessions", "Subagents", "Steps", "Cost (USD)"],
-        [[num(doc.cost.sessions), num(doc.cost.subagents), num(doc.cost.steps), `$${doc.cost.cost_usd}`]])
-      : `_Not available: ${doc.cost.reason}._`)
-  if (doc.cost.available && doc.cost.note) lines.push("", `_${doc.cost.note}_`)
+  lines.push("## Cost (per period, from opencode stats)", "")
+  if (doc.cost.available) {
+    lines.push(table(["Sessions", "Subagents", "Steps", "Tokens in / out / reasoning", "Cache read / write", "Cost (USD)"], [[
+      num(doc.cost.sessions), num(doc.cost.subagents), num(doc.cost.steps),
+      `${num(doc.cost.tokens.input)} / ${num(doc.cost.tokens.output)} / ${num(doc.cost.tokens.reasoning)}`,
+      `${num(doc.cost.tokens.cache_read)} / ${num(doc.cost.tokens.cache_write)}`, `$${doc.cost.cost_usd}`,
+    ]]))
+    if (doc.cost.models.length > 0) {
+      lines.push("", "### Cost by model", "",
+        table(["Model", "Steps", "Cost (USD)"], doc.cost.models.map((row) => [row.model, num(row.steps), `$${row.cost_usd}`])))
+    }
+    lines.push("", `_${doc.cost.note}_`)
+  } else {
+    lines.push(`_Not available: ${doc.cost.reason}._`)
+  }
   lines.push("")
 
   const roles = Object.entries(summary.roles)

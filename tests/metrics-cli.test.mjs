@@ -3,10 +3,10 @@
 // `bin/metrics` over fixture repositories; `gh` is faked at the system boundary.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, readFileSync } from "node:fs"
+import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs"
 import path from "node:path"
 import test from "node:test"
-import { makeRepo } from "./lib/fixture.mjs"
+import { REPO, makeRepo } from "./lib/fixture.mjs"
 
 const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
   ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs"]
@@ -27,9 +27,21 @@ function metricsRepo() {
   return repo
 }
 
+// A PATH with the tools the fixture needs and nothing else: `node` is linked into the fixture (it may
+// live next to opencode's shim), and the real `gh` and `opencode` stay out of the tests, so only the
+// fakes at those system boundaries are ever called.
+const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/local/bin"]
+function nodeDir(repo) {
+  const dir = repo.path("nodebin")
+  mkdirSync(dir, { recursive: true })
+  if (!existsSync(path.join(dir, "node"))) symlinkSync(process.execPath, path.join(dir, "node"))
+  return dir
+}
+const basePath = (repo, ...extra) => [...extra, nodeDir(repo), ...SYSTEM_DIRS].join(":")
+
 function run(repo, args, env = {}) {
   return spawnSync(repo.path(".ai-workflow/bin/metrics"), args,
-    { cwd: repo.root, encoding: "utf8", env: { ...process.env, HOME: repo.path("home"), ...env } })
+    { cwd: repo.root, encoding: "utf8", env: { ...process.env, HOME: repo.path("home"), PATH: basePath(repo), ...env } })
 }
 
 function json(repo, args = ["--json"], env) {
@@ -66,7 +78,7 @@ function fakeGh(repo) {
     "",
   ].join("\n"))
   chmodSync(repo.path("fakebin/gh"), 0o755)
-  return { PATH: `${repo.path("fakebin")}:${process.env.PATH}`, calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : "") }
+  return { PATH: basePath(repo, repo.path("fakebin")), calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : "") }
 }
 
 test("[metrics-board:AC-7] metrics --json is the single data source, filtered by date and task", async (t) => {
@@ -160,5 +172,100 @@ test("[metrics-board:AC-7] metrics --json is the single data source, filtered by
       assert.ok(result.stdout.includes(heading), `missing section: ${heading}`)
     }
     assert.match(result.stdout, /\| alpha \|/)
+  })
+})
+
+// A fake `opencode` at the system boundary: it records its arguments and prints a stats document.
+function fakeOpencode(repo, { json = null, exit = 0 } = {}) {
+  const calls = repo.path("opencode-calls.log")
+  repo.write("fakeopencode/opencode", [
+    "#!/usr/bin/env bash",
+    `echo "$*" >> "${calls}"`,
+    json === null ? "cat <<'JSON'" : "cat <<'JSON'",
+    json ?? STATS,
+    "JSON",
+    `exit ${exit}`,
+    "",
+  ].join("\n"))
+  chmodSync(repo.path("fakeopencode/opencode"), 0o755)
+  return { PATH: basePath(repo, repo.path("fakeopencode")), calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : "") }
+}
+
+// The shape documented for `opencode stats --json` (research, A-12): model is an object.
+const STATS = JSON.stringify({
+  range: { from: 1764547200000, to: 1767225600000 },
+  sessions: 12, subagents: 5, prompts: 40, steps: 300, activeDays: 4, streak: 1, cost: 0.42,
+  tokens: { input: 1000, output: 2000, reasoning: 300, cache: { read: 400, write: 500 } },
+  activity: [{ date: "2026-11-01", steps: 5 }],
+  models: [
+    { model: { id: "openrouter/deepseek", providerID: "openrouter" }, steps: 120, tokens: { input: 700 }, cost: 0.42 },
+    { model: { id: "claude-agent/opus", providerID: "claude-agent" }, steps: 180, tokens: { input: 300 }, cost: 0 },
+  ],
+})
+
+test("[metrics-board:AC-8] cost and tokens come from opencode stats, never from the database", async (t) => {
+  const repo = metricsRepo()
+  t.after(() => repo.remove())
+  repo.addTask({ slug: "alpha", status: "done", date: "2026-11-01" })
+  repo.commit()
+
+  await t.test("without --since it asks for all time and maps the document", () => {
+    const opencode = fakeOpencode(repo)
+    const doc = json(repo, ["--json"], opencode)
+    assert.equal(doc.cost.available, true)
+    assert.equal(doc.cost.scope, "project")
+    assert.deepEqual(doc.cost.range, { from: 1764547200, to: 1767225600 })
+    assert.deepEqual(doc.cost.tokens,
+      { input: 1000, output: 2000, reasoning: 300, cache_read: 400, cache_write: 500 })
+    assert.equal(doc.cost.cost_usd, 0.42)
+    assert.equal(doc.cost.sessions, 12)
+    assert.equal(doc.cost.subagents, 5)
+    assert.equal(doc.cost.steps, 300)
+    assert.deepEqual(doc.cost.models, [
+      { model: "openrouter/deepseek", steps: 120, cost_usd: 0.42 },
+      { model: "claude-agent/opus", steps: 180, cost_usd: 0 },
+    ])
+    assert.equal(opencode.calls().trim().split("\n").at(-1), "stats --json --project . --all")
+    // What the cost is (and is not) must be stated where the number is read.
+    assert.match(doc.cost.note, /per period/)
+    assert.match(doc.cost.note, /partial/)
+    assert.match(doc.cost.note, /another project/)
+  })
+
+  await t.test("--since asks for whole days", () => {
+    const opencode = fakeOpencode(repo)
+    const now = new Date()
+    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 30 * 86400000)
+      .toISOString().slice(0, 10)
+    const doc = json(repo, ["--json", "--since", since], opencode)
+    assert.equal(doc.cost.available, true)
+    assert.equal(opencode.calls().trim().split("\n").at(-1), "stats --json --project . --days 30")
+  })
+
+  await t.test("--until, --no-cost, a missing or broken opencode make cost unavailable, exit code 0", () => {
+    const opencode = fakeOpencode(repo)
+    for (const [args, env, reason] of [
+      [["--json", "--until", "2026-11-30"], opencode, /end date/],
+      [["--json", "--no-cost"], opencode, /--no-cost/],
+      [["--json"], {}, /not installed/],
+    ]) {
+      const result = run(repo, args, env)
+      assert.equal(result.status, 0, args.join(" "))
+      const cost = JSON.parse(result.stdout).cost
+      assert.equal(cost.available, false, args.join(" "))
+      assert.match(cost.reason, reason)
+    }
+    const broken = fakeOpencode(repo, { json: "not json at all" })
+    assert.match(JSON.parse(run(repo, ["--json"], broken).stdout).cost.reason, /invalid JSON/)
+    const failing = fakeOpencode(repo, { json: "{}", exit: 1 })
+    // An empty JSON document is valid JSON; the failing exit is what makes it unavailable.
+    assert.match(JSON.parse(run(repo, ["--json"], failing).stdout).cost.reason, /failed|unexpected/)
+    const empty = fakeOpencode(repo, { json: "{}" })
+    assert.match(JSON.parse(run(repo, ["--json"], empty).stdout).cost.reason, /unexpected/)
+  })
+
+  await t.test("no reference to the opencode database exists in the tool", () => {
+    const source = readFileSync(path.join(REPO, ".ai-workflow/lib/metrics.mjs"), "utf8")
+    assert.doesNotMatch(source, /opencode\.db/)
   })
 })
