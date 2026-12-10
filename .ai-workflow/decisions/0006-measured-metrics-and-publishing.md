@@ -1,6 +1,6 @@
 # 0006. Measured metrics and opt-in publishing
 
-- **Status:** Accepted
+- **Status:** Accepted, partly superseded by [workflow ADR-0008](0008-agent-minutes-as-the-only-cost-measure.md) (the `opencode stats --json` and per-period cost parts only; the rest stands)
 - **Date:** 2026-12-10
 - **Task:** metrics-board
 - **Supersedes:** n/a (extends [ADR-0004](0004-starter-suggestions-as-issues.md); amends FLOW-6 and FLOW-7 in AGENTS.md)

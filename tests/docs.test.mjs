@@ -120,10 +120,11 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     assert.match(updating, /subagent_run/)
   })
 
-  await t.test("ADR-0006 and ADR-0007 are Accepted", () => {
-    for (const file of ["0006-measured-metrics-and-publishing.md", "0007-node-for-board-and-metrics.md"]) {
-      assert.match(read(`.ai-workflow/decisions/${file}`), /^- \*\*Status:\*\* Accepted$/m, file)
-    }
+  await t.test("ADR-0006 is Accepted and partly superseded, ADR-0007 is Accepted", () => {
+    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+      /^- \*\*Status:\*\* Accepted, partly superseded by \[workflow ADR-0008\]/m)
+    assert.match(read(".ai-workflow/decisions/0007-node-for-board-and-metrics.md"),
+      /^- \*\*Status:\*\* Accepted$/m)
   })
 })
 
