@@ -99,10 +99,8 @@ Delegate to a **fresh software-engineer**: "Task folder: `<dir>`. Mode: phase. P
    - Conflicts: `git merge --abort`, then delegate to a **fresh software-engineer** (mode sync). `BLOCKED` from it: set status `blocked` and report to the user.
    - If `consumes` is set, run `.ai-workflow/bin/deps <dir>`; `CHANGED` is handled as in Stage 5.
 You run the rest yourself (it is deterministic):
-1. `scripts/check`
-2. `.ai-workflow/bin/trace-ac docs/tasks/<dir>`
-3. `.ai-workflow/bin/glossary check docs/tasks/<dir>` (KB-7)
-4. Record the results in `progress.md → Verification` (pass/fail/SKIP per script, plus a short excerpt of each failure).
+1. `.ai-workflow/bin/verify <dir>` — it runs `scripts/format --check`, `scripts/lint`, `typecheck`, `test`, `build`, `trace-ac <dir>` and `glossary check <dir>` in order, continues after a failure, appends one line per script to `verify.log` and exits non-zero if any failed.
+2. Paste the table it prints into `progress.md → Verification` (pass/FAIL/SKIP per script, plus a short excerpt of each failure). Never write `verify.log` by hand.
 
 On failure: delegate to a **fresh software-engineer** (mode fix, findings = the failure output), then re-run verification. **Limit: 3 fix rounds**, then set status `blocked`.
 

@@ -69,6 +69,14 @@ export function makeRepo() {
       chmodSync(file, 0o755)
       return file
     },
+    // Copy a real starter tool into the fixture, so the test exercises the shipped file.
+    addTool(rel) {
+      const file = path.join(root, rel)
+      mkdirSync(path.dirname(file), { recursive: true })
+      copyFileSync(path.join(REPO, rel), file)
+      chmodSync(file, 0o755)
+      return file
+    },
     events(slug) {
       const dir = repo.path("docs/tasks", `${TODAY}-${slug}`)
       return existsSync(path.join(dir, "events.log")) ? readFileSync(path.join(dir, "events.log"), "utf8") : ""
