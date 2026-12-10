@@ -16,7 +16,7 @@ const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-w
 // C-2, the publish payload: exactly these fields.
 const C2 = ["schema", "generated_at", "project", "starter_version", "range", "tasks", "merged", "tiers",
   "flow_median_min", "duration_buckets", "stage_total_min", "blocked", "rates", "escaped", "roles", "red",
-  "verification", "review", "tokens", "cost_usd"]
+  "verification", "review"]
 const BUCKETS = ["<1h", "1-4h", "4-24h", ">1d"]
 const sorted = (keys) => [...keys].sort()
 
@@ -127,7 +127,7 @@ test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", as
     assert.equal(result.stderr, "")
     const payload = payloadOf(result.stdout)
     assert.deepEqual(sorted(Object.keys(payload)), sorted(C2))
-    assert.equal(payload.schema, 1)
+    assert.equal(payload.schema, 2)
     assert.equal(payload.starter_version, "2.2.0")
     assert.match(payload.project, /^[0-9a-f]{12}$/)
     assert.deepEqual(payload.range, { since: null, until: null })
@@ -138,9 +138,10 @@ test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", as
     // The named keys are kept; every unknown key is aggregated as "other", so free text cannot be
     // published verbatim.
     assert.deepEqual(payload.verification.failures_by_script, { lint: 1, other: 1 })
-    assert.deepEqual(payload.roles, { "tech-lead": { runs: 1, failed: 0 }, other: { runs: 1, failed: 1 } })
-    assert.equal(payload.tokens, null)
-    assert.equal(payload.cost_usd, null)
+    assert.deepEqual(payload.roles, {
+      "tech-lead": { runs: 1, failed: 0, minutes: 0, untimed: 1 },
+      other: { runs: 1, failed: 1, minutes: 0, untimed: 1 },
+    })
     assert.match(result.stdout, /dry run/)
     // The target of a publish is stated: the upstream repository and the issue title.
     assert.match(result.stdout, /example-org\/starter-repo/)
@@ -305,5 +306,44 @@ test("[metrics-board:AC-11] publish posts one comment per project", async (t) =>
     } finally {
       repo.remove()
     }
+  })
+})
+
+// A project with timed runs (C-3), so the payload has agent minutes to publish.
+test("[agent-minutes:AC-5] publish payload has minutes and no tokens or cost", async (t) => {
+  const repo = projectRepo()
+  t.after(() => repo.remove())
+  const rel = `docs/tasks/2026-11-02-${SLUG}`
+  repo.write(`${rel}/events.log`, repo.read(`${rel}/events.log`) + [
+    event(STARTED + 2465, "subagent_run", "role=tech-lead status=completed secs=90"),
+    event(STARTED + 2470, "subagent_run", "role=tech-lead status=completed secs=90"),
+  ].join("\n") + "\n")
+  repo.commit()
+  const gh = fakeGh(repo)
+
+  await t.test("it matches C-2: schema 2, minutes and untimed rows, no tokens or cost", () => {
+    const result = run(repo, ["--publish", "--dry-run"], gh)
+    assert.equal(result.status, 0, result.stderr)
+    const payload = payloadOf(result.stdout)
+    assert.deepEqual(sorted(Object.keys(payload)), sorted(C2))
+    assert.equal(payload.schema, 2)
+    assert.ok(!("tokens" in payload), "tokens are gone")
+    assert.ok(!("cost_usd" in payload), "cost_usd is gone")
+    for (const row of Object.values(payload.roles)) {
+      assert.deepEqual(sorted(Object.keys(row)), sorted(["failed", "minutes", "runs", "untimed"]))
+    }
+    // The legacy line stays untimed; the timed ones add whole minutes; unknown roles collapse to other.
+    assert.deepEqual(payload.roles, {
+      "tech-lead": { runs: 3, failed: 0, minutes: 3, untimed: 1 },
+      other: { runs: 1, failed: 1, minutes: 0, untimed: 1 },
+    })
+  })
+
+  await t.test("no private value and no cost vocabulary reaches the payload", () => {
+    const text = JSON.stringify(payloadOf(run(repo, ["--publish", "--dry-run"], gh).stdout))
+    for (const sentinel of [...SENTINELS, repo.root, path.basename(repo.root), "Secret Title"]) {
+      assert.ok(!text.includes(sentinel), `payload must not contain: ${sentinel}`)
+    }
+    assert.doesNotMatch(text, /tokens|cost_usd|USD/i)
   })
 })
