@@ -33,6 +33,9 @@ const el = (tag, text, className) => {
 
 const statusText = () => document.getElementById("status-text")
 const filterInput = () => document.getElementById("q")
+// A PR link is only a link when it is an https URL: `pr` is free text from task.md (security
+// review 3). Anything else is rendered as text, never as a target.
+export const prHref = (pr) => (/^https:\/\/[^\s]+$/.test(pr ?? "") ? pr : "")
 const isoDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 
 function duration(seconds) {
@@ -98,11 +101,16 @@ function taskCard(task) {
   const links = el("div", null, "links")
   for (const fileId of task.files) links.append(chip(fileId))
   if (task.pr) {
-    const link = el("a", "PR ↗", "chip pr")
-    link.href = task.pr
-    link.target = "_blank"
-    link.rel = "noopener"
-    links.append(link)
+    const href = prHref(task.pr)
+    if (href) {
+      const link = el("a", "PR ↗", "chip pr")
+      link.href = href
+      link.target = "_blank"
+      link.rel = "noopener"
+      links.append(link)
+    } else {
+      links.append(el("code", `PR ${task.pr}`, "chip pr"))
+    }
   }
   article.append(links)
   return article
@@ -488,4 +496,5 @@ async function init() {
   setInterval(refresh, POLL_MS)
 }
 
-init()
+// Imported by tests too, where there is no DOM: only a browser runs the app.
+if (typeof document !== "undefined") init()

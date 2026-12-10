@@ -8,6 +8,7 @@ import test from "node:test"
 import {
   git, json, makeBoardRepo, nonLoopbackIPv4, poll, request, runBoard, startBoard,
 } from "./lib/board.mjs"
+import { prHref } from "../.ai-workflow/board/public/app.js"
 
 const iso = (sec) => new Date(sec * 1000).toISOString()
 
@@ -211,6 +212,14 @@ test("[metrics-board:AC-14] the board shows every task once across worktrees, br
     assert.equal(bySlug.zeta.source, "feat/zeta (worktree)")
     assert.equal(bySlug.a3.source, "archived")
     assert.equal(bySlug.gamma.depends_on, "delta")
+  })
+
+  await t.test("a PR link is only created for an https URL, anything else is shown as text", () => {
+    assert.equal(prHref("https://github.com/example/repo/pull/7"), "https://github.com/example/repo/pull/7")
+    for (const unsafe of ["42", "http://example.com/pull/7", "javascript:alert(1)",
+      "HTTPS://example.com/pull/7", "\u0001https://example.com/pull/7", " https://example.com/pull/7"]) {
+      assert.equal(prHref(unsafe), "", `not a link: ${JSON.stringify(unsafe)}`)
+    }
   })
 
   await t.test("the column comes from the status, with done split by merged", () => {
