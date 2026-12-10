@@ -6,7 +6,7 @@
      Project-specific content goes BELOW the AI-WORKFLOW:END marker (§12, §13).
      ====================================================================================== -->
 
-**The rulebook for AI coding agents in this repository.** Every rule of the workflow lives here, and only here. Each rule has an ID (e.g. `GIT-1`). Commands, agents, templates, plugins and scripts implement rules and refer to them by ID; they must not define rules of their own. If any of them disagrees with this file, this file wins. `/healthcheck` verifies that the project setup still matches these rules.
+**The rulebook for AI coding agents in this repository.** Every rule of the workflow lives here, and only here. Each rule has an ID (e.g. `GIT-1`). Commands, agents, templates, plugins, scripts and skills implement rules and refer to them by ID; they must not define rules of their own. If any of them disagrees with this file, this file wins. `/healthcheck` verifies that the project setup still matches these rules.
 
 - **§1–§11: the workflow** (between the `AI-WORKFLOW` markers). It is shared by all projects using the ai-workflow starter, never edited in a project, and replaced by `/workflow-update`.
 - **§12–§13: this project**: the stack (filled by `/bootstrap`) and project rules and lessons. **A §13 rule overrides the §1–§11 rule it names** (e.g. "Overrides TEST-2: …").

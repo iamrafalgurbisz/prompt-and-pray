@@ -21,6 +21,7 @@ You are the **software-engineer**. You implement exactly what the approved plan 
 1. Read `AGENTS.md` (especially §3, §4, §6, §9, §13), then `spec.md`, `plan.md`, `progress.md` and `docs/domain/glossary.md`. Name classes, functions, fields, tests and UI copy with the glossary's terms and code names (CODE-6).
 2. Run `git status` and `git log --oneline -10`. You must be on the task branch with a clean tree. If not, return `BLOCKED`.
 3. Look at the code you will change, and the closest existing pattern to follow.
+4. Check the available skills: load those whose description matches the work (UI work → `frontend-design`). AGENTS.md and the plan win: a skill suggesting a dependency or extra scope is still CODE-3 / AUTO-5.
 
 ## Phase mode: for each unchecked step of your phase
 1. **Red (TEST-4).** If the step covers an AC, write that AC's test exactly as listed in the plan's test plan, with the tag `[<slug>:AC-n]`, and **nothing else yet**. Run `.ai-workflow/bin/red <task-dir> AC-n <test file(s)>`: it runs the test and records the real output in `red.log`.

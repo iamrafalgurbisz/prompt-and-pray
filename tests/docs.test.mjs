@@ -220,3 +220,23 @@ test("[agent-minutes:AC-8] the frontend-design skill is vendored and managed", a
     assert.ok(managed < broad, "the managed line must come before block/json/seed")
   })
 })
+
+test("[agent-minutes:AC-9] implementers load matching skills and AGENTS.md wins", async (t) => {
+  await t.test("the AGENTS.md header lists skills and keeps the file on top", () => {
+    const header = read("AGENTS.md").split("\n").find((line) => line.startsWith("**The rulebook")) ?? ""
+    assert.match(header, /Commands, agents, templates, plugins, scripts and skills implement rules/)
+    assert.match(header, /If any of them disagrees with this file, this file wins/)
+  })
+
+  await t.test("the software engineer checks its skills before starting", () => {
+    const role = read(".opencode/agents/software-engineer.md")
+    const section = role.split("## Before you start")[1].split("\n## ")[0]
+    assert.match(section, /skills?/i)
+    assert.match(section, /description/)
+    assert.match(section, /frontend-design/)
+    assert.match(section, /AGENTS\.md/)
+    assert.match(section, /plan/)
+    assert.match(section, /CODE-3/)
+    assert.match(section, /AUTO-5/)
+  })
+})
