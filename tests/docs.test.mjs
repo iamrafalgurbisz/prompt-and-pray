@@ -108,16 +108,17 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     }
   })
 
-  await t.test("the release is 2.2.0 and lists every user-visible change", () => {
-    assert.equal(read(".ai-workflow/VERSION").trim(), "2.2.0")
-    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.2.0")[1].split("\n## ")[0]
-    for (const change of ["Node 20", "board", "verify", "metrics --json", "publish", "Category", "subagent_run"]) {
-      assert.match(entry, new RegExp(change, "i"), `the 2.2.0 entry must mention ${change}`)
+  await t.test("the release is 2.3.0 and lists every user-visible change", () => {
+    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    for (const change of ["agent minutes", "secs", "schema 2", "board", "publish", "healthcheck", "--no-cost"]) {
+      assert.match(entry, new RegExp(change, "i"), `the 2.3.0 entry must mention ${change}`)
     }
     const updating = entry.split("### Updating")[1] ?? ""
-    assert.match(updating, /node/i)
-    assert.match(updating, /--out|--watch/)
-    assert.match(updating, /subagent_run/)
+    assert.match(updating, /--no-cost/)
+    assert.match(updating, /schema 2/)
+    assert.match(updating, /cost_usd|tokens/)
+    assert.match(updating, /events\.log/)
   })
 
   await t.test("ADR-0006 is Accepted and partly superseded, ADR-0007 is Accepted", () => {
