@@ -10,6 +10,7 @@ Arguments: `$ARGUMENTS` (empty means all areas)
 Goal: keep the context that agents read **small, current and non-contradictory**, without losing history (git keeps it). Every change must cite the **criterion** that justifies it. If no criterion applies, leave the item alone. Do not apply subjective "this feels unimportant" judgments.
 
 ## 0. Setup
+- Run `.ai-workflow/bin/prune-merged` and report in one line what it removed (the local branches and worktrees of merged tasks).
 - Clean tree. From `main`: `git pull --ff-only`, then `git switch -c chore/cleanup-YYYY-MM-DD`.
 - Run `.ai-workflow/bin/cleanup-check` and record the numbers (before).
 - Keep a change log for the PR body: `| Area | Item | Criterion | Action |`.

@@ -4,6 +4,7 @@
 //                  checks run again when a task is created or changes status; implementing
 //                  needs a recorded approval of the latest plan (AUTO-1)
 //   format         scripts/format after an edit (CMD-1)
+//   events         one subagent_run event when a workflow subagent returns (FLOW-6)
 //   toolchain      PATH for non-interactive shells (CMD-5)
 //   session        workflow context for the delivery lead (ROLE-1)
 import { execFile, execFileSync } from "node:child_process"
@@ -73,6 +74,34 @@ function tasks(root) {
 }
 
 const currentBranch = async (root) => (await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], root)).output
+
+// A subagent return is attributed to the task folder its prompt names (A-9), then to the only task of
+// the checkout that is not done. The hook event exposes only tool, input and status (no call id or
+// duration), so nothing else is recorded. Only an existing task qualifies; a miss undercounts, never errors.
+const TASK_PATH = /docs\/tasks\/(\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+)/g
+
+function taskFromPrompt(prompt, root) {
+  for (const [, name] of String(prompt ?? "").matchAll(TASK_PATH)) {
+    const dir = path.join(root, "docs/tasks", name)
+    if (existsSync(path.join(dir, "task.md"))) return dir
+  }
+  return null
+}
+
+function onlyOpenTask(root) {
+  const open = tasks(root).filter((task) => task.status !== "done")
+  return open.length === 1 ? open[0].dir : null
+}
+
+async function recordSubagentRun(event, root) {
+  const agent = event.input?.agent
+  if (!SUBAGENTS.has(agent)) return
+  const dir = taskFromPrompt(event.input?.prompt, root) ?? onlyOpenTask(root)
+  const script = path.join(root, ".ai-workflow/bin/task-event")
+  if (!dir || !existsSync(script)) return
+  const status = event.status === "completed" ? "completed" : "error"
+  await run(script, [dir, "subagent_run", `role=${agent}`, `status=${status}`], root)
+}
 
 // Checks that run when the user types the command, before anything reaches a model.
 // A gate throws to refuse the command, or returns a note for the delivery lead.
@@ -198,6 +227,12 @@ export default {
     })
 
     await ctx.tool.hook("execute.after", async (event) => {
+      if (event.tool === "subagent") {
+        // Never blocks or fails the tool call: a missed event is an undercount, not an error.
+        try { await recordSubagentRun(event, root) } catch {}
+        return
+      }
+
       if (event.status !== "completed" || !["edit", "write", "patch"].includes(event.tool)) return
       const format = path.join(root, "scripts/format")
       // A no-op until /bootstrap configures it. Never blocks; problems surface in scripts/check.

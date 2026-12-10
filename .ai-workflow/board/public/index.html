@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Board</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>Board</h1>
+  <nav aria-label="Views">
+    <button id="tab-board" class="tab on" type="button">Board</button>
+    <button id="tab-metrics" class="tab" type="button">Metrics</button>
+  </nav>
+  <span id="status" class="status" aria-live="polite"><span class="dot"></span><span id="status-text">connecting…</span></span>
+  <input id="q" type="search" placeholder="Filter cards…" aria-label="Filter cards">
+</header>
+<div class="layout">
+  <aside id="side" aria-label="Documents"></aside>
+  <main>
+    <section id="view-board" class="view">
+      <div id="columns" class="board"></div>
+    </section>
+    <section id="view-doc" class="view" hidden>
+      <div class="crumbs"><button id="back" type="button">← Board</button><span id="doc-title"></span></div>
+      <article id="md"></article>
+    </section>
+    <section id="view-metrics" class="view" hidden>
+      <div class="toolbar">
+        <label>Range
+          <select id="range">
+            <option value="4w">Last 4 weeks</option>
+            <option value="12w">Last 12 weeks</option>
+            <option value="all">All</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </label>
+        <span id="custom" hidden>
+          <label>From <input type="date" id="since" aria-label="From"></label>
+          <label>To <input type="date" id="until" aria-label="To"></label>
+        </span>
+        <span id="metrics-status" class="sub"></span>
+      </div>
+      <div id="metrics"></div>
+    </section>
+  </main>
+  <aside id="toc" aria-label="On this page"></aside>
+</div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

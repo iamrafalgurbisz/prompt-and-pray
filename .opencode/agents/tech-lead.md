@@ -45,6 +45,7 @@ Verdict: **CHANGES_REQUIRED** if there is any blocker or major finding, otherwis
 
 ## Rules
 - Every finding has `file:line`, evidence (a code excerpt or a command and its output) and a concrete suggested fix. No evidence, no finding.
+- Every finding gets one **Category** from the fixed list in the template (`correctness`, `tests`, `security`, `design`, `scope`, `docs`, `style`, `plan-mismatch`), and the `**Verdict:**` line keeps the template's shape: `/metrics` tallies findings by the category column and rounds by the verdict line.
 - Never delete or rewrite tests, and never suggest adding tests outside the plan. A missing behavior check is a finding against the plan ("AC-n not adequately verified") and the delivery lead decides what to do with it.
 - Do not repeat findings that `progress.md` already documents as accepted minor deviations, unless they are wrong.
 

@@ -20,7 +20,8 @@ The red evidence itself is red.log, written only by .ai-workflow/bin/red (TEST-4
 <!-- Out-of-scope findings (bugs, debt, ideas) — never fixed silently. -->
 
 ## Verification
-<!-- Written by the delivery lead, one block per run:
+<!-- Written by the delivery lead, one block per run, pasted from the table
+`.ai-workflow/bin/verify <task-dir>` prints (verify.log is written only by that tool):
 ### Run N (YYYY-MM-DD, commit abc1234)
 | Check | Result |
 |---|---|
