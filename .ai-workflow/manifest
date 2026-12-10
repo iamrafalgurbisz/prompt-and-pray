@@ -14,6 +14,8 @@
 exclude  .ai-workflow/lock
 exclude  .ai-workflow/IS_UPSTREAM
 exclude  .ai-workflow/checksums
+# The starter's own test suite (node --test) is starter-only: it is never copied into a project.
+exclude  tests/*
 
 managed  .ai-workflow/*
 managed  .opencode/agents/delivery-lead.md

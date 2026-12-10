@@ -43,7 +43,7 @@ A stack-agnostic starter for **agent-driven development with opencode**. Install
 
 ## Setup
 
-**Requirements:** opencode 2, `git`, `jq` (used by `/workflow-update`), `gh` (authenticated, for PRs), and `node` (optional, for the healthcheck's guard smoke tests). The default models need two providers connected in opencode: **OpenRouter**, and **Claude Agent** (Claude Code installed and logged in).
+**Requirements:** opencode 2, `git`, `jq` (used by `/workflow-update`), `gh` (authenticated, for PRs), and **Node 20 or newer is required** for `/metrics`, `/metrics publish` and `/board` ([ADR-0007](decisions/0007-node-for-board-and-metrics.md)); the starter's own tests run with its built-in `node --test`. Everything else stays bash and needs no Node. The default models need two providers connected in opencode: **OpenRouter**, and **Claude Agent** (Claude Code installed and logged in).
 
 1. Install the starter into a project, new or existing. The project must be a git repository with at least one commit:
    ```bash
@@ -93,8 +93,9 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, guard plugin, permissions, CI) and explain the fixes |
-| `/metrics [--since date] [--task slug]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects |
-| `/board [live]` | Read-only local board (Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done) across all worktrees and branches; `live` refreshes it while agents work |
+| `/metrics [--since date] [--until date] [--task slug] [--json]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects, cost per period; `--json` prints the machine-readable document (C-1) the board reads |
+| `/metrics publish [--dry-run]` | Opt-in: show the aggregate-only payload and its target, then post it as a comment on the project's `metrics` issue in the starter repository after your explicit yes (see *Publishing*) |
+| `/board [--port n] [--check]` | Local read-only board app: Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done across all worktrees and branches, the backlog, the project documents and a **Metrics view** with time ranges and SVG charts; it re-reads the disk every 5 s; `--check` verifies the server and its routes without opening a browser |
 | `/glossary [sync \| check \| add <term> — <definition>]` | Keep the domain glossary current outside tasks: `sync` after you change the PRD, `check` to see what is stale |
 | `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
 | `/workflow-update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
@@ -117,7 +118,10 @@ AGENTS.md                         THE rulebook: §1–§11 workflow rules with I
   VERSION, CHANGELOG.md           starter version
   lock                            (in projects) installed upstream url/ref/commit/version
   templates/                      task, research, spec, plan, plan-review, progress, review, report, adr
-  bin/                            preflight, healthcheck, new-task, sec-check, trace-ac, red, glossary, tasks, worktree, cleanup-check, prune-merged, suggest, sync, update, …
+  bin/                            preflight, healthcheck, new-task, sec-check, trace-ac, red, glossary, tasks,
+                                  metrics, board, verify, worktree, cleanup-check, prune-merged, suggest, sync, update, …
+  lib/                            tasks.mjs (reads bin/tasks --json), metrics.mjs (the C-1 document), publish.mjs (the C-2 payload)
+  board/                          the local board: server.mjs (node:http, loopback only) and public/ (HTML, CSS, ES modules, SVG charts)
   README.md                       this guide
 opencode.json                     default model and agent, permission rules
 .opencode/
@@ -137,6 +141,7 @@ docs/
   decisions/                      ADRs (+ archive/, README index)
   domain/glossary.md              ubiquitous language
 .github/                          CI (runs scripts/check), PR template
+tests/                            the starter's own `node --test` suite (starter-only: not in the manifest, never shipped)
 ```
 
 ### A task folder
@@ -207,6 +212,9 @@ Cost is measured by opencode and reported **per period, not per task**: usage is
 
 Each PR report also contains that task's metrics block.
 
+### Publishing (opt-in)
+`/metrics publish` sends the aggregated numbers to the starter repository, so the maintainer can compare how the workflow performs across projects. Nothing is sent automatically: the command first runs `metrics --publish --dry-run`, shows the payload and the target (repository and issue title), and posts only after your explicit yes; no other command or event can publish. One issue per project (`metrics: <project id>`, the root commit hashed) collects one comment per publish. The payload is built from an allowlist (contract C-2) and contains tasks, tiers, medians in whole minutes, duration buckets, first-pass rates, escaped defects, subagent runs per role, red rework, failing scripts, review categories, tokens and cost — no slugs, titles, blocked reasons, PR numbers, branch names, paths, diff sizes, model names or project name. That privacy rule (KB-12) holds by construction: the payload is never a filtered copy of the full document. Without `gh`, without authentication, or on any `gh` failure it prints the comment to post by hand.
+
 ## Where work lives: backlog, tasks, PRD
 
 Everything is in the repo; GitHub issues are not used ([ADR-0003](decisions/0003-repo-only-task-tracking.md), FLOW-8). Each piece of work is in exactly one place:
@@ -228,7 +236,7 @@ docs/tasks/archive/2026/…              done          (+ one line in HISTORY.md
 
 - Each backlog item is checked against the PRD when added (KB-11): `fits <goal/flow step>`, `non-goal`, `breaks-flow`, `outside` or `needs-info`. `/backlog check` re-checks everything after you change the PRD.
 - Follow-ups you tick in a PR report become backlog items (AUTO-6).
-- `/task-status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only Kanban page in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. It works on any screen size and has a filter box. Task files and backlog items open as formatted pages (including files that exist only on a branch). A **Documents** bar opens the PRD, architecture, glossary, ADRs and READMEs of the current checkout the same way, plus any version changed in another worktree or branch, labelled with that branch; each page has a sidebar with all documents and a table of contents, and links between files work. The pages are generated next to the board, outside the repo. To change anything you see there, use the commands, not the files.
+- `/task-status` shows active tasks and the top of the backlog; `/board` shows everything as a read-only local app in your browser (FLOW-9). It reads task branches and worktrees too, so tasks in progress are visible from `main`. It works on any screen size, has a filter box, and re-reads the disk every 5 s without a full reload: the filter, the open document, the scroll position and the chosen range survive. Task files and backlog items open as formatted pages (including files that exist only on a branch). A **Documents** bar opens the PRD, architecture, glossary, ADRs and READMEs of the current checkout the same way, plus any version changed in another worktree or branch, labelled with that branch; each page has a sidebar with all documents and a table of contents, and links between files work. The **Metrics view** draws `metrics --json` for the last 4 or 12 weeks, all time, or a custom range. The server listens on `127.0.0.1` only and writes nothing in the repo; starting `/board` again reuses a running one for the same repository. To change anything you see there, use the commands, not the files.
 
 ## Parallel tasks, dependencies and contracts
 

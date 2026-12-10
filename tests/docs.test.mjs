@@ -73,4 +73,37 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     assert.match(section, /verify\.log/)
     assert.match(section, /per period/)
   })
+
+  await t.test("ADR-0007 requires node and is indexed", () => {
+    const adr = read(".ai-workflow/decisions/0007-node-for-board-and-metrics.md")
+    assert.match(adr, /Node \(≥ 20\)|Node >= 20/)
+    assert.match(adr, /node:http/)
+    assert.match(adr, /no npm dependencies/i)
+    assert.match(read(".ai-workflow/decisions/README.md"), /0007-node-for-board-and-metrics\.md/)
+  })
+
+  await t.test("CMD-4 and FLOW-9 describe the tooling this branch ships", () => {
+    const cmd4 = read("AGENTS.md").match(/^- \*\*CMD-4\*\*.*$/m)?.[0] ?? ""
+    assert.match(cmd4, /`verify`/)
+    const flow9 = read("AGENTS.md").match(/^- \*\*FLOW-9\*\*.*$/m)?.[0] ?? ""
+    assert.match(flow9, /127\.0\.0\.1/)
+    assert.match(flow9, /writes nothing to the repo/)
+  })
+
+  await t.test("the README documents requirements, board, metrics, publishing and the layout", () => {
+    const readme = read(".ai-workflow/README.md")
+    assert.match(readme, /Node 20 or newer is required/i)
+    const row = (command) => readme.split("\n").find((line) => line.startsWith(`| \`${command}`)) ?? ""
+    assert.match(row("/board"), /local app|Metrics view/i)
+    assert.match(row("/board"), /--check/)
+    assert.match(row("/metrics publish"), /--dry-run/)
+    const measuring = readme.split("## Measuring the workflow")[1].split("\n## ")[0]
+    assert.match(measuring, /metrics --publish/)
+    assert.match(measuring, /aggregat/i)
+    assert.match(measuring, /privacy|project name/i)
+    const layout = readme.split("## Repository map")[1].split("### A task folder")[0]
+    for (const entry of [/^\s+board\//m, /^\s+lib\//m, /^tests\//m]) {
+      assert.match(layout, entry, `the layout must list ${entry}`)
+    }
+  })
 })
