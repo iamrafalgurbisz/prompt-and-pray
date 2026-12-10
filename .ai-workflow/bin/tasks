@@ -8,6 +8,16 @@ cd "$(dirname "$0")/../.."
 active=false
 [ "${1:-}" = "--active" ] && active=true
 
+if [ "${1:-}" = "--json" ]; then
+  # I-4: the same tasks, in the same order, as aw_tasks — one object each, as a JSON array.
+  aw_tasks | while IFS=$'\t' read -r name loc label; do
+    merged=false; aw_merged "$name" && merged=true
+    jq -cn --arg name "$name" --arg loc "$loc" --arg label "$label" --argjson merged "$merged" \
+      '{name:$name, loc:$loc, label:$label, merged:$merged}'
+  done | jq -s .
+  exit 0
+fi
+
 field() { sed -n "s/^$1:[[:space:]]*//p" "$2" | head -1 | sed -E 's/[[:space:]]+#.*$//'; }
 
 shopt -s nullglob
