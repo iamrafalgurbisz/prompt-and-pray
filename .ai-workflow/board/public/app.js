@@ -1,7 +1,10 @@
-// The board app: task cards across worktrees and branches, the backlog, and the project documents.
-// It polls /api/board every 5 s and re-renders only what changed, so the filter, the open document and
-// the scroll position survive (no page reload; state lives in this closure and in the DOM).
+// The board app: task cards across worktrees and branches, the backlog, the project documents and the
+// metrics view. It polls /api/board (and the visible metrics) every 5 s and re-renders only what
+// changed, so the filter, the open document, the scroll position and the chosen range survive.
 import { page } from "./markdown.js"
+import {
+  blockedChart, costChart, flowChart, ratesChart, redChart, reviewChart, rolesChart, stageChart, verifyChart,
+} from "./charts.js"
 
 const POLL_MS = 5000
 const COLUMNS = [
@@ -13,6 +16,11 @@ const COLUMNS = [
   { id: "blocked", label: "Blocked / waiting" },
   { id: "done", label: "Done" },
 ]
+const FLOW_LABELS = [["lead", "lead"], ["plan", "plan"], ["approval_wait", "approval wait"],
+  ["build", "build"], ["pr_to_merge", "PR to merge"]]
+const RATE_LABELS = [["plan_first_pass", "plan first pass"], ["no_block", "no block"],
+  ["verify_first_pass", "verify first pass"], ["review_first_pass", "review first pass"],
+  ["pr_no_changes", "PR without changes"]]
 
 const state = { board: null, connected: true, docId: null }
 
@@ -25,6 +33,15 @@ const el = (tag, text, className) => {
 
 const statusText = () => document.getElementById("status-text")
 const filterInput = () => document.getElementById("q")
+const isoDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+
+function duration(seconds) {
+  if (!Number.isFinite(seconds)) return ""
+  if (seconds < 60) return `${Math.round(seconds)}s`
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`
+  if (seconds < 86400) return `${Math.round(seconds / 3600 * 10) / 10}h`
+  return `${Math.round(seconds / 86400 * 10) / 10}d`
+}
 
 // --- board -------------------------------------------------------------------------------------
 
@@ -102,8 +119,7 @@ function backlogCard(item) {
 
 function applyFilter() {
   const query = filterInput().value.toLowerCase().trim()
-  const sections = document.querySelectorAll(".col")
-  sections.forEach((section) => {
+  for (const section of document.querySelectorAll(".col")) {
     const cards = [...section.querySelectorAll(".card")]
     let shown = 0
     for (const card of cards) {
@@ -113,7 +129,7 @@ function applyFilter() {
     }
     section.querySelector(".cnt").textContent = String(shown)
     section.classList.toggle("none", shown === 0)
-  })
+  }
 }
 
 function renderBoard() {
@@ -237,11 +253,7 @@ function docLink(id, text, className) {
 }
 
 function markCurrent() {
-  markCurrentIn(document.getElementById("side"))
-}
-
-function markCurrentIn(container) {
-  for (const anchor of container.querySelectorAll("a")) {
+  for (const anchor of document.getElementById("side").querySelectorAll("a")) {
     anchor.classList.toggle("on", anchor.getAttribute("href") === `#doc=${encodeURIComponent(state.docId ?? "")}`)
   }
 }
@@ -267,18 +279,143 @@ async function showDoc(id) {
   }
 }
 
+// --- metrics -----------------------------------------------------------------------------------
+
+function rangeQuery() {
+  const kind = document.getElementById("range").value
+  if (kind === "all") return ""
+  if (kind === "custom") {
+    const params = new URLSearchParams()
+    const since = document.getElementById("since").value
+    const until = document.getElementById("until").value
+    if (since) params.set("since", since)
+    if (until) params.set("until", until)
+    return params.toString()
+  }
+  const weeks = kind === "12w" ? 12 : 4
+  const since = new Date()
+  since.setDate(since.getDate() - weeks * 7)
+  return `since=${isoDate(since)}`
+}
+
+function tile(label, value, hint) {
+  const box = el("div", null, "tile")
+  box.append(el("div", value, "tile-value"), el("div", label, "tile-label"))
+  if (hint) box.append(el("div", hint, "tile-hint"))
+  return box
+}
+
+function chartCard(title, svg) {
+  const figure = el("figure", null, "chart-card")
+  figure.append(el("figcaption", title))
+  const box = el("div", null, "chart-box")
+  box.innerHTML = svg
+  figure.append(box)
+  return figure
+}
+
+function costBlock(cost) {
+  const box = el("section", null, "cost")
+  box.append(el("h3", "Cost"))
+  if (!cost || !cost.available) {
+    box.append(el("p", `Cost unavailable — ${cost?.reason ?? "not measured"}`, "empty"))
+    return box
+  }
+  const tokens = cost.tokens ?? {}
+  const usd = Math.round((cost.cost_usd ?? 0) * 100) / 100
+  box.append(el("p", `${cost.sessions ?? 0} sessions · ${cost.subagents ?? 0} subagents · `
+    + `${cost.steps ?? 0} steps · $${usd}`))
+  box.append(el("p", `tokens: ${tokens.input ?? 0} in · ${tokens.output ?? 0} out · `
+    + `${tokens.reasoning ?? 0} reasoning · ${tokens.cache_read ?? 0} cache read`, "sub"))
+  if (cost.note) box.append(el("p", cost.note, "sub"))
+  return box
+}
+
+function renderMetrics(doc) {
+  document.getElementById("metrics-status").textContent = `metrics updated ${new Date(doc.generated_at).toLocaleTimeString()}`
+  const host = document.getElementById("metrics")
+  host.replaceChildren()
+  const summary = doc.summary ?? {}
+  const roles = summary.roles ?? {}
+  const runs = Object.values(roles).reduce((sum, role) => sum + (role.runs ?? 0), 0)
+  const failed = Object.values(roles).reduce((sum, role) => sum + (role.failed ?? 0), 0)
+  const failures = Object.values(summary.verification?.failures_by_script ?? {}).reduce((sum, count) => sum + count, 0)
+
+  const tiles = el("div", null, "tiles")
+  tiles.append(
+    tile("tasks", String(summary.tasks ?? 0), `${summary.merged ?? 0} merged`),
+    tile("blocked", String(summary.blocked?.count ?? 0), duration(summary.blocked?.total_s)),
+    tile("waiting", String(summary.blocked?.waiting_count ?? 0), duration(summary.blocked?.waiting_total_s)),
+    tile("red rework", `${summary.red?.reds ?? 0} / ${summary.red?.acs ?? 0}`, `${summary.red?.re_reds ?? 0} re-red, ${summary.red?.no_red ?? 0} no-red`),
+    tile("verify runs", String(summary.verification?.runs ?? 0), `${failures} failures`),
+    tile("review rounds", String(summary.review?.rounds ?? 0), `${summary.escaped?.blocker_major ?? 0} blocker/major`),
+    tile("subagent runs", String(runs), `${failed} failed`),
+  )
+  host.append(tiles)
+
+  const rateTiles = el("div", null, "tiles")
+  for (const [key, label] of RATE_LABELS) {
+    const rate = summary.rates?.[key]
+    rateTiles.append(tile(label, rate?.of ? `${Math.round((rate.n / rate.of) * 100)}%` : "—",
+      rate?.of ? `${rate.n}/${rate.of}` : ""))
+  }
+  host.append(el("h3", "First-pass rates"), rateTiles)
+
+  if (summary.tasks === 0) host.append(el("p", "No tasks in this range.", "empty"))
+
+  const flow = summary.flow_median_s ?? {}
+  const flowText = FLOW_LABELS.map(([key, label]) => `${label}: ${duration(flow[key]) || "—"}`).join(" · ")
+  host.append(el("p", flowText, "sub"))
+
+  const charts = el("div", null, "charts")
+  charts.append(
+    chartCard("Stage time per week", stageChart(doc)),
+    chartCard("First-pass rates over time", ratesChart(doc)),
+    chartCard("Flow medians", flowChart(doc)),
+    chartCard("Subagent runs per role", rolesChart(doc)),
+    chartCard("Blocked time", blockedChart(doc)),
+    chartCard("Red rework", redChart(doc)),
+    chartCard("Verification failures by script", verifyChart(doc)),
+    chartCard("Review findings by category", reviewChart(doc)),
+    chartCard("Cost per period", costChart(doc)),
+  )
+  host.append(charts)
+  host.append(costBlock(doc.cost))
+  if ((doc.warnings ?? []).length > 0) {
+    const box = el("section", null, "warnings")
+    box.append(el("h3", "Warnings"))
+    const list = el("ul")
+    for (const warning of doc.warnings) list.append(el("li", warning))
+    box.append(list)
+    host.append(box)
+  }
+}
+
+async function refreshMetrics() {
+  const query = rangeQuery()
+  try {
+    const response = await fetch(`/api/metrics${query ? `?${query}` : ""}`)
+    if (!response.ok) throw new Error(`status ${response.status}`)
+    state.metrics = await response.json()
+    renderMetrics(state.metrics)
+  } catch {
+    document.getElementById("metrics-status").textContent = "metrics unavailable — the server did not answer"
+  }
+}
+
 // --- views and routing -------------------------------------------------------------------------
 
 function showView(view) {
-  document.getElementById("view-board").hidden = view !== "board"
-  document.getElementById("view-doc").hidden = view !== "doc"
+  for (const name of ["board", "doc", "metrics"]) document.getElementById(`view-${name}`).hidden = name !== view
   document.getElementById("tab-board").classList.toggle("on", view === "board")
+  document.getElementById("tab-metrics").classList.toggle("on", view === "metrics")
   document.body.dataset.view = view
   if (view !== "doc") {
     state.docId = null
     document.getElementById("toc").replaceChildren()
     markCurrent()
   }
+  if (view === "metrics") refreshMetrics()
 }
 
 function openDoc(id) {
@@ -287,19 +424,16 @@ function openDoc(id) {
 
 function route() {
   const hash = location.hash.slice(1)
-  if (hash.startsWith("doc=")) {
-    showDoc(decodeURIComponent(hash.slice(4)))
-  } else {
-    showView("board")
-  }
+  if (hash.startsWith("doc=")) showDoc(decodeURIComponent(hash.slice(4)))
+  else if (hash === "metrics") showView("metrics")
+  else showView("board")
 }
 
 // --- refresh -----------------------------------------------------------------------------------
 
 function setStatus(connected, generatedAt) {
   state.connected = connected
-  const status = document.getElementById("status")
-  status.classList.toggle("offline", !connected)
+  document.getElementById("status").classList.toggle("offline", !connected)
   if (!connected) {
     statusText().textContent = "disconnected — retrying…"
     return
@@ -323,12 +457,30 @@ async function refreshBoard() {
 
 async function refresh() {
   await refreshBoard()
+  if (document.body.dataset.view === "metrics") await refreshMetrics()
 }
 
 async function init() {
-  document.getElementById("q").addEventListener("input", applyFilter)
+  filterInput().addEventListener("input", applyFilter)
   document.getElementById("back").addEventListener("click", () => { location.hash = "" })
   document.getElementById("tab-board").addEventListener("click", () => { location.hash = "" })
+  document.getElementById("tab-metrics").addEventListener("click", () => { location.hash = "metrics" })
+  document.getElementById("range").addEventListener("change", () => {
+    const custom = document.getElementById("range").value === "custom"
+    document.getElementById("custom").hidden = !custom
+    if (custom && !document.getElementById("since").value) {
+      const since = new Date()
+      since.setDate(since.getDate() - 28)
+      document.getElementById("since").value = isoDate(since)
+      document.getElementById("until").value = isoDate(new Date())
+    }
+    if (document.body.dataset.view === "metrics") refreshMetrics()
+  })
+  for (const id of ["since", "until"]) {
+    document.getElementById(id).addEventListener("change", () => {
+      if (document.body.dataset.view === "metrics") refreshMetrics()
+    })
+  }
   window.addEventListener("hashchange", route)
   await refreshBoard()
   route()
