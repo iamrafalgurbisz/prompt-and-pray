@@ -25,7 +25,11 @@ const SLUG = "secret-slug-zq"
 const REASON = "waiting on vendor ACME-9182"
 const BRANCH = "feat/secret-branch-zq"
 const PR = "4711"
-const SENTINELS = [SLUG, REASON, "ACME-9182", BRANCH, "secret-branch", PR]
+// Map keys are free text in review.md, verify.log and events.log, so they are sentinels too.
+const CATEGORY = "secret-category"
+const SCRIPT = "secret-script"
+const ROLE = "secret-role"
+const SENTINELS = [SLUG, REASON, "ACME-9182", BRANCH, "secret-branch", PR, CATEGORY, SCRIPT, ROLE]
 
 const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/local/bin"]
 function nodeDir(repo) {
@@ -65,7 +69,14 @@ function projectRepo() {
     event(STARTED + 1300, "blocked", `"${REASON}"`),
     event(STARTED + 1900, "unblocked"),
     event(STARTED + 2400, "pr_opened"),
+    event(STARTED + 2450, "subagent_run", "role=tech-lead status=completed"),
+    event(STARTED + 2460, "subagent_run", `role=${ROLE} status=error`),
   ].join("\n") + "\n")
+  repo.write(`${rel}/verify.log`, [
+    `${STARTED + 2470} ${iso(STARTED + 2470)} run=1 lint fail exit=1`,
+    `${STARTED + 2470} ${iso(STARTED + 2470)} run=1 ${SCRIPT} fail exit=1`,
+    "",
+  ].join("\n"))
   repo.write(`${rel}/review.md`, [
     `# Code review: ${SLUG}`,
     "",
@@ -75,6 +86,7 @@ function projectRepo() {
     "| ID | Severity | Category | Location | Finding | Evidence | Suggested fix | Resolution |",
     "|---|---|---|---|---|---|---|---|",
     "| R-1 | major | correctness | `a.mjs:1` | a finding | evidence | fix | fixed |",
+    `| R-2 | minor | ${CATEGORY} | \`b.mjs:2\` | another finding | evidence | fix | fixed |`,
     "",
   ].join("\n"))
   return repo
@@ -122,7 +134,11 @@ test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", as
     assert.equal(payload.tasks, 1)
     assert.equal(payload.blocked.count, 1)
     assert.equal(payload.review.rounds, 1)
-    assert.deepEqual(payload.review.findings_by_category, { correctness: 1 })
+    assert.deepEqual(payload.review.findings_by_category, { correctness: 1, other: 1 })
+    // The named keys are kept; every unknown key is aggregated as "other", so free text cannot be
+    // published verbatim.
+    assert.deepEqual(payload.verification.failures_by_script, { lint: 1, other: 1 })
+    assert.deepEqual(payload.roles, { "tech-lead": { runs: 1, failed: 0 }, other: { runs: 1, failed: 1 } })
     assert.equal(payload.tokens, null)
     assert.equal(payload.cost_usd, null)
     assert.match(result.stdout, /dry run/)

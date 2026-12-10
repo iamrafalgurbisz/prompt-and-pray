@@ -8,6 +8,15 @@ import path from "node:path"
 
 const LABEL = "metrics"
 
+// The workflow's fixed vocabulary. These maps are keyed by free text (a review.md category cell, a
+// verify.log script, an events.log role), so only a known key may be published; anything else is
+// summed into "other" (security review 1: the allowlist must cover the keys, not just the fields).
+const CATEGORIES = new Set(["correctness", "tests", "security", "design", "scope", "docs", "style",
+  "plan-mismatch", "uncategorized"])
+const GATE_SCRIPTS = new Set(["format", "lint", "typecheck", "test", "build", "trace-ac", "glossary"])
+const SUBAGENT_ROLES = new Set(["technical-analyst", "solution-architect", "principal-engineer",
+  "software-engineer", "tech-lead", "security-engineer"])
+
 const hex12 = (value) => createHash("sha256").update(value).digest("hex").slice(0, 12)
 
 function readText(file) {
@@ -45,6 +54,29 @@ const min = (sec) => (sec === null || sec === undefined ? null : Math.round(sec 
 
 const minutesOf = (map) => Object.fromEntries(Object.entries(map).map(([key, sec]) => [key, min(sec)]))
 
+// countsBy <map> <allowed>: keep the known keys and sum every other key under "other".
+const OTHER = "other"
+function countsBy(map, allowed) {
+  const out = {}
+  for (const [key, count] of Object.entries(map ?? {})) {
+    const name = allowed.has(key) ? key : OTHER
+    out[name] = (out[name] ?? 0) + count
+  }
+  return out
+}
+
+// rolesBy <roles>: the same for role rows, which carry runs and failed.
+function rolesBy(roles) {
+  const out = {}
+  for (const [role, row] of Object.entries(roles ?? {})) {
+    const name = SUBAGENT_ROLES.has(role) ? role : OTHER
+    const total = (out[name] ??= { runs: 0, failed: 0 })
+    total.runs += row.runs ?? 0
+    total.failed += row.failed ?? 0
+  }
+  return out
+}
+
 // durationBuckets <tasks>: how long tasks took from start to merged, in coarse bands — a distribution
 // survives small samples, where a median hides the split.
 export function durationBuckets(tasks) {
@@ -80,15 +112,15 @@ export function buildPayload(doc, { root }) {
     blocked: { count: summary.blocked.count, total_min: min(summary.blocked.total_s) },
     rates: summary.rates,
     escaped: summary.escaped,
-    roles: summary.roles,
+    roles: rolesBy(summary.roles),
     red: summary.red,
     verification: {
       runs: summary.verification.runs,
-      failures_by_script: summary.verification.failures_by_script,
+      failures_by_script: countsBy(summary.verification.failures_by_script, GATE_SCRIPTS),
     },
     review: {
       rounds: summary.review.rounds,
-      findings_by_category: summary.review.findings_by_category,
+      findings_by_category: countsBy(summary.review.findings_by_category, CATEGORIES),
     },
     tokens: cost ? cost.tokens : null,
     cost_usd: cost ? cost.cost_usd : null,
