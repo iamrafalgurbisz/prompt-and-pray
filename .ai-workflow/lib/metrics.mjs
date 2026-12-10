@@ -1,5 +1,5 @@
 // Workflow metrics (FLOW-7): one computation of the C-1 document, derived only from task artifacts,
-// events.log, git and GitHub (plus opencode's measured usage from step 2.4). The text report is
+// events.log (including the plugin's `secs=` per subagent run), git and GitHub. The text report is
 // rendered from the same object, so the report, the board and publishing cannot disagree.
 //
 // `metrics --json` prints exactly one JSON object (C-1) on stdout; diagnostics go to stderr.
@@ -107,7 +107,9 @@ export function blockedOf(events) {
   return out
 }
 
-// rolesOf <events> → {"<agent>": {runs, failed}}. A legacy "role=… stage=…" line counts as completed.
+// rolesOf <events> → {"<agent>": {runs, failed, secs, untimed}}. `secs` is the plugin-measured
+// wall-clock sum (C-3); a line without it is an untimed run, never a 0-minute one (AC-3). A legacy
+// "role=… stage=…" line counts as completed.
 export function rolesOf(events) {
   const roles = {}
   for (const event of events) {
@@ -115,9 +117,12 @@ export function rolesOf(events) {
     const role = /(?:^| )role=(\S+)/.exec(event.note)?.[1]
     if (!role) continue
     const status = /(?:^| )status=(\S+)/.exec(event.note)?.[1] ?? "completed"
-    const row = (roles[role] ??= { runs: 0, failed: 0 })
+    const secs = /(?:^| )secs=(\d+)/.exec(event.note)?.[1]
+    const row = (roles[role] ??= { runs: 0, failed: 0, secs: 0, untimed: 0 })
     row.runs += 1
     if (status === "error") row.failed += 1
+    if (secs === undefined) row.untimed += 1
+    else row.secs += Number(secs)
   }
   return roles
 }
@@ -288,6 +293,8 @@ function deriveTask(root, entry, now) {
   }
   task.blocked = blockedOf(events)
   task.roles = rolesOf(events)
+  const untimedRuns = Object.values(task.roles).reduce((total, row) => total + row.untimed, 0)
+  if (untimedRuns > 0) warn(`${untimedRuns} subagent run(s) without secs (untimed)`)
   const closedBlocked = task.blocked.reduce((total, interval) => total + (interval.secs ?? 0), 0)
   if (started !== null && ready !== null) task.flow_s.plan = Math.max(0, ready - started)
   if (approved !== null) task.flow_s.approval_wait = approvalWait
@@ -446,9 +453,11 @@ function summarize(derived, root, since) {
       add(summary.blocked, waiting ? "waiting_total_s" : "total_s", interval.secs ?? 0)
     }
     for (const [role, row] of Object.entries(task.roles)) {
-      const total = (summary.roles[role] ??= { runs: 0, failed: 0 })
+      const total = (summary.roles[role] ??= { runs: 0, failed: 0, secs: 0, untimed: 0 })
       total.runs += row.runs
       total.failed += row.failed
+      total.secs += row.secs
+      total.untimed += row.untimed
     }
     for (const key of ["acs", "reds", "re_reds", "no_red"]) summary.red[key] += task.red[key]
     summary.verification.runs += task.verify_runs
@@ -530,7 +539,7 @@ function ghPr(root, pr) {
 // --- document --------------------------------------------------------------------------------
 
 function build({ root = process.cwd(), now = Math.floor(Date.now() / 1000), since = null, until = null,
-  taskSlug = null, gh = true, cost = true } = {}) {
+  taskSlug = null, gh = true } = {}) {
   const entries = listTasks(root)
   if (taskSlug !== null && !entries.some((entry) => entry.name.slice(11) === taskSlug)) {
     throw new Error(`task '${taskSlug}' not found`)
@@ -552,80 +561,16 @@ function build({ root = process.cwd(), now = Math.floor(Date.now() / 1000), sinc
     }
   }
   const doc = {
-    schema: 1,
+    schema: 2,
     generated_at: new Date(now * 1000).toISOString(),
     range: { since, until },
     gh: ghUsed,
     summary: summarize(derived, root, since),
     tasks: derived.map(({ task }) => task),
     series: seriesOf(derived),
-    cost: costOf(cost, { root, since, until }),
     warnings: derived.flatMap(({ warnings }) => warnings),
   }
   return { doc, derived }
-}
-
-// Cost and tokens are measured usage from the documented CLI (AC-8), per period for the opencode
-// project — never per task, and never read from opencode's database, which holds credentials.
-const COST_NOTE = "Cost is per period for the opencode project, not per task. It is partial: providers without per-token billing report 0. Sessions of checkouts that opencode tracks as another project are not included."
-
-const modelName = (model) => {
-  if (typeof model === "string") return model
-  return model?.id ?? model?.name ?? "unknown"
-}
-
-function costOf(enabled, { root, since, until }) {
-  if (!enabled) return { available: false, reason: "disabled by --no-cost" }
-  if (until !== null) {
-    return { available: false, reason: "a range with an end date cannot be priced: opencode stats has steps per day, not cost per day" }
-  }
-  const args = ["stats", "--json", "--project", "."]
-  if (since === null) {
-    args.push("--all")
-  } else {
-    const now = new Date()
-    const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())
-    const days = Math.max(0, Math.floor((today - Date.parse(`${since}T00:00:00Z`)) / 86400000))
-    args.push("--days", String(days))
-  }
-  let raw
-  try {
-    raw = execFileSync("opencode", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
-  } catch (error) {
-    return { available: false, reason: error.code === "ENOENT" ? "opencode is not installed" : "opencode stats failed" }
-  }
-  let stats
-  try {
-    stats = JSON.parse(raw)
-  } catch {
-    return { available: false, reason: "opencode stats returned invalid JSON" }
-  }
-  if (typeof stats?.range?.from !== "number" || typeof stats?.range?.to !== "number") {
-    return { available: false, reason: "opencode stats returned an unexpected shape" }
-  }
-  const tokens = stats.tokens ?? {}
-  return {
-    available: true,
-    scope: "project",
-    range: { from: Math.floor(stats.range.from / 1000), to: Math.floor(stats.range.to / 1000) },
-    sessions: stats.sessions ?? 0,
-    subagents: stats.subagents ?? 0,
-    steps: stats.steps ?? 0,
-    tokens: {
-      input: tokens.input ?? 0,
-      output: tokens.output ?? 0,
-      reasoning: tokens.reasoning ?? 0,
-      cache_read: tokens.cache?.read ?? 0,
-      cache_write: tokens.cache?.write ?? 0,
-    },
-    cost_usd: stats.cost ?? 0,
-    models: (stats.models ?? []).map((row) => ({
-      model: modelName(row.model),
-      steps: row.steps ?? 0,
-      cost_usd: row.cost ?? 0,
-    })),
-    note: COST_NOTE,
-  }
 }
 
 export function buildMetrics(options) {
@@ -653,6 +598,9 @@ function table(headers, rows) {
 }
 
 function renderTaskBlock(task) {
+  const runs = Object.values(task.roles).reduce((total, row) => total + row.runs, 0)
+  const minutes = Math.round(Object.values(task.roles).reduce((total, row) => total + row.secs, 0) / 60)
+  const untimed = Object.values(task.roles).reduce((total, row) => total + row.untimed, 0)
   return table(["Metric", "Value"], [
     ["Time to plan (start → plan ready)", dur(task.flow_s.plan)],
     ["Waiting for plan approval (you)", dur(task.flow_s.approval_wait)],
@@ -664,7 +612,8 @@ function renderTaskBlock(task) {
     ["Verification runs", num(task.verify_runs)],
     ["Code-review rounds · blocker/major findings", `${num(task.review_rounds)} · ${num(task.blocker_major)}`],
     ["Minor deviations · follow-ups", `${num(task.deviations)} · ${num(task.follow_ups)}`],
-    ["Tier · subagent runs", `${task.tier || "–"} · ${num(Object.values(task.roles).reduce((total, row) => total + row.runs, 0))}`],
+    ["Tier · subagent runs", `${task.tier || "–"} · ${num(runs)}`],
+    ["Agent minutes · untimed runs", `${num(minutes)} min · ${num(untimed)}`],
     ["ACs / planned tests", `${num(task.acs)} / ${num(task.tests)}`],
   ])
 }
@@ -737,28 +686,13 @@ function render(doc, derived, { taskSlug = null } = {}) {
   }
   lines.push("")
 
-  lines.push("## Cost (per period, from opencode stats)", "")
-  if (doc.cost.available) {
-    lines.push(table(["Sessions", "Subagents", "Steps", "Tokens in / out / reasoning", "Cache read / write", "Cost (USD)"], [[
-      num(doc.cost.sessions), num(doc.cost.subagents), num(doc.cost.steps),
-      `${num(doc.cost.tokens.input)} / ${num(doc.cost.tokens.output)} / ${num(doc.cost.tokens.reasoning)}`,
-      `${num(doc.cost.tokens.cache_read)} / ${num(doc.cost.tokens.cache_write)}`, `$${doc.cost.cost_usd}`,
-    ]]))
-    if (doc.cost.models.length > 0) {
-      lines.push("", "### Cost by model", "",
-        table(["Model", "Steps", "Cost (USD)"], doc.cost.models.map((row) => [row.model, num(row.steps), `$${row.cost_usd}`])))
-    }
-    lines.push("", `_${doc.cost.note}_`)
-  } else {
-    lines.push(`_Not available: ${doc.cost.reason}._`)
-  }
-  lines.push("")
-
+  lines.push("## Agent minutes", "")
   const roles = Object.entries(summary.roles)
-  const runs = derived.map(({ task }) => Object.values(task.roles).reduce((total, row) => total + row.runs, 0))
-  lines.push("## Cost proxies (subagent runs from events.log)", "",
-    table(["Subagent runs per task (median)", "Runs per role"], [[num(median(runs)),
-      roles.length > 0 ? roles.map(([role, row]) => `${role} ${row.runs}${row.failed > 0 ? ` (${row.failed} failed)` : ""}`).join(" · ") : "–"]]), "")
+  lines.push(roles.length > 0
+    ? table(["Role", "Minutes", "Runs", "Untimed"],
+      roles.map(([role, row]) => [role, num(Math.round(row.secs / 60)), num(row.runs), num(row.untimed)]))
+    : "_No subagent runs yet._")
+  lines.push("")
 
   const diffs = derived.filter(({ task }) => task.diff !== null).map(({ task }) => task.diff)
   const avg = (key) => (diffs.length > 0 ? Math.round(diffs.reduce((total, diff) => total + diff[key], 0) / diffs.length) : null)
@@ -790,8 +724,12 @@ function render(doc, derived, { taskSlug = null } = {}) {
 // --- CLI -------------------------------------------------------------------------------------
 
 const USAGE = `Usage: .ai-workflow/bin/metrics [--json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
-                           [--task <slug>] [--no-gh] [--no-cost]
+                           [--task <slug>] [--no-gh]
        .ai-workflow/bin/metrics --publish [--dry-run]`
+
+// An argument the command does not accept; unlike a runtime failure it is answered with the usage.
+class UsageError extends Error {
+}
 
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -801,13 +739,13 @@ function validDate(value) {
 }
 
 function parseArgs(argv) {
-  const options = { json: false, since: null, until: null, taskSlug: null, gh: true, cost: true,
+  const options = { json: false, since: null, until: null, taskSlug: null, gh: true,
     publish: false, dryRun: false }
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
     const value = () => {
       const next = argv[++index]
-      if (next === undefined) throw new Error(`${arg} needs a value`)
+      if (next === undefined) throw new UsageError(`${arg} needs a value`)
       return next
     }
     switch (arg) {
@@ -816,16 +754,15 @@ function parseArgs(argv) {
       case "--until": options.until = value(); break
       case "--task": options.taskSlug = value(); break
       case "--no-gh": options.gh = false; break
-      case "--no-cost": options.cost = false; break
       case "--publish": options.publish = true; break
       case "--dry-run": options.dryRun = true; break
       case "-h": case "--help": options.help = true; break
-      default: throw new Error(`unknown argument ${arg}`)
+      default: throw new UsageError(`unknown argument ${arg}`)
     }
   }
-  if (options.dryRun && !options.publish) throw new Error("--dry-run only applies to --publish")
-  if (options.since !== null && !validDate(options.since)) throw new Error(`invalid date for --since: ${options.since}`)
-  if (options.until !== null && !validDate(options.until)) throw new Error(`invalid date for --until: ${options.until}`)
+  if (options.dryRun && !options.publish) throw new UsageError("--dry-run only applies to --publish")
+  if (options.since !== null && !validDate(options.since)) throw new UsageError(`invalid date for --since: ${options.since}`)
+  if (options.until !== null && !validDate(options.until)) throw new UsageError(`invalid date for --until: ${options.until}`)
   return options
 }
 
@@ -836,8 +773,7 @@ function main(argv) {
     return
   }
   if (options.publish) {
-    const { doc } = build({ root: process.cwd(), since: options.since, until: options.until,
-      gh: options.gh, cost: options.cost })
+    const { doc } = build({ root: process.cwd(), since: options.since, until: options.until, gh: options.gh })
     const result = publish({ root: process.cwd(), doc, dryRun: options.dryRun })
     if (result.stdout) process.stdout.write(result.stdout)
     if (result.stderr) process.stderr.write(result.stderr)
@@ -850,7 +786,6 @@ function main(argv) {
     until: options.until,
     taskSlug: options.taskSlug,
     gh: options.gh,
-    cost: options.cost,
   })
   process.stdout.write(options.json
     ? `${JSON.stringify(doc)}\n`
@@ -862,6 +797,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     main(process.argv.slice(2))
   } catch (error) {
     console.error(`metrics: ${error.message}`)
+    if (error instanceof UsageError) console.error(USAGE)
     process.exit(1)
   }
 }

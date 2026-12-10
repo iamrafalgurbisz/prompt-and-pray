@@ -159,6 +159,6 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
     assert.match(result.stdout, /PASS\s+\[CMD-4\]\s+node v\d+/, "node is a checked tool")
     assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+\.ai-workflow\/bin\/verify missing/)
     assert.match(result.stdout, /PASS\s+\[FLOW-9\]\s+board --check passes/)
-    assert.match(result.stdout, /PASS\s+\[FLOW-7\]\s+metrics --json emits schema 1/)
+    assert.match(result.stdout, /PASS\s+\[FLOW-7\]\s+metrics --json emits schema 2/)
   })
 })

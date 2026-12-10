@@ -710,7 +710,7 @@ async function selfCheck(root) {
     } catch {
       /* reported below */
     }
-    record("GET /api/metrics", metrics.status === 200 && metricsBody?.schema === 1, `status ${metrics.status}`)
+    record("GET /api/metrics", metrics.status === 200 && metricsBody?.schema === 2, `status ${metrics.status}`)
 
     const index = await probe(port, { path: "/" })
     record("GET /", index.status === 200, `status ${index.status}`)
