@@ -3,7 +3,10 @@
 // fenced code, blockquotes, rules, links, emphasis, inline code. Raw HTML is escaped, never rendered.
 // Pure functions only: the app inserts their output, so nothing here touches the DOM or the network.
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
-const safeHref = (h) => (/^\s*(javascript|data|vbscript):/i.test(h) ? "#" : h)
+// Control characters and whitespace can hide a scheme from a denylist (`\x01javascript:`), so any
+// target that contains one is neutralised before the scheme check.
+const CONTROL_OR_SPACE = /[\u0000-\u0020\u007f]/
+const safeHref = (h) => (CONTROL_OR_SPACE.test(h) || /^(javascript|data|vbscript):/i.test(h) ? "#" : h)
 const slug = (s) => s.toLowerCase().replace(/<[^>]+>/g, "").replace(/[^\w\- ]+/g, "").trim().replace(/\s/g, "-")
 
 function inline(s) {

@@ -142,6 +142,12 @@ test("[metrics-board:AC-15] links keep their targets, relative links between doc
   assert.match(render("[Board](/api/board)"), /<a href="\/api\/board">Board<\/a>/)
   assert.match(render("[Site](https://example.com/x)"), /href="https:\/\/example\.com\/x"/)
   assert.match(render("[Bad](javascript:alert(1))"), /href="#"/)
+  // A leading control character must not hide a scheme (security review 2).
+  for (const href of ["\u0001javascript:alert(1)", "\u001bjavascript:alert(1)", "\u007fjavascript:alert(1)"]) {
+    assert.match(render(`[Bad](${href})`), /href="#"/, `hidden scheme: ${JSON.stringify(href)}`)
+  }
+  // A control character anywhere in the target is neutralised too.
+  assert.match(render("[Bad](https://example.com/x\u0001y)"), /href="#"/)
 })
 
 test("[metrics-board:AC-15] raw HTML in a document is shown as text, never rendered", () => {
