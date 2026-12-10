@@ -94,6 +94,28 @@ export function makeRepo() {
   return repo
 }
 
+// A fake `gh` at the system boundary (tests/lib/fake-gh.cjs): it records every call and keeps the
+// `metrics` issue of the fixture in a state directory the test can inspect.
+export function fakeGh(repo, { name = "fakegh" } = {}) {
+  const dir = repo.path(`${name}/bin`)
+  const state = repo.path(`${name}/state`)
+  mkdirSync(dir, { recursive: true })
+  mkdirSync(state, { recursive: true })
+  copyFileSync(path.join(REPO, "tests/lib/fake-gh.cjs"), path.join(dir, "gh"))
+  chmodSync(path.join(dir, "gh"), 0o755)
+  const readJson = (file, fallback) => {
+    const full = path.join(state, file)
+    return existsSync(full) ? JSON.parse(readFileSync(full, "utf8")) : fallback
+  }
+  return {
+    dir,
+    state,
+    calls: () => (existsSync(path.join(state, "calls.log")) ? readFileSync(path.join(state, "calls.log"), "utf8") : ""),
+    labels: () => readJson("labels.json", []),
+    issues: () => readJson("issues.json", []),
+  }
+}
+
 // The real plugin source, loaded for a fixture. The starter's plugin is ESM in a .js file (opencode
 // loads it itself); plain `node` only treats .mjs as ESM without a package.json, so the test copies the
 // untouched file next to its untouched guard module.

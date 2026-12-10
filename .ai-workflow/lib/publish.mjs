@@ -130,7 +130,82 @@ export function publish({ root, doc, dryRun = false }) {
       ].join("\n"),
     }
   }
-  return manual(repo, payload, sha, "posting to GitHub is not available yet")
+  if (!hasGh()) return manual(repo, payload, sha, "gh is not installed or not working")
+  if (!authenticated(root)) return manual(repo, payload, sha, "gh is not authenticated")
+  if (!repo) return manual(repo, payload, sha, "the upstream in .ai-workflow/lock is not a GitHub repository")
+  return post(root, repo, payload, sha, commentBody(payload, sha))
+}
+
+// Every gh call is one argv, never a shell; a non-zero exit throws and becomes the by-hand fallback.
+const gh = (root, args, input) => execFileSync("gh", args,
+  { cwd: root, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], input })
+
+function hasGh() {
+  try {
+    gh(process.cwd(), ["--version"])
+    return true
+  } catch {
+    return false
+  }
+}
+
+function authenticated(root) {
+  try {
+    gh(root, ["auth", "status"])
+    return true
+  } catch {
+    return false
+  }
+}
+
+const shaIn = (text) => /<!-- payload-sha:([0-9a-f]{12}) -->/.exec(text ?? "")?.[1] ?? ""
+
+// post: label (created on demand), the issue found by its exact title, one comment per distinct payload.
+function post(root, repo, payload, sha, body) {
+  const title = issueTitle(payload)
+  try {
+    gh(root, ["label", "create", LABEL, "-R", repo, "--color", "0E8A16",
+      "--description", "Workflow metrics published by a project using the starter"])
+  } catch {
+    // The label usually exists already; a token that may not create one is not fatal either.
+  }
+  let issues = null
+  try {
+    issues = JSON.parse(gh(root, ["issue", "list", "-R", repo, "--state", "all", "--limit", "200",
+      "--json", "number,title,url"]))
+  } catch {
+    return manual(repo, payload, sha, "gh issue list failed")
+  }
+  const issue = issues.find((row) => row.title === title) ?? null
+  if (issue) {
+    let last = ""
+    try {
+      const view = JSON.parse(gh(root, ["issue", "view", String(issue.number), "-R", repo, "--json", "comments"]))
+      last = (view.comments ?? []).at(-1)?.body ?? ""
+    } catch {
+      return manual(repo, payload, sha, "gh issue view failed")
+    }
+    if (shaIn(last) === sha) {
+      return {
+        code: 0,
+        stdout: `metrics: nothing to publish — ${issue.url} already carries this payload (payload-sha:${sha})\n`,
+      }
+    }
+    try {
+      gh(root, ["issue", "comment", String(issue.number), "-R", repo, "--body-file", "-"], body)
+    } catch {
+      return manual(repo, payload, sha, "gh issue comment failed")
+    }
+    return { code: 0, stdout: `metrics: published to ${issue.url} (payload-sha:${sha})\n` }
+  }
+  let url = ""
+  try {
+    url = gh(root, ["issue", "create", "-R", repo, "--title", title, "--label", LABEL, "--body-file", "-"], body)
+      .trim().split("\n").at(-1)
+  } catch {
+    return manual(repo, payload, sha, "gh issue create failed")
+  }
+  return { code: 0, stdout: `metrics: published to ${url} (payload-sha:${sha})\n` }
 }
 
 function manual(repo, payload, sha, reason) {

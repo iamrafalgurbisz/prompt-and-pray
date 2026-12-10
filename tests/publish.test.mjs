@@ -1,12 +1,14 @@
 // AC-10: `metrics --publish --dry-run` prints the C-2 payload and its target and sends nothing. The
 // payload is built field by field from an allowlist, so no project-specific string can reach it.
-// Driven through `bin/metrics` over a fixture project; `gh` is faked at the system boundary.
+// AC-11: `metrics --publish` creates the label and one issue per project, comments the payload once,
+// and degrades to by-hand text (exit 3) whenever it cannot post.
+// Driven through `bin/metrics` over fixture projects; `gh` is faked at the system boundary.
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import { chmodSync, existsSync, mkdirSync, readFileSync, symlinkSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import test from "node:test"
-import { makeRepo } from "./lib/fixture.mjs"
+import { fakeGh, makeRepo } from "./lib/fixture.mjs"
 
 const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
   ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
@@ -23,7 +25,7 @@ const SLUG = "secret-slug-zq"
 const REASON = "waiting on vendor ACME-9182"
 const BRANCH = "feat/secret-branch-zq"
 const PR = "4711"
-const SENTINELS = [SLUG, "secret-slug-zq", REASON, "ACME-9182", BRANCH, "secret-branch", PR]
+const SENTINELS = [SLUG, REASON, "ACME-9182", BRANCH, "secret-branch", PR]
 
 const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/local/bin"]
 function nodeDir(repo) {
@@ -35,6 +37,7 @@ function nodeDir(repo) {
 const basePath = (repo, ...extra) => [...extra, nodeDir(repo), ...SYSTEM_DIRS].join(":")
 
 const STARTED = Date.UTC(2026, 10, 2, 9, 0, 0) / 1000
+const MERGED = STARTED + 3000
 const iso = (sec) => new Date(sec * 1000).toISOString()
 const event = (at, name, note = "") => `${at} ${iso(at)} ${name}${note ? ` ${note}` : ""}`
 
@@ -49,12 +52,11 @@ function projectRepo() {
     "version=2.2.0",
     "",
   ].join("\n"))
-  const rel = repo.addTask({ slug: SLUG, status: "done", date: "2026-11-02", branch: BRANCH })
+  const rel = repo.addTask({ slug: SLUG, status: "done", date: "2026-11-02" })
   const md = repo.read(`${rel}/task.md`)
   repo.write(`${rel}/task.md`, md
     .replace(/^branch: .*$/m, `branch: ${BRANCH}`)
     .replace(/^status: .*$/m, "status: done")
-    .replace(/^type: .*$/m, "type: feat")
     .replace(/^---\n\n# Task:/m, `pr: ${PR}\n---\n\n# Task: Secret Title QZ`))
   repo.write(`${rel}/events.log`, [
     event(STARTED, "started"),
@@ -65,7 +67,7 @@ function projectRepo() {
     event(STARTED + 2400, "pr_opened"),
   ].join("\n") + "\n")
   repo.write(`${rel}/review.md`, [
-    "# Code review: " + SLUG,
+    `# Code review: ${SLUG}`,
     "",
     "## Round 1 — 2026-11-02",
     "**Verdict:** PASS  ·  blocker: 0 · major: 1 · minor: 0 · nit: 0",
@@ -78,27 +80,19 @@ function projectRepo() {
   return repo
 }
 
-// A fake `gh` at the system boundary: it records every call and answers one merged PR.
-function fakeGh(repo) {
-  const calls = repo.path("gh-calls.log")
-  repo.write("fakebin/gh", [
-    "#!/usr/bin/env bash",
-    `echo "$*" >> "${calls}"`,
-    'if [ "$1 $2" = "auth status" ]; then exit 0; fi',
-    'if [ "$1 $2" = "pr view" ]; then',
-    `  echo '{"mergedAt":"${iso(STARTED + 3000)}","additions":120,"deletions":30,"changedFiles":7,"state":"MERGED"}'`,
-    "  exit 0",
-    "fi",
-    "exit 1",
-    "",
-  ].join("\n"))
-  chmodSync(repo.path("fakebin/gh"), 0o755)
-  return { PATH: basePath(repo, repo.path("fakebin")), calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : "") }
+function environment(repo, gh, extra = {}) {
+  return {
+    ...process.env,
+    HOME: repo.path("home"),
+    PATH: basePath(repo, ...(gh ? [gh.dir] : [])),
+    ...(gh ? { GH_STATE: gh.state, GH_MERGED_AT: iso(MERGED) } : {}),
+    ...extra,
+  }
 }
 
-function run(repo, args, env = {}) {
+function run(repo, args, gh, extra = {}) {
   return spawnSync(repo.path(".ai-workflow/bin/metrics"), args,
-    { cwd: repo.root, encoding: "utf8", env: { ...process.env, HOME: repo.path("home"), PATH: basePath(repo), ...env } })
+    { cwd: repo.root, encoding: "utf8", env: environment(repo, gh, extra) })
 }
 
 function payloadOf(stdout) {
@@ -106,6 +100,8 @@ function payloadOf(stdout) {
   assert.ok(match, "stdout must hold the payload in a fenced json block")
   return JSON.parse(match[1])
 }
+
+const shaOf = (text) => /<!-- payload-sha:([0-9a-f]{12}) -->/.exec(text)?.[1] ?? ""
 
 test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", async (t) => {
   const repo = projectRepo()
@@ -124,7 +120,7 @@ test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", as
     assert.match(payload.project, /^[0-9a-f]{12}$/)
     assert.deepEqual(payload.range, { since: null, until: null })
     assert.equal(payload.tasks, 1)
-    assert.deepEqual(payload.blocked.count, 1)
+    assert.equal(payload.blocked.count, 1)
     assert.equal(payload.review.rounds, 1)
     assert.deepEqual(payload.review.findings_by_category, { correctness: 1 })
     assert.equal(payload.tokens, null)
@@ -160,8 +156,138 @@ test("[metrics-board:AC-10] publish dry-run shows an aggregate-only payload", as
   await t.test("the same data yields the same payload-sha, so a republish can be deduplicated", () => {
     const gh = fakeGh(repo)
     const shas = [run(repo, ["--publish", "--dry-run"], gh), run(repo, ["--publish", "--dry-run"], gh)]
-      .map((result) => /<!-- payload-sha:([0-9a-f]{12}) -->/.exec(result.stdout)?.[1])
-    assert.match(shas[0] ?? "", /^[0-9a-f]{12}$/)
+      .map((result) => shaOf(result.stdout))
+    assert.match(shas[0], /^[0-9a-f]{12}$/)
     assert.equal(shas[0], shas[1])
+  })
+})
+
+test("[metrics-board:AC-11] publish posts one comment per project", async (t) => {
+  await t.test("the first publish creates the label and the issue with the payload", () => {
+    const repo = projectRepo()
+    const gh = fakeGh(repo)
+    try {
+      repo.commit()
+      const preview = payloadOf(run(repo, ["--publish", "--dry-run"], gh).stdout)
+      const result = run(repo, ["--publish"], gh)
+      assert.equal(result.status, 0, result.stderr)
+      assert.deepEqual(gh.labels(), ["metrics"])
+      assert.match(gh.calls(), /^label create metrics /m)
+      const issues = gh.issues()
+      assert.equal(issues.length, 1)
+      assert.equal(issues[0].title, `metrics: ${preview.project}`)
+      assert.equal(issues[0].comments.length, 1)
+      // What is posted is exactly the previewed payload, identified by the same dedupe key.
+      const posted = payloadOf(issues[0].comments[0].body)
+      assert.deepEqual(posted.project, preview.project)
+      assert.equal(shaOf(issues[0].comments[0].body), shaOf(run(repo, ["--publish", "--dry-run"], gh).stdout))
+      assert.match(result.stdout, new RegExp(issues[0].url))
+    } finally {
+      repo.remove()
+    }
+  })
+
+  await t.test("the same numbers are not posted twice", () => {
+    const repo = projectRepo()
+    const gh = fakeGh(repo)
+    try {
+      repo.commit()
+      assert.equal(run(repo, ["--publish"], gh).status, 0)
+      const again = run(repo, ["--publish"], gh)
+      assert.equal(again.status, 0, again.stderr)
+      assert.equal(gh.issues().length, 1)
+      assert.equal(gh.issues()[0].comments.length, 1)
+      assert.match(again.stdout, /already/)
+    } finally {
+      repo.remove()
+    }
+  })
+
+  await t.test("new numbers add one comment to the same issue", () => {
+    const repo = projectRepo()
+    const gh = fakeGh(repo)
+    try {
+      repo.commit()
+      assert.equal(run(repo, ["--publish"], gh).status, 0)
+      repo.addTask({ slug: "another-task-zq", status: "done", date: "2026-11-03" })
+      repo.commit("another task")
+      const result = run(repo, ["--publish"], gh)
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(gh.issues().length, 1, "an issue is found by its exact title, never duplicated")
+      assert.equal(gh.issues()[0].comments.length, 2)
+    } finally {
+      repo.remove()
+    }
+  })
+
+  await t.test("a differently titled issue is not mistaken for this project's", () => {
+    const repo = projectRepo()
+    const gh = fakeGh(repo)
+    try {
+      repo.commit()
+      writeFileSync(path.join(gh.state, "issues.json"), JSON.stringify([
+        { number: 1, title: "metrics: 000000000000", url: "https://github.com/example-org/starter-repo/issues/1", comments: [] },
+      ]))
+      const result = run(repo, ["--publish"], gh)
+      assert.equal(result.status, 0, result.stderr)
+      assert.equal(gh.issues().length, 2)
+      assert.ok(gh.issues()[0].comments.length === 0, "the other project's issue is untouched")
+    } finally {
+      repo.remove()
+    }
+  })
+
+  await t.test("without gh, authentication, a GitHub upstream or on a gh failure it prints the text and exits 3", () => {
+    const cases = [
+      ["gh is not installed or not working", () => [{ GH_FAIL: "all" }, /not installed or not working/]],
+      ["gh is not authenticated", (repo, gh) => [{ GH_UNAUTHENTICATED: "1" }, /not authenticated/]],
+      ["the upstream is not GitHub", (repo) => {
+        repo.write(".ai-workflow/lock", "url=https://gitlab.com/example-org/starter-repo\nversion=2.2.0\n")
+        return [{}, /not a GitHub|upstream/]
+      }],
+      ["the issue cannot be created", (repo) => [{ GH_FAIL: "issue create" }, /issue create/]],
+      ["the comment cannot be posted", (repo) => [{ GH_FAIL: "issue comment" }, /issue comment/]],
+      ["GitHub cannot be listed", (repo) => [{ GH_FAIL: "issue list" }, /issue list/]],
+    ]
+    for (const [name, prepare] of cases) {
+      const repo = projectRepo()
+      try {
+        repo.commit()
+        const gh = fakeGh(repo)
+        if (name === "the comment cannot be posted") {
+          assert.equal(run(repo, ["--publish"], gh).status, 0)
+          // New numbers, so the dedupe check lets the failing comment through.
+          repo.addTask({ slug: "newer-task-zq", status: "done", date: "2026-11-05" })
+          repo.commit("newer task")
+        }
+        const [extra, message] = prepare(repo, gh)
+        const result = run(repo, ["--publish"], gh, extra)
+        assert.equal(result.status, 3, name)
+        assert.match(result.stderr, message, name)
+        // The text to post by hand: title, label and the same payload body.
+        assert.match(result.stdout, /^Title: metrics: [0-9a-f]{12}$/m, name)
+        assert.match(result.stdout, /^Label: metrics$/m, name)
+        assert.match(result.stdout, /<!-- payload-sha:[0-9a-f]{12} -->/, name)
+      } finally {
+        repo.remove()
+      }
+    }
+  })
+
+  await t.test("inside the starter repository it refuses", () => {
+    const repo = projectRepo()
+    const gh = fakeGh(repo)
+    try {
+      repo.write(".ai-workflow/IS_UPSTREAM", "")
+      repo.commit()
+      const result = run(repo, ["--publish"], gh)
+      assert.equal(result.status, 1)
+      assert.match(result.stderr, /starter repository/)
+      // Nothing is sent: the only calls are the reads that build the document.
+      const writes = gh.calls().split("\n").filter((line) => /^(issue|label|comment|api|repo)\b/.test(line))
+      assert.deepEqual(writes, [])
+    } finally {
+      repo.remove()
+    }
   })
 })
