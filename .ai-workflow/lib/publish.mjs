@@ -130,7 +130,7 @@ export function publish({ root, doc, dryRun = false }) {
       ].join("\n"),
     }
   }
-  if (!hasGh()) return manual(repo, payload, sha, "gh is not installed or not working")
+  if (!hasGh(root)) return manual(repo, payload, sha, "gh is not installed or not working")
   if (!authenticated(root)) return manual(repo, payload, sha, "gh is not authenticated")
   if (!repo) return manual(repo, payload, sha, "the upstream in .ai-workflow/lock is not a GitHub repository")
   return post(root, repo, payload, sha, commentBody(payload, sha))
@@ -140,9 +140,9 @@ export function publish({ root, doc, dryRun = false }) {
 const gh = (root, args, input) => execFileSync("gh", args,
   { cwd: root, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], input })
 
-function hasGh() {
+function hasGh(root) {
   try {
-    gh(process.cwd(), ["--version"])
+    gh(root, ["--version"])
     return true
   } catch {
     return false
