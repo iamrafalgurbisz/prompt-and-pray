@@ -16,7 +16,7 @@ MINOR = new capability; PATCH = fixes and wording.
 - **Remove `--no-cost` from anything that calls `metrics`.** It is now an unknown option and exits 1. `--no-gh` stays for running without GitHub.
 - **Readers of `metrics --json` must read schema 2:** role maps gained `secs` and `untimed`, the top-level `cost` block is gone. The board and publishing shipped in 2.2.0 already do.
 - **Consumers of the publish payload lose `tokens` and `cost_usd`,** and role rows carry `minutes` and `untimed` instead.
-- **No cost or token figure is read anywhere any more:** tokens, USD and `opencode stats` are out of the workflow (workflow ADR-0008 amends workflow ADR-0006), and opencode's database and session content are still never read.
+- **No cost or token figure is read anywhere any more:** tokens, USD and `opencode stats` are out of the workflow ([workflow ADR-0008](decisions/0008-agent-minutes-as-the-only-cost-measure.md) amends [workflow ADR-0006](decisions/0006-measured-metrics-and-publishing.md)), and opencode's database and session content are still never read.
 - **Old `events.log` lines stay readable.** A `subagent_run` without `secs` (recorded before this version) still counts as a run, is shown as untimed, and adds no minutes.
 - **Plugin-measured minutes need `execute.before` for subagent calls.** If a hook does not fire, the line is simply untimed; `/metrics` shows that instead of a wrong number.
 

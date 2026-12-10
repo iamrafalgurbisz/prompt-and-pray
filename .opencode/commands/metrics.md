@@ -40,11 +40,11 @@ Arguments: `$ARGUMENTS`
 
 Throughput and speed are only meaningful together with the quality rates: faster with more rework is worse.
 
-Effort is measured by the plugin, not by opencode: each `subagent_run` in `events.log` carries `secs=`, the wall-clock seconds from `execute.before` to `execute.after` of that call (workflow ADR-0008, which amends the cost parts of workflow ADR-0006). `metrics` sums them per role, per task and per period, and shows them as **agent minutes**; they include model waiting and queueing, never the delivery lead's or your own time. Lines without `secs` (recorded before 2.3.0, or a start the plugin did not see) count as runs and are reported as **untimed**, never as zero-minute runs. Never read opencode's database or session content for this.
+Effort is measured by the plugin, not by opencode: each `subagent_run` in `events.log` carries `secs=`, the wall-clock seconds from `execute.before` to `execute.after` of that call ([workflow ADR-0008](../../.ai-workflow/decisions/0008-agent-minutes-as-the-only-cost-measure.md), which amends the cost parts of [workflow ADR-0006](../../.ai-workflow/decisions/0006-measured-metrics-and-publishing.md)). `metrics` sums them per role, per task and per period, and shows them as **agent minutes**; they include model waiting and queueing, never the delivery lead's or your own time. Lines without `secs` (recorded before 2.3.0, or a start the plugin did not see) count as runs and are reported as **untimed**, never as zero-minute runs. Never read opencode's database or session content for this.
 
 ## Publishing (`/metrics publish`)
 
-Publishing sends the aggregate numbers to the maintainer of the starter as a comment on one issue per project (ADR-0006). It is the only egress of this command, it is **manual**, and nothing else — no other command, procedure or event — may trigger it.
+Publishing sends the aggregate numbers to the maintainer of the starter as a comment on one issue per project ([workflow ADR-0006](../../.ai-workflow/decisions/0006-measured-metrics-and-publishing.md)). It is the only egress of this command, it is **manual**, and nothing else — no other command, procedure or event — may trigger it.
 
 1. Run `.ai-workflow/bin/metrics --publish --dry-run`. It prints the exact payload (contract C-2, the same numbers as the report) and the target: the upstream repository from `.ai-workflow/lock`, the issue title `metrics: <project-id>` and the label `metrics`. Nothing is sent.
    - The project is identified by 12 hex of a hash of its root commit, never by its name.

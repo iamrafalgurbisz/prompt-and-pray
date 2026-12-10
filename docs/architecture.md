@@ -32,7 +32,7 @@ For effort, the plugin is the source: `execute.before` for tool `subagent` store
 
 `bin/metrics` runs `.ai-workflow/lib/metrics.mjs`, which reads the task folders, the three logs, git and (unless `--no-gh`) GitHub, and emits the C-1 document. It is schema 2: each roles map is `{runs, failed, secs, untimed}`, and there is no cost block. The text report is rendered from that document, so report, board and publishing cannot disagree. The board server runs `bin/metrics --json` instead of importing the module; `publish.mjs` builds the C-2 payload from the same document, by allowlisting fields rather than filtering private ones.
 
-Agent minutes are the only measure of effort: summed `secs` per role, per task and per period, shown in whole minutes. A run without `secs` counts in `runs` and `untimed`, contributes zero minutes and raises a warning naming the task — it is never read as a zero-minute run. opencode's database, session content and HTTP API are never read (FLOW-7, amended by workflow ADR-0008).
+Agent minutes are the only measure of effort: summed `secs` per role, per task and per period, shown in whole minutes. A run without `secs` counts in `runs` and `untimed`, contributes zero minutes and raises a warning naming the task — it is never read as a zero-minute run. opencode's database, session content and HTTP API are never read (FLOW-7, amended by [workflow ADR-0008](../.ai-workflow/decisions/0008-agent-minutes-as-the-only-cost-measure.md)).
 
 ## Data storage
 
