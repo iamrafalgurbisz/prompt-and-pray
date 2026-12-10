@@ -188,3 +188,35 @@ test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", 
     }
   })
 })
+
+// Skills (task agent-minutes, Phase 4): the starter vendors the Anthropic frontend-design skill, the
+// implementer loads matching skills, and the docs say what is managed (AC-8, AC-9, AC-11).
+test("[agent-minutes:AC-8] the frontend-design skill is vendored and managed", async (t) => {
+  await t.test("SKILL.md keeps the upstream frontmatter", () => {
+    const skill = read(".opencode/skills/frontend-design/SKILL.md")
+    assert.match(skill, /^---\nname: frontend-design\ndescription: \S/m)
+  })
+
+  await t.test("LICENSE.txt is the Apache License 2.0", () => {
+    const license = read(".opencode/skills/frontend-design/LICENSE.txt")
+    assert.match(license, /Apache License/)
+    assert.match(license, /Version 2\.0/)
+  })
+
+  await t.test("ORIGIN.md records the source commit and that the files are unmodified", () => {
+    const origin = read(".opencode/skills/frontend-design/ORIGIN.md")
+    assert.match(origin, /github\.com\/anthropics\/skills/)
+    assert.match(origin, /skills\/frontend-design/)
+    assert.match(origin, /\b[0-9a-f]{40}\b/)
+    assert.match(origin, /Apache-2\.0/)
+    assert.match(origin, /unmodified|not modified/i)
+  })
+
+  await t.test("the manifest manages the folder before any broader rule", () => {
+    const lines = read(".ai-workflow/manifest").split("\n")
+    const managed = lines.findIndex((line) => /^managed\s+\.opencode\/skills\/frontend-design\/\*$/.test(line))
+    assert.ok(managed >= 0, "the manifest must manage .opencode/skills/frontend-design/*")
+    const broad = lines.findIndex((line) => /^(block|json|seed)\s/.test(line))
+    assert.ok(managed < broad, "the managed line must come before block/json/seed")
+  })
+})

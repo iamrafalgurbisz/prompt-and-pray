@@ -44,6 +44,7 @@ managed  .opencode/lib/guard.mjs
 managed  scripts/check
 managed  scripts/lib/toolchain.sh
 managed  docs/tasks/.gitignore
+managed  .opencode/skills/frontend-design/*
 
 block    AGENTS.md
 
