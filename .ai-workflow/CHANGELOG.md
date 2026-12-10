@@ -11,8 +11,11 @@ MINOR = new capability; PATCH = fixes and wording.
 - **The publish payload is schema 2** (contract C-2). Role rows are `{runs, failed, minutes, untimed}`; `tokens` and `cost_usd` are gone, and the allowlist is otherwise unchanged.
 - **The board charts agent minutes** (FLOW-9). "Agent minutes per role" replaces the cost chart and the cost block: one bar per role, with runs and untimed runs in its text and a placeholder for an empty or all-untimed period. The subagent-runs chart is unchanged.
 - **`healthcheck` requires schema 2** and no `cost` key in `metrics --json`.
+- **The starter vendors the `frontend-design` skill** (Apache-2.0, pinned commit in `.opencode/skills/frontend-design/ORIGIN.md`). It is starter-managed, so `/workflow-update` keeps the same skill in every project, and the `software-engineer` loads it (and any other matching skill) before a step. Skills never override AGENTS.md.
+- **`sec-check` requires a security review for third-party agent instructions** (SEC-1): `.agents/`, `.claude/` and `skills-lock.json` join `opencode.json` and `.opencode/`.
 
 ### Updating
+- **The new `.opencode/skills/frontend-design/` folder is starter-managed and read-only.** `/workflow-update` overwrites it; rename a project skill that uses the same ID before updating.
 - **Remove `--no-cost` from anything that calls `metrics`.** It is now an unknown option and exits 1. `--no-gh` stays for running without GitHub.
 - **Readers of `metrics --json` must read schema 2:** role maps gained `secs` and `untimed`, the top-level `cost` block is gone. The board and publishing shipped in 2.2.0 already do.
 - **Consumers of the publish payload lose `tokens` and `cost_usd`,** and role rows carry `minutes` and `untimed` instead.

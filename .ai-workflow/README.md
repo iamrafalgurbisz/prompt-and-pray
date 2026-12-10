@@ -69,7 +69,7 @@ A stack-agnostic starter for **agent-driven development with opencode**. Install
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, commands, plugin and guard in `.opencode/`, `scripts/check`, `scripts/lib/toolchain.sh`, `docs/tasks/.gitignore` | starter (**read-only** in projects, enforced by the plugin) | **always overwritten**; local edits are discarded |
+| `.ai-workflow/*`, the workflow agents, commands, plugin and guard in `.opencode/`, the managed `frontend-design` skill, `scripts/check`, `scripts/lib/toolchain.sh`, `docs/tasks/.gitignore` | starter (**read-only** in projects, enforced by the plugin) | **always overwritten**; local edits are discarded |
 | `opencode.json` | both | merged: starter keys updated, your added keys and permission rules kept (your rules come last, so they win) |
 | `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own agents and commands, README) | project | never touched |
@@ -133,6 +133,7 @@ opencode.json                     default model and agent, permission rules
   procedures/                     /task and /resume, registered by the plugin so it can refuse them
   lib/guard.mjs                   what the guards block: push/commit to main, force push, --no-verify, reset --hard,
                                   rm -rf of dangerous targets, sudo, curl|sh, gh pr merge, secrets, starter-managed files
+  skills/frontend-design/         starter-managed skill: SKILL.md, LICENSE.txt, ORIGIN.md
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check, lib/toolchain.sh (starter)
 docs/
   PRD.md                          product requirements (required, written by the user via /bootstrap)
@@ -189,6 +190,25 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 - **Deviation policy, test policy, quality rules:** AGENTS.md §3, §4, §6 (in the starter repository; per project, override them in §13).
 - **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.
 - **Safety rules:** `.opencode/lib/guard.mjs` and the `permissions` in `opencode.json`. The guards are best-effort pattern matching, a safety net and not a sandbox. opencode allows any tool call that no rule denies or asks about; add `ask` or `deny` rules for anything that must not run unattended.
+
+## Skills
+
+Skills are reusable instructions an agent loads only when the work matches. They live in
+`.opencode/skills/<id>/SKILL.md` — a Markdown file with `name` and `description` frontmatter, plus any
+supporting files beside it — and the folder name is the skill ID, so `.opencode/skills/frontend-design/`
+is `frontend-design`. A project owning its skills means a skill is project-owned unless it is listed
+`managed` in `.ai-workflow/manifest`; starter-managed skills are read-only and overwritten by
+`/workflow-update`.
+
+The starter ships one managed skill, `frontend-design`, from
+[github.com/anthropics/skills](https://github.com/anthropics/skills) under Apache-2.0. Its
+`ORIGIN.md` records the source path and the pinned commit, and the software engineer loads it for UI
+work. Skills never override AGENTS.md: a skill that suggests a dependency or extra scope is still
+CODE-3 / AUTO-5.
+
+An explicit `skills` entry in `opencode.json` ranks higher than `.opencode/skills`, so a project that
+needs a different version registers its own source there instead of editing the managed folder. The
+same ID from a later source wins; rename your own skill if you only want to add one.
 
 ## Measuring the workflow
 

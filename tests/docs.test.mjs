@@ -240,3 +240,31 @@ test("[agent-minutes:AC-9] implementers load matching skills and AGENTS.md wins"
     assert.match(section, /AUTO-5/)
   })
 })
+
+test("[agent-minutes:AC-11] README and CHANGELOG describe project skills", async (t) => {
+  await t.test("the README has a Skills part, including how a project overrides the managed copy", () => {
+    const readme = read(".ai-workflow/README.md")
+    const skills = (readme.split("## Skills")[1] ?? "").split("\n## ")[0]
+    assert.match(skills, /\.opencode\/skills\/<id>\/SKILL\.md/)
+    assert.match(skills, /managed/)
+    assert.match(skills, /manifest/)
+    assert.match(skills, /frontend-design/)
+    assert.match(skills, /github\.com\/anthropics\/skills/)
+    assert.match(skills, /Apache-2\.0/)
+    assert.match(skills, /AGENTS\.md/)
+    // Plan review m-4: state the override route instead of leaving it unsaid.
+    assert.match(skills, /`skills`/)
+    assert.match(skills, /opencode\.json/)
+  })
+
+  await t.test("the 2.3.0 entry lists the skill, the implementer rule and the new sec-check paths", () => {
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    assert.match(entry, /frontend-design/)
+    assert.match(entry, /software-engineer|software engineer/)
+    assert.match(entry, /\.agents\//)
+    assert.match(entry, /skills-lock\.json/)
+    const updating = entry.split("### Updating")[1] ?? ""
+    assert.match(updating, /read-only/)
+    assert.match(updating, /managed/)
+  })
+})
