@@ -3,6 +3,10 @@
 // rendered from the same object, so the report, the board and publishing cannot disagree.
 //
 // `metrics --json` prints exactly one JSON object (C-1) on stdout; diagnostics go to stderr.
+import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { listTasks, readTaskFile } from "./tasks.mjs"
@@ -319,7 +323,7 @@ function deriveTask(root, entry, now) {
     if (md.trim() && rounds.length === 0) warn(`${file} has no parseable round`)
   }
   const findings = [...reviewRounds, ...securityRounds].flatMap((round) => round.findings)
-  task.blocker_major = findings.filter((finding) => finding.severity === "blocker" || finding.severity === "major").length
+  task.blocker_major = findings.filter(({ severity }) => severity === "blocker" || severity === "major").length
   task.plan_review_rounds = (readTaskFile(root, entry.loc, "plan-review.md").match(/^## Round \d+/gm) ?? []).length
   task.deviations = countItems(readTaskFile(root, entry.loc, "progress.md"), "Deviations")
   task.follow_ups = countItems(readTaskFile(root, entry.loc, "progress.md"), "Follow-ups")
@@ -327,18 +331,95 @@ function deriveTask(root, entry, now) {
     .filter((heading) => !heading.includes("~~")).length
   task.tests = (readTaskFile(root, entry.loc, "plan.md").match(/^\|\s*AC-\d+\s*\|/gm) ?? []).length
 
-  return { task, warnings, findings, verification, firstVerifyPass }
+  const rounds = [
+    ...reviewRounds.map((round) => ({ ...round, file: "review.md" })),
+    ...securityRounds.map((round) => ({ ...round, file: "security-review.md" })),
+  ]
+  return {
+    task,
+    warnings,
+    findings,
+    rounds,
+    verification,
+    firstVerifyPass,
+    facts: { started, prOpened, approved: approved !== null, pr: field(md, "pr"), fixes: field(md, "fixes") !== "" },
+  }
 }
 
-// --- document --------------------------------------------------------------------------------
+// --- aggregates and series -------------------------------------------------------------------
 
-export function buildMetrics({ root = process.cwd(), now = Math.floor(Date.now() / 1000) } = {}) {
-  const derived = listTasks(root).map((entry) => deriveTask(root, entry, now))
+function median(values) {
+  const sorted = values.filter((value) => value !== null && value !== undefined).sort((a, b) => a - b)
+  if (sorted.length === 0) return null
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 === 1 ? sorted[mid] : Math.floor((sorted[mid - 1] + sorted[mid]) / 2)
+}
+
+// isoWeek <"YYYY-MM-DD"> → "YYYY-Www" (ISO 8601 week).
+export function isoWeek(date) {
+  const [year, month, day] = date.split("-").map(Number)
+  const target = new Date(Date.UTC(year, month - 1, day))
+  target.setUTCDate(target.getUTCDate() - ((target.getUTCDay() + 6) % 7) + 3)
+  const firstThursday = new Date(Date.UTC(target.getUTCFullYear(), 0, 4))
+  firstThursday.setUTCDate(4 - ((firstThursday.getUTCDay() + 6) % 7) + 3)
+  const week = 1 + Math.round((target - firstThursday) / (7 * 86400000))
+  return `${target.getUTCFullYear()}-W${String(week).padStart(2, "0")}`
+}
+
+function seriesOf(derived) {
+  const groups = new Map()
+  for (const row of derived) {
+    const week = isoWeek(row.task.created)
+    if (!groups.has(week)) groups.set(week, [])
+    groups.get(week).push(row)
+  }
+  return [...groups.keys()].sort().map((week) => {
+    const rows = groups.get(week)
+    const merged = rows.filter(({ task }) => task.merged)
+    const verified = rows.filter(({ task }) => task.verify_runs > 0)
+    return {
+      week,
+      tasks: rows.length,
+      merged: merged.length,
+      lead_median_s: median(rows.map(({ task }) => task.flow_s.lead)),
+      pr_no_changes: { n: merged.filter(({ task }) => task.your_review_rounds === 0).length, of: merged.length },
+      verify_first_pass: { n: verified.filter((row) => row.firstVerifyPass).length, of: verified.length },
+    }
+  })
+}
+
+function countReverts(root, since) {
+  const ref = ["origin/main", "origin/master", "main", "master"].find((candidate) => {
+    try {
+      execFileSync("git", ["-C", root, "rev-parse", "--verify", "-q", `${candidate}^{commit}`], { stdio: "ignore" })
+      return true
+    } catch {
+      return false
+    }
+  })
+  if (!ref) return 0
+  try {
+    const args = ["-C", root, "log", ref, "--oneline"]
+    if (since) args.push(`--since=${since}`)
+    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] })
+      .split("\n").filter((line) => /^[0-9a-f]+ Revert /.test(line)).length
+  } catch {
+    return 0
+  }
+}
+
+function summarize(derived, root, since) {
   const summary = {
     tasks: derived.length,
     merged: derived.filter(({ task }) => task.merged).length,
     tiers: { small: 0, standard: 0 },
-    flow_median_s: { lead: null, plan: null, approval_wait: null, build: null, pr_to_merge: null },
+    flow_median_s: {
+      lead: median(derived.map(({ task }) => task.flow_s.lead)),
+      plan: median(derived.map(({ task }) => task.flow_s.plan)),
+      approval_wait: median(derived.map(({ task }) => task.flow_s.approval_wait)),
+      build: median(derived.map(({ task }) => task.flow_s.build)),
+      pr_to_merge: median(derived.map(({ task }) => task.flow_s.pr_to_merge)),
+    },
     stage_total_s: {},
     blocked: { count: 0, total_s: 0, waiting_count: 0, waiting_total_s: 0 },
     rates: { plan_first_pass: { n: 0, of: 0 }, no_block: { n: 0, of: 0 },
@@ -349,13 +430,13 @@ export function buildMetrics({ root = process.cwd(), now = Math.floor(Date.now()
     verification: { runs: 0, failures_by_script: {} },
     review: { rounds: 0, findings_by_category: {}, blocker_major_by_category: {} },
   }
-  const warnings = []
   const add = (map, key, count = 1) => { map[key] = (map[key] ?? 0) + count }
+  const approved = []
+  const merged = []
+  const reviewed = []
+  const verified = []
 
-  let verified = 0
-  let firstVerifyPass = 0
-  for (const { task, warnings: taskWarnings, findings, verification, firstVerifyPass: passed } of derived) {
-    warnings.push(...taskWarnings)
+  for (const { task, findings, verification, firstVerifyPass } of derived) {
     if (task.tier === "small" || task.tier === "standard") add(summary.tiers, task.tier)
     for (const [status, secs] of Object.entries(task.stage_s)) add(summary.stage_total_s, status, secs)
     for (const interval of task.blocked) {
@@ -380,34 +461,319 @@ export function buildMetrics({ root = process.cwd(), now = Math.floor(Date.now()
     }
     summary.escaped.blocker_major += task.blocker_major
     if (task.verify_runs > 0) {
-      verified += 1
-      if (passed) firstVerifyPass += 1
+      verified.push(firstVerifyPass)
+      if (firstVerifyPass) summary.rates.verify_first_pass.n += 1
+    }
+    if (task.merged) merged.push(task)
+    if (task.review_rounds > 0) reviewed.push(task)
+  }
+  summary.rates.verify_first_pass.of = verified.length
+  summary.rates.review_first_pass = { n: reviewed.filter((task) => task.review_rounds === 1).length, of: reviewed.length }
+  summary.rates.pr_no_changes = { n: merged.filter((task) => task.your_review_rounds === 0).length, of: merged.length }
+  for (const row of derived) if (row.facts.approved) approved.push(row)
+  summary.rates.plan_first_pass = { n: approved.filter(({ task }) => task.plan_feedback === 0).length, of: approved.length }
+  summary.rates.no_block = { n: approved.filter(({ task }) => task.blocked.length === 0).length, of: approved.length }
+  summary.escaped.fix_tasks = derived.filter(({ facts }) => facts.fixes).length
+  summary.escaped.reverts = countReverts(root, since)
+  return summary
+}
+
+// --- GitHub (merge time, diff size), cached outside the repository ---------------------------
+
+const ghCacheDir = () => path.join(os.homedir(), ".cache/ai-workflow")
+const ghCacheFile = (root, pr) => path.join(ghCacheDir(),
+  `gh-${createHash("sha256").update(`${root}\0${pr}`).digest("hex").slice(0, 12)}.json`)
+
+function ghAvailable() {
+  try {
+    execFileSync("gh", ["auth", "status"], { stdio: "ignore" })
+    return true
+  } catch {
+    return false
+  }
+}
+
+// ghPr <root> <pr>: {merged_at, additions, deletions, files} or null. Cached permanently once
+// merged, for 5 minutes otherwise, so a board refresh does not call GitHub every time.
+function ghPr(root, pr) {
+  const file = ghCacheFile(root, pr)
+  try {
+    const cached = JSON.parse(readFileSync(file, "utf8"))
+    if (cached.merged_at !== null || Date.now() / 1000 - cached.fetched_at < 300) return cached.data
+  } catch {
+    // no usable cache entry
+  }
+  let data = null
+  try {
+    const view = JSON.parse(execFileSync("gh",
+      ["pr", "view", String(pr), "--json", "mergedAt,additions,deletions,changedFiles,state"],
+      { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }))
+    data = {
+      merged_at: view.mergedAt ? parseIso(view.mergedAt) : null,
+      additions: view.additions ?? 0,
+      deletions: view.deletions ?? 0,
+      files: view.changedFiles ?? 0,
+    }
+  } catch {
+    return null
+  }
+  try {
+    mkdirSync(ghCacheDir(), { recursive: true })
+    writeFileSync(file, JSON.stringify({ fetched_at: Math.floor(Date.now() / 1000), merged_at: data.merged_at, data }))
+  } catch {
+    // a cache that cannot be written only costs another query
+  }
+  return data
+}
+
+// --- document --------------------------------------------------------------------------------
+
+function build({ root = process.cwd(), now = Math.floor(Date.now() / 1000), since = null, until = null,
+  taskSlug = null, gh = true, cost = true } = {}) {
+  const entries = listTasks(root)
+  if (taskSlug !== null && !entries.some((entry) => entry.name.slice(11) === taskSlug)) {
+    throw new Error(`task '${taskSlug}' not found`)
+  }
+  const selected = entries
+    .filter((entry) => since === null || entry.name.slice(0, 10) >= since)
+    .filter((entry) => until === null || entry.name.slice(0, 10) <= until)
+    .filter((entry) => taskSlug === null || entry.name.slice(11) === taskSlug)
+  const derived = selected.map((entry) => deriveTask(root, entry, now))
+  const ghUsed = gh && ghAvailable()
+  for (const row of derived) {
+    if (!ghUsed || !row.facts.pr) continue
+    const data = ghPr(root, row.facts.pr)
+    if (!data) continue
+    row.task.diff = { additions: data.additions, deletions: data.deletions, files: data.files }
+    if (data.merged_at !== null) {
+      if (row.facts.started !== null) row.task.flow_s.lead = Math.max(0, data.merged_at - row.facts.started)
+      if (row.facts.prOpened !== null) row.task.flow_s.pr_to_merge = Math.max(0, data.merged_at - row.facts.prOpened)
     }
   }
-  summary.rates.verify_first_pass = { n: firstVerifyPass, of: verified }
-
-  return {
+  const doc = {
     schema: 1,
     generated_at: new Date(now * 1000).toISOString(),
-    range: { since: null, until: null },
-    gh: false,
-    summary,
+    range: { since, until },
+    gh: ghUsed,
+    summary: summarize(derived, root, since),
     tasks: derived.map(({ task }) => task),
-    series: [],
-    cost: { available: false, reason: "not measured yet" },
-    warnings,
+    series: seriesOf(derived),
+    cost: costOf(cost),
+    warnings: derived.flatMap(({ warnings }) => warnings),
   }
+  return { doc, derived }
+}
+
+// Cost is measured usage only (AC-8, step 2.4); the flag exists from the CLI step (AC-7).
+function costOf(enabled) {
+  if (!enabled) return { available: false, reason: "disabled by --no-cost" }
+  return { available: false, reason: "opencode stats not queried yet" }
+}
+
+export function buildMetrics(options) {
+  return build(options).doc
+}
+
+// --- Markdown report (rendered from the document, never computed again) ----------------------
+
+function dur(sec) {
+  if (sec === null || sec === undefined) return "–"
+  const total = Math.max(0, Math.round(sec))
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${minutes}m`
+  return `${minutes}m`
+}
+
+const pct = ({ n, of }) => (of > 0 ? `${Math.floor((100 * n) / of)}% (${n}/${of})` : "– (0)")
+const num = (value) => (value === null || value === undefined ? "–" : String(value))
+
+function table(headers, rows) {
+  return [`| ${headers.join(" | ")} |`, `|${headers.map(() => "---").join("|")}|`, ...rows.map((row) => `| ${row.join(" | ")} |`)].join("\n")
+}
+
+function renderTaskBlock(task) {
+  return table(["Metric", "Value"], [
+    ["Time to plan (start → plan ready)", dur(task.flow_s.plan)],
+    ["Waiting for plan approval (you)", dur(task.flow_s.approval_wait)],
+    ["Autonomous build (approval → PR, excl. blocked/waiting)", dur(task.flow_s.build)],
+    ["Plan feedback rounds (checkpoint 1)", num(task.plan_feedback)],
+    ["Your PR review rounds with changes requested", num(task.your_review_rounds)],
+    ["Plan-review rounds", num(task.plan_review_rounds)],
+    ["Blocked and waiting intervals", num(task.blocked.length)],
+    ["Verification runs", num(task.verify_runs)],
+    ["Code-review rounds · blocker/major findings", `${num(task.review_rounds)} · ${num(task.blocker_major)}`],
+    ["Minor deviations · follow-ups", `${num(task.deviations)} · ${num(task.follow_ups)}`],
+    ["Tier · subagent runs", `${task.tier || "–"} · ${num(Object.values(task.roles).reduce((total, row) => total + row.runs, 0))}`],
+    ["ACs / planned tests", `${num(task.acs)} / ${num(task.tests)}`],
+  ])
+}
+
+function render(doc, derived, { taskSlug = null } = {}) {
+  const since = doc.range.since
+  const until = doc.range.until
+  const title = `# Workflow metrics${since ? ` since ${since}` : ""}${until ? ` until ${until}` : ""}`
+  const { summary } = doc
+  const lines = [title, ""]
+
+  if (taskSlug !== null) {
+    const row = derived.find(({ task }) => task.slug === taskSlug)
+    if (row) lines.push(`## Task: ${taskSlug}`, "", renderTaskBlock(row.task), "")
+    return `${lines.join("\n")}\n`
+  }
+
+  lines.push(`Tasks: **${summary.tasks}** · merged: **${summary.merged}**${doc.gh ? "" : " · (GitHub not queried: merge times and diff sizes need gh)"}`, "")
+
+  lines.push("## Flow (medians)", "",
+    table(["Lead time (start → merged)", "Time to plan", "Waiting for your approval", "Autonomous build", "PR open → merged"],
+      [[dur(summary.flow_median_s.lead), dur(summary.flow_median_s.plan), dur(summary.flow_median_s.approval_wait),
+        dur(summary.flow_median_s.build), dur(summary.flow_median_s.pr_to_merge)]]), "")
+
+  const stages = STATUSES.filter((status) => summary.stage_total_s[status] !== undefined)
+    .concat(Object.keys(summary.stage_total_s).filter((status) => !STATUSES.includes(status)))
+  lines.push("## Stage time (from the status history)", "",
+    stages.length > 0
+      ? table(["Status", "Total"], stages.map((status) => [status, dur(summary.stage_total_s[status])]))
+      : "_No status history yet._", "")
+
+  lines.push("## Blocked", "",
+    table(["Blocked intervals", "Blocked time", "Waiting intervals", "Waiting time"],
+      [[num(summary.blocked.count), dur(summary.blocked.total_s), num(summary.blocked.waiting_count), dur(summary.blocked.waiting_total_s)]]), "")
+
+  lines.push("## Quality & autonomy (first-pass rates: higher is better)", "",
+    table(["Metric", "Value", "What it says"], [
+      ["Plan approved without feedback", pct(summary.rates.plan_first_pass), "How well research and spec capture intent (AUTO-3)"],
+      ["Ran without getting blocked", pct(summary.rates.no_block), "How complete plans are; how often agents had to stop (AUTO-5)"],
+      ["Verification green on first run", pct(summary.rates.verify_first_pass), "Developer quality before checks (TEST-4)"],
+      ["Code review passed on first round", pct(summary.rates.review_first_pass), "Self-review catching less means better implementation"],
+      ["**PR merged without your change requests**", pct(summary.rates.pr_no_changes), "**The key one: rework you had to ask for**"],
+    ]), "")
+
+  lines.push("## Red rework", "",
+    table(["ACs with a red entry", "Red entries", "Re-entries", "No-red entries"],
+      [[num(summary.red.acs), num(summary.red.reds), num(summary.red.re_reds), num(summary.red.no_red)]]), "")
+
+  const failures = Object.entries(summary.verification.failures_by_script)
+  lines.push("## Verification", "",
+    table(["Verification runs", "Failing script", "Failures"],
+      failures.length > 0
+        ? failures.map(([script, count]) => [num(summary.verification.runs), script, num(count)])
+        : [[num(summary.verification.runs), "–", "0"]]), "")
+
+  const categories = Object.entries(summary.review.findings_by_category)
+  lines.push("## Review", "",
+    table(["Category", "Findings", "Blocker/major"],
+      categories.length > 0
+        ? categories.map(([category, count]) => [category, num(count), num(summary.review.blocker_major_by_category[category] ?? 0)])
+        : [["–", "0", "0"]]))
+
+  const verdictRows = derived.flatMap(({ task, rounds }) => rounds
+    .filter((round) => round.verdict !== null)
+    .map((round) => [task.slug, round.file, num(round.round), num(round.verdict.blocker),
+      num(round.verdict.major), num(round.verdict.minor), num(round.verdict.nit)]))
+  if (verdictRows.length > 0) {
+    lines.push("", "### Rounds (verdict line)", "",
+      table(["Task", "File", "Round", "blocker", "major", "minor", "nit"], verdictRows))
+  }
+  lines.push("")
+
+  lines.push("## Cost (per period, from opencode stats)", "",
+    doc.cost.available
+      ? table(["Sessions", "Subagents", "Steps", "Cost (USD)"],
+        [[num(doc.cost.sessions), num(doc.cost.subagents), num(doc.cost.steps), `$${doc.cost.cost_usd}`]])
+      : `_Not available: ${doc.cost.reason}._`)
+  if (doc.cost.available && doc.cost.note) lines.push("", `_${doc.cost.note}_`)
+  lines.push("")
+
+  const roles = Object.entries(summary.roles)
+  const runs = derived.map(({ task }) => Object.values(task.roles).reduce((total, row) => total + row.runs, 0))
+  lines.push("## Cost proxies (subagent runs from events.log)", "",
+    table(["Subagent runs per task (median)", "Runs per role"], [[num(median(runs)),
+      roles.length > 0 ? roles.map(([role, row]) => `${role} ${row.runs}${row.failed > 0 ? ` (${row.failed} failed)` : ""}`).join(" · ") : "–"]]), "")
+
+  const diffs = derived.filter(({ task }) => task.diff !== null).map(({ task }) => task.diff)
+  const avg = (key) => (diffs.length > 0 ? Math.round(diffs.reduce((total, diff) => total + diff[key], 0) / diffs.length) : null)
+  lines.push("## Escaped defects & size", "",
+    table(["Fix tasks for earlier tasks' work", "Reverts on main", "Blocker/major review findings (total)", "Minor deviations (total)", "Avg diff per PR"], [[
+      num(summary.escaped.fix_tasks), num(summary.escaped.reverts), num(summary.escaped.blocker_major),
+      num(derived.reduce((total, { task }) => total + task.deviations, 0)),
+      diffs.length > 0 ? `+${avg("additions")}/−${avg("deletions")}` : "–",
+    ]]), "")
+
+  lines.push("## Per task", "",
+    table(["Task", "Type", "Status", "Lead", "Plan", "Approval wait", "Build", "PR→merge", "Plan feedback",
+      "Plan-review rounds", "Blocked", "Verify runs", "Review rounds", "Blocker/major", "Your review rounds",
+      "Deviations", "Follow-ups", "ACs/tests", "Diff", "Tier", "Runs"],
+    derived.map(({ task }) => {
+      const total = Object.values(task.roles).reduce((sum, row) => sum + row.runs, 0)
+      const failed = Object.values(task.roles).reduce((sum, row) => sum + row.failed, 0)
+      return [task.slug, task.type || "–", task.status || "–", dur(task.flow_s.lead), dur(task.flow_s.plan),
+        dur(task.flow_s.approval_wait), dur(task.flow_s.build), dur(task.flow_s.pr_to_merge),
+        num(task.plan_feedback), num(task.plan_review_rounds), num(task.blocked.length), num(task.verify_runs),
+        num(task.review_rounds), num(task.blocker_major), num(task.your_review_rounds), num(task.deviations),
+        num(task.follow_ups), `${task.acs}/${task.tests}`,
+        task.diff ? `+${task.diff.additions}/−${task.diff.deletions} (${task.diff.files} f)` : "–",
+        task.tier || "–", `${total}${failed > 0 ? ` (${failed} failed)` : ""}`]
+    })), "")
+  return `${lines.join("\n")}\n`
 }
 
 // --- CLI -------------------------------------------------------------------------------------
 
-function main(argv) {
-  const unknown = argv.filter((arg) => arg !== "--json")
-  if (argv.length === 0 || unknown.length > 0) {
-    console.error(`metrics: only --json is available yet${unknown.length ? ` (got ${unknown.join(" ")})` : ""}`)
-    process.exit(1)
+const USAGE = `Usage: .ai-workflow/bin/metrics [--json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
+                           [--task <slug>] [--no-gh] [--no-cost]`
+
+function validDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split("-").map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+function parseArgs(argv) {
+  const options = { json: false, since: null, until: null, taskSlug: null, gh: true, cost: true }
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]
+    const value = () => {
+      const next = argv[++index]
+      if (next === undefined) throw new Error(`${arg} needs a value`)
+      return next
+    }
+    switch (arg) {
+      case "--json": options.json = true; break
+      case "--since": options.since = value(); break
+      case "--until": options.until = value(); break
+      case "--task": options.taskSlug = value(); break
+      case "--no-gh": options.gh = false; break
+      case "--no-cost": options.cost = false; break
+      case "-h": case "--help": options.help = true; break
+      default: throw new Error(`unknown argument ${arg}`)
+    }
   }
-  process.stdout.write(`${JSON.stringify(buildMetrics({ root: process.cwd() }))}\n`)
+  if (options.since !== null && !validDate(options.since)) throw new Error(`invalid date for --since: ${options.since}`)
+  if (options.until !== null && !validDate(options.until)) throw new Error(`invalid date for --until: ${options.until}`)
+  return options
+}
+
+function main(argv) {
+  const options = parseArgs(argv)
+  if (options.help) {
+    process.stdout.write(`${USAGE}\n`)
+    return
+  }
+  const { doc, derived } = build({
+    root: process.cwd(),
+    since: options.since,
+    until: options.until,
+    taskSlug: options.taskSlug,
+    gh: options.gh,
+    cost: options.cost,
+  })
+  process.stdout.write(options.json
+    ? `${JSON.stringify(doc)}\n`
+    : render(doc, derived, { taskSlug: options.taskSlug }))
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url))) {
@@ -418,4 +784,3 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToP
     process.exit(1)
   }
 }
-
