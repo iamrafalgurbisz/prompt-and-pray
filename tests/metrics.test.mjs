@@ -7,7 +7,7 @@ import test from "node:test"
 import { makeRepo } from "./lib/fixture.mjs"
 
 const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh",
-  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs"]
+  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
 
 // A repository the metrics module can run in: the real tools, synthetic task folders.
 function metricsRepo() {

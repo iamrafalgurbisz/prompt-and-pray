@@ -9,7 +9,7 @@ import test from "node:test"
 import { REPO, makeRepo } from "./lib/fixture.mjs"
 
 const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
-  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs"]
+  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
 const TOP = ["schema", "generated_at", "range", "gh", "summary", "tasks", "series", "cost", "warnings"]
 const SUMMARY = ["tasks", "merged", "tiers", "flow_median_s", "stage_total_s", "blocked", "rates",
   "escaped", "roles", "red", "verification", "review"]

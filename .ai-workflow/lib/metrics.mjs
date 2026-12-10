@@ -10,6 +10,7 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { listTasks, readTaskFile } from "./tasks.mjs"
+import { publish } from "./publish.mjs"
 
 const STATUSES = ["intake", "research", "planning", "plan-review", "awaiting-approval", "implementing",
   "verifying", "reviewing", "done"]
@@ -789,7 +790,8 @@ function render(doc, derived, { taskSlug = null } = {}) {
 // --- CLI -------------------------------------------------------------------------------------
 
 const USAGE = `Usage: .ai-workflow/bin/metrics [--json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
-                           [--task <slug>] [--no-gh] [--no-cost]`
+                           [--task <slug>] [--no-gh] [--no-cost]
+       .ai-workflow/bin/metrics --publish [--dry-run]`
 
 function validDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
@@ -799,7 +801,8 @@ function validDate(value) {
 }
 
 function parseArgs(argv) {
-  const options = { json: false, since: null, until: null, taskSlug: null, gh: true, cost: true }
+  const options = { json: false, since: null, until: null, taskSlug: null, gh: true, cost: true,
+    publish: false, dryRun: false }
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index]
     const value = () => {
@@ -814,10 +817,13 @@ function parseArgs(argv) {
       case "--task": options.taskSlug = value(); break
       case "--no-gh": options.gh = false; break
       case "--no-cost": options.cost = false; break
+      case "--publish": options.publish = true; break
+      case "--dry-run": options.dryRun = true; break
       case "-h": case "--help": options.help = true; break
       default: throw new Error(`unknown argument ${arg}`)
     }
   }
+  if (options.dryRun && !options.publish) throw new Error("--dry-run only applies to --publish")
   if (options.since !== null && !validDate(options.since)) throw new Error(`invalid date for --since: ${options.since}`)
   if (options.until !== null && !validDate(options.until)) throw new Error(`invalid date for --until: ${options.until}`)
   return options
@@ -827,6 +833,15 @@ function main(argv) {
   const options = parseArgs(argv)
   if (options.help) {
     process.stdout.write(`${USAGE}\n`)
+    return
+  }
+  if (options.publish) {
+    const { doc } = build({ root: process.cwd(), since: options.since, until: options.until,
+      gh: options.gh, cost: options.cost })
+    const result = publish({ root: process.cwd(), doc, dryRun: options.dryRun })
+    if (result.stdout) process.stdout.write(result.stdout)
+    if (result.stderr) process.stderr.write(result.stderr)
+    process.exitCode = result.code
     return
   }
   const { doc, derived } = build({
