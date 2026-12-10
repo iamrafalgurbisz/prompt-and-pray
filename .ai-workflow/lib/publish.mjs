@@ -65,16 +65,24 @@ function countsBy(map, allowed) {
   return out
 }
 
-// rolesBy <roles>: the same for role rows, which carry runs and failed.
+// rolesBy <roles>: the same for role rows, which carry runs, failed, seconds and untimed runs.
+// Publishing rounds the summed seconds to whole minutes (C-2); untimed runs stay visible.
 function rolesBy(roles) {
   const out = {}
   for (const [role, row] of Object.entries(roles ?? {})) {
     const name = SUBAGENT_ROLES.has(role) ? role : OTHER
-    const total = (out[name] ??= { runs: 0, failed: 0 })
+    const total = (out[name] ??= { runs: 0, failed: 0, secs: 0, untimed: 0 })
     total.runs += row.runs ?? 0
     total.failed += row.failed ?? 0
+    total.secs += row.secs ?? 0
+    total.untimed += row.untimed ?? 0
   }
-  return out
+  return Object.fromEntries(Object.entries(out).map(([role, row]) => [role, {
+    runs: row.runs,
+    failed: row.failed,
+    minutes: min(row.secs),
+    untimed: row.untimed,
+  }]))
 }
 
 // durationBuckets <tasks>: how long tasks took from start to merged, in coarse bands — a distribution
@@ -96,9 +104,8 @@ export function durationBuckets(tasks) {
 // to C-1 later never leaks by accident.
 export function buildPayload(doc, { root }) {
   const summary = doc.summary
-  const cost = doc.cost.available === true ? doc.cost : null
   return {
-    schema: 1,
+    schema: 2,
     generated_at: doc.generated_at,
     project: projectId(root),
     starter_version: starterVersion(root),
@@ -122,8 +129,6 @@ export function buildPayload(doc, { root }) {
       rounds: summary.review.rounds,
       findings_by_category: countsBy(summary.review.findings_by_category, CATEGORIES),
     },
-    tokens: cost ? cost.tokens : null,
-    cost_usd: cost ? cost.cost_usd : null,
   }
 }
 

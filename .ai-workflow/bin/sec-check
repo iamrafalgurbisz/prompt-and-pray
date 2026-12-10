@@ -40,7 +40,7 @@ extra=$(awk '/^## 12\./{s=1; next} /^## /{s=0} s && /Security-sensitive paths:/'
 deps='(^|/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|deno\.(jsonc?|lock)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|pipfile(\.lock)?|setup\.(py|cfg)|go\.(mod|sum)|cargo\.(toml|lock)|pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.lockfile|[^/]*\.csproj|packages\.lock\.json|gemfile(\.lock)?|[^/]*\.gemspec|composer\.(json|lock)|mix\.(exs|lock)|package\.(swift|resolved)|pubspec\.(yaml|lock))$'
 ci='^\.github/(workflows|actions)/|(^|/)(\.gitlab-ci\.yml|jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|buildspec[^/]*\.ya?ml)$|(^|/)\.circleci/'
 infra='(^|/)(dockerfile[^/]*|[^/]*\.dockerfile|(docker-)?compose[^/]*\.ya?ml|serverless\.ya?ml|cdk\.json|[^/]*\.tf(vars)?)$|(^|/)(k8s|kubernetes|helm|terraform|infra)/'
-agent='^opencode\.json$|^\.opencode/'
+agent='^opencode\.json$|^\.opencode/|^\.agents/|^\.claude/|^skills-lock\.json$'
 words='(^|[/_.-])(auth|oauth|authn|authz|authentication|authorization|sessions?|tokens?|crypto|encryption|permissions?|secrets?|passwords?|credentials?|login|jwt|acl)([/_.-]|$)'
 
 while IFS= read -r f; do
@@ -52,7 +52,7 @@ while IFS= read -r f; do
   if   [[ $low =~ $deps ]];  then reasons+=("$f: dependency manifest or lockfile")
   elif [[ $low =~ $ci ]];    then reasons+=("$f: CI/CD configuration")
   elif [[ $low =~ $infra ]]; then reasons+=("$f: container or infrastructure file")
-  elif [[ $low =~ $agent ]]; then reasons+=("$f: agent permissions or guards")
+  elif [[ $low =~ $agent ]]; then reasons+=("$f: agent permissions, guards or instructions")
   elif [[ $split =~ $words ]]; then reasons+=("$f: security-related name")
   else
     while IFS= read -r g; do

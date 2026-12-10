@@ -215,14 +215,21 @@ export function reviewChart(doc) {
   return barChart("review findings by category", items)
 }
 
-export function costChart(doc) {
-  const cost = doc.cost ?? {}
-  if (!cost.available) return placeholder("cost", cost.reason || "cost unavailable")
-  const models = cost.models ?? []
-  if (models.length === 0) return placeholder("cost", "no model usage in this period")
-  return barChart("cost (USD, partial)", models.map((model) => ({
-    label: model.model,
-    value: num(model.cost_usd),
-    text: `$${round(num(model.cost_usd))}`,
-  })))
+// minutesChart: agent minutes per role. The bar value is the summed plugin-measured minutes; the text
+// says how many runs it came from and how many stayed untimed, so an unknown duration is visible.
+export function minutesChart(doc) {
+  const roles = Object.entries(doc.summary?.roles ?? {})
+  if (roles.length === 0) return placeholder("agent minutes per role", "no agent minutes in this period")
+  if (roles.every(([, row]) => num(row.secs) === 0)) {
+    return placeholder("agent minutes per role", "no timed runs in this period")
+  }
+  return barChart("agent minutes per role", roles.map(([role, row]) => {
+    const minutes = Math.round(num(row.secs) / 60)
+    const untimed = num(row.untimed)
+    return {
+      label: role,
+      value: num(row.secs) / 60,
+      text: `${minutes} min · ${num(row.runs)} runs${untimed > 0 ? ` · ${untimed} untimed` : ""}`,
+    }
+  }))
 }

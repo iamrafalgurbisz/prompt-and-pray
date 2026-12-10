@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Workflow metrics (FLOW-7): derived from task artifacts, events.log, git and GitHub — never from
-# agents' self-assessment. The computation is lib/metrics.mjs; this launcher keeps the command name.
+# Workflow metrics (FLOW-7): derived from task artifacts, events.log (including the plugin's `secs=`
+# per subagent run), git and GitHub — never from agents' self-assessment. The computation is
+# lib/metrics.mjs; this launcher keeps the command name.
 #
 # Usage: .ai-workflow/bin/metrics [--json] [--since YYYY-MM-DD] [--until YYYY-MM-DD]
-#                                 [--task <slug>] [--no-gh] [--no-cost]
+#                                 [--task <slug>] [--no-gh]
 #                                 [--publish [--dry-run]]
-#   --json    the C-1 document (the single data source for the report, the board and publishing)
-#   --since   only tasks created on/after this date (inclusive)
-#   --until   only tasks created on/before this date (inclusive)
-#   --task    one task only (compact block in the text report)
-#   --no-gh   do not query GitHub (no merge times / diff sizes from PRs)
-#   --no-cost do not query opencode stats (no tokens / cost)
+#   --json   the C-1 document (the single data source for the report, the board and publishing)
+#   --since  only tasks created on/after this date (inclusive)
+#   --until  only tasks created on/before this date (inclusive)
+#   --task   one task only (compact block in the text report)
+#   --no-gh  do not query GitHub (no merge times / diff sizes from PRs)
 #   --publish post the aggregate payload to the starter's metrics issue (manual, ADR-0006);
 #             --dry-run prints the payload and the target and sends nothing
 set -uo pipefail

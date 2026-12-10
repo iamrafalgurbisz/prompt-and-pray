@@ -4,6 +4,25 @@ Versions of the starter itself. `/workflow-update` puts the entries between the 
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 2.3.0 — 2026-12-10
+- **Agent minutes replace cost and tokens** (FLOW-6, FLOW-7, workflow [ADR-0008](decisions/0008-agent-minutes-as-the-only-cost-measure.md)). The plugin times every subagent run and writes `secs=` on its `subagent_run` event, so `/metrics` reports **agent minutes per role** — per task and per period — instead of opencode's sessions, steps, tokens and cost. A run whose start the plugin did not see is counted as a run and reported as **untimed**, never as a zero-minute run, with a warning naming the task and the count.
+- **`metrics --json` is schema 2** (contract C-1). Every roles map is `{runs, failed, secs, untimed}`; the top-level `cost` block and `costOf` are gone; the text report's "Cost" and "Cost proxies" sections are replaced by "Agent minutes", and each task block shows its total agent minutes and untimed runs.
+- **`--no-cost` is no longer an option.** Passing it fails as an unknown option (exit 1 with the usage), like any other unknown flag.
+- **The publish payload is schema 2** (contract C-2). Role rows are `{runs, failed, minutes, untimed}`; `tokens` and `cost_usd` are gone, and the allowlist is otherwise unchanged.
+- **The board charts agent minutes** (FLOW-9). "Agent minutes per role" replaces the cost chart and the cost block: one bar per role, with runs and untimed runs in its text and a placeholder for an empty or all-untimed period. The subagent-runs chart is unchanged.
+- **`healthcheck` requires schema 2** and no `cost` key in `metrics --json`.
+- **The starter vendors the `frontend-design` skill** (Apache-2.0, pinned commit in `.opencode/skills/frontend-design/ORIGIN.md`). It is starter-managed, so `/workflow-update` keeps the same skill in every project, and the `software-engineer` loads it (and any other matching skill) before a step. Skills never override AGENTS.md.
+- **`sec-check` requires a security review for third-party agent instructions** (SEC-1): `.agents/`, `.claude/` and `skills-lock.json` join `opencode.json` and `.opencode/`.
+
+### Updating
+- **The new `.opencode/skills/frontend-design/` folder is starter-managed and read-only.** `/workflow-update` overwrites it; rename a project skill that uses the same ID before updating.
+- **Remove `--no-cost` from anything that calls `metrics`.** It is now an unknown option and exits 1. `--no-gh` stays for running without GitHub.
+- **Readers of `metrics --json` must read schema 2:** role maps gained `secs` and `untimed`, the top-level `cost` block is gone. The board and publishing shipped in 2.2.0 already do.
+- **Consumers of the publish payload lose `tokens` and `cost_usd`,** and role rows carry `minutes` and `untimed` instead.
+- **No cost or token figure is read anywhere any more:** tokens, USD and `opencode stats` are out of the workflow ([workflow ADR-0008](decisions/0008-agent-minutes-as-the-only-cost-measure.md) amends [workflow ADR-0006](decisions/0006-measured-metrics-and-publishing.md)), and opencode's database and session content are still never read.
+- **Old `events.log` lines stay readable.** A `subagent_run` without `secs` (recorded before this version) still counts as a run, is shown as untimed, and adds no minutes.
+- **Plugin-measured minutes need `execute.before` for subagent calls.** If a hook does not fire, the line is simply untimed; `/metrics` shows that instead of a wrong number.
+
 ## 2.2.0 — 2026-12-10
 - **Metrics measured by tools, not prose** (FLOW-7, [ADR-0006](decisions/0006-measured-metrics-and-publishing.md)). `/metrics` gained per-stage seconds from `## Status history`, blocked and waiting intervals with their reasons, red rework per AC from `red.log`, verification runs and failing scripts from the new `verify.log`, review findings by category, and tokens and cost per period (and per model) from `opencode stats --json`. A document that cannot be parsed becomes a `warnings` entry instead of a silent `0`. Old task folders are read with fallbacks.
 - **New `verify` tool** (`.ai-workflow/bin/verify <task-dir>`): runs `format --check`, `lint`, `typecheck`, `test`, `build`, `trace-ac` and `glossary check` in order, continues after a failure, writes one line per script to `verify.log` and prints the pass/fail/SKIP table for `progress.md`. Stage 6 uses it; `healthcheck` requires it.

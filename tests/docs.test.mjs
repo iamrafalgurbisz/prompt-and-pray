@@ -29,17 +29,18 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     assert.match(stage6, /\.ai-workflow\/bin\/verify/)
   })
 
-  await t.test("FLOW-7 allows usage measured by opencode, never self-assessment", () => {
+  await t.test("FLOW-7 uses tool-written events, never self-assessment", () => {
     const flow7 = read("AGENTS.md").match(/^- \*\*FLOW-7\*\*.*$/m)?.[0] ?? ""
-    assert.match(flow7, /opencode stats --json/)
+    assert.match(flow7, /secs/)
     assert.match(flow7, /self-assessment/)
     assert.match(flow7, /events\.log/)
+    assert.doesNotMatch(flow7, /opencode stats/)
   })
 
   await t.test("/metrics explains every measured signal", () => {
     const command = read(".opencode/commands/metrics.md")
     for (const signal of ["Stage time", "Blocked", "Red rework", "Verification fails",
-      "Review findings", "Cost per period"]) {
+      "Review findings", "Agent minutes"]) {
       assert.match(command, new RegExp(signal, "i"), `metrics.md must explain: ${signal}`)
     }
     assert.match(command, /category/i)
@@ -69,7 +70,7 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
 
   await t.test("the README measuring section lists the measured sources", () => {
     const section = read(".ai-workflow/README.md").split("## Measuring the workflow")[1].split("\n## ")[0]
-    assert.match(section, /opencode stats --json/)
+    assert.match(section, /secs/)
     assert.match(section, /verify\.log/)
     assert.match(section, /per period/)
   })
@@ -107,21 +108,163 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     }
   })
 
-  await t.test("the release is 2.2.0 and lists every user-visible change", () => {
-    assert.equal(read(".ai-workflow/VERSION").trim(), "2.2.0")
-    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.2.0")[1].split("\n## ")[0]
-    for (const change of ["Node 20", "board", "verify", "metrics --json", "publish", "Category", "subagent_run"]) {
-      assert.match(entry, new RegExp(change, "i"), `the 2.2.0 entry must mention ${change}`)
+  await t.test("the release is 2.3.0 and lists every user-visible change", () => {
+    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    for (const change of ["agent minutes", "secs", "schema 2", "board", "publish", "healthcheck", "--no-cost"]) {
+      assert.match(entry, new RegExp(change, "i"), `the 2.3.0 entry must mention ${change}`)
     }
     const updating = entry.split("### Updating")[1] ?? ""
-    assert.match(updating, /node/i)
-    assert.match(updating, /--out|--watch/)
-    assert.match(updating, /subagent_run/)
+    assert.match(updating, /--no-cost/)
+    assert.match(updating, /schema 2/)
+    assert.match(updating, /cost_usd|tokens/)
+    assert.match(updating, /events\.log/)
   })
 
-  await t.test("ADR-0006 and ADR-0007 are Accepted", () => {
-    for (const file of ["0006-measured-metrics-and-publishing.md", "0007-node-for-board-and-metrics.md"]) {
-      assert.match(read(`.ai-workflow/decisions/${file}`), /^- \*\*Status:\*\* Accepted$/m, file)
+  await t.test("ADR-0006 is Accepted and partly superseded, ADR-0007 is Accepted", () => {
+    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+      /^- \*\*Status:\*\* Accepted, partly superseded by \[workflow ADR-0008\]/m)
+    assert.match(read(".ai-workflow/decisions/0007-node-for-board-and-metrics.md"),
+      /^- \*\*Status:\*\* Accepted$/m)
+  })
+})
+
+// Agent minutes (task agent-minutes): the rules, the command and the guide name what the plugin
+// measures, the removed cost vocabulary is gone, and the release is 2.3.0 with its Updating list.
+test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", async (t) => {
+  const rule = (id) => read("AGENTS.md").match(new RegExp(`^- \\*\\*${id}\\*\\*.*$`, "m"))?.[0] ?? ""
+
+  await t.test("FLOW-6 names secs on the subagent_run note", () => {
+    assert.match(rule("FLOW-6"), /role=<agent> status=<completed\|error> secs=<n>/)
+  })
+
+  await t.test("FLOW-7 is measured from events, not opencode stats", () => {
+    const flow7 = rule("FLOW-7")
+    assert.match(flow7, /events\.log/)
+    assert.match(flow7, /secs/)
+    assert.match(flow7, /opencode's database/)
+    assert.doesNotMatch(flow7, /opencode stats|\btokens?\b|\bcost\b/i)
+  })
+
+  await t.test("/metrics explains agent minutes and drops the cost vocabulary", () => {
+    const command = read(".opencode/commands/metrics.md")
+    assert.match(command, /agent minutes/i)
+    assert.match(command, /secs/)
+    assert.doesNotMatch(command, /opencode stats|--no-cost|\btokens?\b|\bUSD\b/i)
+  })
+
+  await t.test("the README describes agent minutes and drops the cost vocabulary", () => {
+    const readme = read(".ai-workflow/README.md")
+    const measuring = readme.split("## Measuring the workflow")[1].split("\n## ")[0]
+    assert.match(measuring, /agent minutes/i)
+    assert.match(measuring, /events\.log/)
+    assert.doesNotMatch(readme, /opencode stats|--no-cost|\btokens?\b|\bUSD\b/i)
+  })
+
+  await t.test("healthcheck requires schema 2 and no cost key", () => {
+    const healthcheck = read(".ai-workflow/bin/healthcheck")
+    assert.match(healthcheck, /\.schema == 2/)
+    assert.match(healthcheck, /has\("cost"\)/)
+    assert.doesNotMatch(healthcheck, /--no-cost/)
+    assert.ok(!/schema 1 document/.test(healthcheck), "healthcheck must name the schema 2 document")
+  })
+
+  await t.test("workflow ADR-0008 is Proposed, indexed, and amends workflow ADR-0006", () => {
+    const adr = read(".ai-workflow/decisions/0008-agent-minutes-as-the-only-cost-measure.md")
+    assert.match(adr, /^- \*\*Status:\*\* Proposed$/m)
+    assert.match(adr, /agent minutes/i)
+    assert.match(adr, /0006-measured-metrics-and-publishing\.md/)
+    assert.match(read(".ai-workflow/decisions/README.md"), /0008-agent-minutes-as-the-only-cost-measure\.md/)
+    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+      /partly superseded by \[workflow ADR-0008\]/)
+  })
+
+  await t.test("VERSION is 2.3.0 and the changelog says what updating removes", () => {
+    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    assert.match(entry, /### Updating/)
+    for (const change of [/--no-cost/, /`cost`/, /`tokens`|`cost_usd`/, /schema 2/, /agent minutes/i]) {
+      assert.match(entry, change)
     }
+  })
+})
+
+// Skills (task agent-minutes, Phase 4): the starter vendors the Anthropic frontend-design skill, the
+// implementer loads matching skills, and the docs say what is managed (AC-8, AC-9, AC-11).
+test("[agent-minutes:AC-8] the frontend-design skill is vendored and managed", async (t) => {
+  await t.test("SKILL.md keeps the upstream frontmatter", () => {
+    const skill = read(".opencode/skills/frontend-design/SKILL.md")
+    assert.match(skill, /^---\nname: frontend-design\ndescription: \S/m)
+  })
+
+  await t.test("LICENSE.txt is the Apache License 2.0", () => {
+    const license = read(".opencode/skills/frontend-design/LICENSE.txt")
+    assert.match(license, /Apache License/)
+    assert.match(license, /Version 2\.0/)
+  })
+
+  await t.test("ORIGIN.md records the source commit and that the files are unmodified", () => {
+    const origin = read(".opencode/skills/frontend-design/ORIGIN.md")
+    assert.match(origin, /github\.com\/anthropics\/skills/)
+    assert.match(origin, /skills\/frontend-design/)
+    assert.match(origin, /\b[0-9a-f]{40}\b/)
+    assert.match(origin, /Apache-2\.0/)
+    assert.match(origin, /unmodified|not modified/i)
+  })
+
+  await t.test("the manifest manages the folder before any broader rule", () => {
+    const lines = read(".ai-workflow/manifest").split("\n")
+    const managed = lines.findIndex((line) => /^managed\s+\.opencode\/skills\/frontend-design\/\*$/.test(line))
+    assert.ok(managed >= 0, "the manifest must manage .opencode/skills/frontend-design/*")
+    const broad = lines.findIndex((line) => /^(block|json|seed)\s/.test(line))
+    assert.ok(managed < broad, "the managed line must come before block/json/seed")
+  })
+})
+
+test("[agent-minutes:AC-9] implementers load matching skills and AGENTS.md wins", async (t) => {
+  await t.test("the AGENTS.md header lists skills and keeps the file on top", () => {
+    const header = read("AGENTS.md").split("\n").find((line) => line.startsWith("**The rulebook")) ?? ""
+    assert.match(header, /Commands, agents, templates, plugins, scripts and skills implement rules/)
+    assert.match(header, /If any of them disagrees with this file, this file wins/)
+  })
+
+  await t.test("the software engineer checks its skills before starting", () => {
+    const role = read(".opencode/agents/software-engineer.md")
+    const section = role.split("## Before you start")[1].split("\n## ")[0]
+    assert.match(section, /skills?/i)
+    assert.match(section, /description/)
+    assert.match(section, /frontend-design/)
+    assert.match(section, /AGENTS\.md/)
+    assert.match(section, /plan/)
+    assert.match(section, /CODE-3/)
+    assert.match(section, /AUTO-5/)
+  })
+})
+
+test("[agent-minutes:AC-11] README and CHANGELOG describe project skills", async (t) => {
+  await t.test("the README has a Skills part, including how a project overrides the managed copy", () => {
+    const readme = read(".ai-workflow/README.md")
+    const skills = (readme.split("## Skills")[1] ?? "").split("\n## ")[0]
+    assert.match(skills, /\.opencode\/skills\/<id>\/SKILL\.md/)
+    assert.match(skills, /managed/)
+    assert.match(skills, /manifest/)
+    assert.match(skills, /frontend-design/)
+    assert.match(skills, /github\.com\/anthropics\/skills/)
+    assert.match(skills, /Apache-2\.0/)
+    assert.match(skills, /AGENTS\.md/)
+    // Plan review m-4: state the override route instead of leaving it unsaid.
+    assert.match(skills, /`skills`/)
+    assert.match(skills, /opencode\.json/)
+  })
+
+  await t.test("the 2.3.0 entry lists the skill, the implementer rule and the new sec-check paths", () => {
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    assert.match(entry, /frontend-design/)
+    assert.match(entry, /software-engineer|software engineer/)
+    assert.match(entry, /\.agents\//)
+    assert.match(entry, /skills-lock\.json/)
+    const updating = entry.split("### Updating")[1] ?? ""
+    assert.match(updating, /read-only/)
+    assert.match(updating, /managed/)
   })
 })

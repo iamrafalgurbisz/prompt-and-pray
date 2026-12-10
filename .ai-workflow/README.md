@@ -30,7 +30,7 @@ A stack-agnostic starter for **agent-driven development with opencode**. Install
 **Between the checkpoints the agents never ask you anything.** Small decisions are made autonomously and logged. Anything that changes scope, ACs, tests, the API, dependencies or architecture stops the work and comes back to you as a revised plan (AGENTS.md §3).
 
 ### Two tiers (FLOW-3)
-`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare cost.
+`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare the agent minutes.
 
 ### Why the tests stay under control
 - Tests come from acceptance criteria, **one test per AC** by default, and you approve the list as part of the plan. It acts as a budget.
@@ -69,7 +69,7 @@ A stack-agnostic starter for **agent-driven development with opencode**. Install
 |---|---|---|
 | AGENTS.md between the `AI-WORKFLOW:BEGIN` / `AI-WORKFLOW:END` markers (§1–§11) | starter | replaced with the upstream block |
 | AGENTS.md below the END marker (§12 Stack, §13 Project rules & lessons) | project | never touched |
-| `.ai-workflow/*`, the workflow agents, commands, plugin and guard in `.opencode/`, `scripts/check`, `scripts/lib/toolchain.sh`, `docs/tasks/.gitignore` | starter (**read-only** in projects, enforced by the plugin) | **always overwritten**; local edits are discarded |
+| `.ai-workflow/*`, the workflow agents, commands, plugin and guard in `.opencode/`, the managed `frontend-design` skill, `scripts/check`, `scripts/lib/toolchain.sh`, `docs/tasks/.gitignore` | starter (**read-only** in projects, enforced by the plugin) | **always overwritten**; local edits are discarded |
 | `opencode.json` | both | merged: starter keys updated, your added keys and permission rules kept (your rules come last, so they win) |
 | `docs/PRD.md` (user), `docs/architecture.md` (agents), `scripts/format`, `lint`, …, other `docs/*`, CI workflow, `.gitignore` | project (seeded once) | created only if missing |
 | Everything else (your code, your own agents and commands, README) | project | never touched |
@@ -93,7 +93,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, guard plugin, permissions, CI) and explain the fixes |
-| `/metrics [--since date] [--until date] [--task slug] [--json]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects, cost per period; `--json` prints the machine-readable document (C-1) the board reads |
+| `/metrics [--since date] [--until date] [--task slug] [--json]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects, agent minutes per role and period; `--json` prints the machine-readable document (schema 2, C-1) the board reads |
 | `/metrics publish [--dry-run]` | Opt-in: show the aggregate-only payload and its target, then post it as a comment on the project's `metrics` issue in the starter repository after your explicit yes (see *Publishing*) |
 | `/board [--port n] [--check]` | Local read-only board app: Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done across all worktrees and branches, the backlog, the project documents and a **Metrics view** with time ranges and SVG charts; it re-reads the disk every 5 s; `--check` verifies the server and its routes without opening a browser |
 | `/glossary [sync \| check \| add <term> — <definition>]` | Keep the domain glossary current outside tasks: `sync` after you change the PRD, `check` to see what is stale |
@@ -133,6 +133,7 @@ opencode.json                     default model and agent, permission rules
   procedures/                     /task and /resume, registered by the plugin so it can refuse them
   lib/guard.mjs                   what the guards block: push/commit to main, force push, --no-verify, reset --hard,
                                   rm -rf of dangerous targets, sudo, curl|sh, gh pr merge, secrets, starter-managed files
+  skills/frontend-design/         starter-managed skill: SKILL.md, LICENSE.txt, ORIGIN.md
 scripts/                          commands contract: format lint typecheck test-fast test build (project) + check, lib/toolchain.sh (starter)
 docs/
   PRD.md                          product requirements (required, written by the user via /bootstrap)
@@ -190,12 +191,31 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 - **Cleanup thresholds:** the top of `.ai-workflow/bin/cleanup-check`.
 - **Safety rules:** `.opencode/lib/guard.mjs` and the `permissions` in `opencode.json`. The guards are best-effort pattern matching, a safety net and not a sandbox. opencode allows any tool call that no rule denies or asks about; add `ask` or `deny` rules for anything that must not run unattended.
 
+## Skills
+
+Skills are reusable instructions an agent loads only when the work matches. They live in
+`.opencode/skills/<id>/SKILL.md` — a Markdown file with `name` and `description` frontmatter, plus any
+supporting files beside it — and the folder name is the skill ID, so `.opencode/skills/frontend-design/`
+is `frontend-design`. A project owning its skills means a skill is project-owned unless it is listed
+`managed` in `.ai-workflow/manifest`; starter-managed skills are read-only and overwritten by
+`/workflow-update`.
+
+The starter ships one managed skill, `frontend-design`, from
+[github.com/anthropics/skills](https://github.com/anthropics/skills) under Apache-2.0. Its
+`ORIGIN.md` records the source path and the pinned commit, and the software engineer loads it for UI
+work. Skills never override AGENTS.md: a skill that suggests a dependency or extra scope is still
+CODE-3 / AUTO-5.
+
+An explicit `skills` entry in `opencode.json` ranks higher than `.opencode/skills`, so a project that
+needs a different version registers its own source there instead of editing the managed folder. The
+same ID from a later source wins; rename your own skill if you only want to add one.
+
 ## Measuring the workflow
 
 `/metrics` (or `.ai-workflow/bin/metrics`) answers "is the workflow getting better or worse?". Three principles (FLOW-7):
 
 1. **Outcomes and rework, not activity.** Lines of code, commits or test counts are not measured; the test budget caps tests on purpose.
-2. **Evidence, not self-reports.** Numbers come from tool-written sources: `## Status history` (written by `task-status`), `events.log` (`task-event` and the plugin), `red.log` (`red`), `verify.log` (`verify`), git and GitHub, plus the usage opencode measures itself (`opencode stats --json`: sessions, steps, tokens, cost). Agents never rate themselves, and opencode's database and session content are never read.
+2. **Evidence, not self-reports.** Numbers come from tool-written sources: `## Status history` (written by `task-status`), `events.log` (`task-event` and the plugin, including the `secs=` of each `subagent_run`), `red.log` (`red`), `verify.log` (`verify`), git and GitHub. Agents never rate themselves, and opencode's database and session content are never read.
 3. **Trends, not single tasks.** Compare periods (`--since`), for example before and after a starter update or a new §13 lesson.
 
 | Group | Metrics |
@@ -206,14 +226,14 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 | Rework | red entries per AC (and re-entries), verification runs and the scripts that failed, review findings by category |
 | Escaped defects | tasks with `fixes: <earlier-slug>`, reverts on main, blocker/major review findings |
 | Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
-| Cost | tokens, sessions and cost per period and per model from `opencode stats --json` |
+| Agent minutes | wall-clock minutes per role from the plugin's `secs=`, per task and per period, with untimed runs counted separately |
 
-Cost is measured by opencode and reported **per period, not per task**: usage is recorded per session, and a session is not attributable to a task. USD totals are partial — providers without per-token billing report 0 — and sessions of checkouts opencode tracks as another project are not included. `metrics --json` prints the same numbers as one document (schema 1), which the board reads.
+**Agent minutes** are the only measure of effort: the plugin times each subagent run itself ([workflow ADR-0008](decisions/0008-agent-minutes-as-the-only-cost-measure.md), which amends the cost parts of [workflow ADR-0006](decisions/0006-measured-metrics-and-publishing.md)), and they are reported **per task and per period** — a run is attributable to the task it ran in, unlike usage measured per session. They include model waiting and queueing, never the delivery lead's or your own time. A run the plugin did not see the start of (recorded before 2.3.0, or a hook that did not fire) is reported as **untimed**: it counts as a run, never as a zero-minute run. `metrics --json` prints the same numbers as one document (schema 2), which the board reads.
 
 Each PR report also contains that task's metrics block.
 
 ### Publishing (opt-in)
-`/metrics publish` sends the aggregated numbers to the starter repository, so the maintainer can compare how the workflow performs across projects. Nothing is sent automatically: the command first runs `metrics --publish --dry-run`, shows the payload and the target (repository and issue title), and posts only after your explicit yes; no other command or event can publish. One issue per project (`metrics: <project id>`, the root commit hashed) collects one comment per publish. The payload is built from an allowlist (contract C-2) and contains tasks, tiers, medians in whole minutes, duration buckets, first-pass rates, escaped defects, subagent runs per role, red rework, failing scripts, review categories, tokens and cost — no slugs, titles, blocked reasons, PR numbers, branch names, paths, diff sizes, model names or project name. That privacy rule (KB-12) holds by construction: the payload is never a filtered copy of the full document. Without `gh`, without authentication, or on any `gh` failure it prints the comment to post by hand.
+`/metrics publish` sends the aggregated numbers to the starter repository, so the maintainer can compare how the workflow performs across projects. Nothing is sent automatically: the command first runs `metrics --publish --dry-run`, shows the payload and the target (repository and issue title), and posts only after your explicit yes; no other command or event can publish. One issue per project (`metrics: <project id>`, the root commit hashed) collects one comment per publish. The payload is built from an allowlist (contract C-2) and contains tasks, tiers, medians in whole minutes, duration buckets, first-pass rates, escaped defects, subagent runs and agent minutes per role, red rework, failing scripts and review categories — no slugs, titles, blocked reasons, PR numbers, branch names, paths, diff sizes, model names or project name. That privacy rule (KB-12) holds by construction: the payload is never a filtered copy of the full document. Without `gh`, without authentication, or on any `gh` failure it prints the comment to post by hand.
 
 ## Where work lives: backlog, tasks, PRD
 

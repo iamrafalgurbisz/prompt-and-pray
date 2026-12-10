@@ -3,7 +3,7 @@
 // changed, so the filter, the open document, the scroll position and the chosen range survive.
 import { page } from "./markdown.js"
 import {
-  blockedChart, costChart, flowChart, ratesChart, redChart, reviewChart, rolesChart, stageChart, verifyChart,
+  blockedChart, flowChart, minutesChart, ratesChart, redChart, reviewChart, rolesChart, stageChart, verifyChart,
 } from "./charts.js"
 
 const POLL_MS = 5000
@@ -323,23 +323,6 @@ function chartCard(title, svg) {
   return figure
 }
 
-function costBlock(cost) {
-  const box = el("section", null, "cost")
-  box.append(el("h3", "Cost"))
-  if (!cost || !cost.available) {
-    box.append(el("p", `Cost unavailable — ${cost?.reason ?? "not measured"}`, "empty"))
-    return box
-  }
-  const tokens = cost.tokens ?? {}
-  const usd = Math.round((cost.cost_usd ?? 0) * 100) / 100
-  box.append(el("p", `${cost.sessions ?? 0} sessions · ${cost.subagents ?? 0} subagents · `
-    + `${cost.steps ?? 0} steps · $${usd}`))
-  box.append(el("p", `tokens: ${tokens.input ?? 0} in · ${tokens.output ?? 0} out · `
-    + `${tokens.reasoning ?? 0} reasoning · ${tokens.cache_read ?? 0} cache read`, "sub"))
-  if (cost.note) box.append(el("p", cost.note, "sub"))
-  return box
-}
-
 function renderMetrics(doc) {
   document.getElementById("metrics-status").textContent = `metrics updated ${new Date(doc.generated_at).toLocaleTimeString()}`
   const host = document.getElementById("metrics")
@@ -386,10 +369,9 @@ function renderMetrics(doc) {
     chartCard("Red rework", redChart(doc)),
     chartCard("Verification failures by script", verifyChart(doc)),
     chartCard("Review findings by category", reviewChart(doc)),
-    chartCard("Cost per period", costChart(doc)),
+    chartCard("Agent minutes per role", minutesChart(doc)),
   )
   host.append(charts)
-  host.append(costBlock(doc.cost))
   if ((doc.warnings ?? []).length > 0) {
     const box = el("section", null, "warnings")
     box.append(el("h3", "Warnings"))

@@ -10,7 +10,7 @@ import { REPO, makeRepo } from "./lib/fixture.mjs"
 
 const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
   ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
-const TOP = ["schema", "generated_at", "range", "gh", "summary", "tasks", "series", "cost", "warnings"]
+const TOP = ["schema", "generated_at", "range", "gh", "summary", "tasks", "series", "warnings"]
 const SUMMARY = ["tasks", "merged", "tiers", "flow_median_s", "stage_total_s", "blocked", "rates",
   "escaped", "roles", "red", "verification", "review"]
 const TASK = ["slug", "type", "tier", "status", "created", "merged", "flow_s", "stage_s", "open_status",
@@ -55,6 +55,8 @@ function json(repo, args = ["--json"], env) {
 
 const iso = (sec) => new Date(sec * 1000).toISOString()
 const event = (at, name, note = "") => `${at} ${iso(at)} ${name}${note ? ` ${note}` : ""}`
+const task = (doc, slug) => doc.tasks.find((entry) => entry.slug === slug)
+const untimedWarnings = (doc) => doc.warnings.filter((warning) => /untimed/.test(warning))
 
 function setField(repo, rel, name, value) {
   const file = `${rel}/task.md`
@@ -111,7 +113,7 @@ test("[metrics-board:AC-7] metrics --json is the single data source, filtered by
     assert.deepEqual(sorted(Object.keys(doc.summary.verification)), sorted(["runs", "failures_by_script"]))
     assert.deepEqual(sorted(Object.keys(doc.summary.review)), sorted(["rounds", "findings_by_category", "blocker_major_by_category"]))
     assert.deepEqual(sorted(Object.keys(doc.series[0])), sorted(SERIES))
-    assert.equal(doc.schema, 1)
+    assert.equal(doc.schema, 2)
     assert.ok(!Number.isNaN(Date.parse(doc.generated_at)))
   })
 
@@ -167,7 +169,7 @@ test("[metrics-board:AC-7] metrics --json is the single data source, filtered by
     assert.equal(result.status, 0)
     assert.equal(result.stderr, "")
     for (const heading of ["# Workflow metrics since 2026-11-01 until 2026-11-30", "## Flow (medians)",
-      "## Quality & autonomy", "## Cost", "## Escaped defects & size", "## Per task", "## Stage time",
+      "## Quality & autonomy", "## Agent minutes", "## Escaped defects & size", "## Per task", "## Stage time",
       "## Blocked", "## Red rework", "## Verification", "## Review"]) {
       assert.ok(result.stdout.includes(heading), `missing section: ${heading}`)
     }
@@ -175,97 +177,112 @@ test("[metrics-board:AC-7] metrics --json is the single data source, filtered by
   })
 })
 
-// A fake `opencode` at the system boundary: it records its arguments and prints a stats document.
-function fakeOpencode(repo, { json = null, exit = 0 } = {}) {
+// A fake `opencode` at the system boundary: it only records that it was called (AC-4 proves it never is).
+function recordingOpencode(repo) {
   const calls = repo.path("opencode-calls.log")
   repo.write("fakeopencode/opencode", [
     "#!/usr/bin/env bash",
     `echo "$*" >> "${calls}"`,
-    json === null ? "cat <<'JSON'" : "cat <<'JSON'",
-    json ?? STATS,
-    "JSON",
-    `exit ${exit}`,
+    "exit 0",
     "",
   ].join("\n"))
   chmodSync(repo.path("fakeopencode/opencode"), 0o755)
   return { PATH: basePath(repo, repo.path("fakeopencode")), calls: () => (existsSync(calls) ? readFileSync(calls, "utf8") : "") }
 }
 
-// The shape documented for `opencode stats --json` (research, A-12): model is an object.
-const STATS = JSON.stringify({
-  range: { from: 1764547200000, to: 1767225600000 },
-  sessions: 12, subagents: 5, prompts: 40, steps: 300, activeDays: 4, streak: 1, cost: 0.42,
-  tokens: { input: 1000, output: 2000, reasoning: 300, cache: { read: 400, write: 500 } },
-  activity: [{ date: "2026-11-01", steps: 5 }],
-  models: [
-    { model: { id: "openrouter/deepseek", providerID: "openrouter" }, steps: 120, tokens: { input: 700 }, cost: 0.42 },
-    { model: { id: "claude-agent/opus", providerID: "claude-agent" }, steps: 180, tokens: { input: 300 }, cost: 0 },
-  ],
+test("[agent-minutes:AC-3] roles carry minutes, untimed legacy runs warn", async (t) => {
+  const repo = metricsRepo()
+  t.after(() => repo.remove())
+  const t0 = Date.UTC(2026, 10, 1, 0, 0, 0) / 1000
+  const alpha = repo.addTask({ slug: "alpha", status: "done", date: "2026-11-01" })
+  repo.write(`${alpha}/events.log`, [
+    event(t0, "started"),
+    event(t0 + 90, "subagent_run", "role=software-engineer status=completed secs=90"),
+    event(t0 + 180, "subagent_run", "role=software-engineer status=error secs=30"),
+    // Legacy line from 2.2.0: no secs, so its duration is unknown.
+    event(t0 + 200, "subagent_run", "role=tech-lead status=completed"),
+  ].join("\n") + "\n")
+  const beta = repo.addTask({ slug: "beta", status: "done", date: "2026-11-30" })
+  repo.write(`${beta}/events.log`, [
+    event(t0 + 400, "subagent_run", "role=tech-lead status=completed secs=60"),
+  ].join("\n") + "\n")
+  repo.commit()
+
+  await t.test("every roles map is {runs, failed, secs, untimed}", () => {
+    const doc = json(repo)
+    assert.deepEqual(doc.summary.roles, {
+      "software-engineer": { runs: 2, failed: 1, secs: 120, untimed: 0 },
+      "tech-lead": { runs: 2, failed: 0, secs: 60, untimed: 1 },
+    })
+    assert.deepEqual(task(doc, "alpha").roles, {
+      "software-engineer": { runs: 2, failed: 1, secs: 120, untimed: 0 },
+      "tech-lead": { runs: 1, failed: 0, secs: 0, untimed: 1 },
+    })
+    assert.deepEqual(task(doc, "beta").roles["tech-lead"], { runs: 1, failed: 0, secs: 60, untimed: 0 })
+  })
+
+  await t.test("a legacy line counts in runs and untimed, adds 0 seconds, and warns with the count", () => {
+    const doc = json(repo)
+    assert.match(doc.warnings.join("\n"), /alpha: 1 subagent run\(s\) without secs \(untimed\)/)
+    assert.doesNotMatch(doc.warnings.join("\n"), /beta: .*untimed/)
+  })
+
+  await t.test("--since, --until and --task aggregate over the selected tasks", () => {
+    const onlyAlpha = json(repo, ["--json", "--since", "2026-11-01", "--until", "2026-11-01"])
+    assert.deepEqual(onlyAlpha.summary.roles["tech-lead"], { runs: 1, failed: 0, secs: 0, untimed: 1 })
+    const forBeta = json(repo, ["--json", "--task", "beta"])
+    assert.deepEqual(forBeta.summary.roles, { "tech-lead": { runs: 1, failed: 0, secs: 60, untimed: 0 } })
+    assert.deepEqual(untimedWarnings(forBeta), [])
+  })
+
+  await t.test("the Markdown report has an Agent minutes section, not Cost", () => {
+    const result = run(repo, ["--no-gh"])
+    assert.equal(result.status, 0)
+    const minutes = result.stdout.split("## Agent minutes")[1].split("\n## ")[0]
+    assert.match(minutes, /\| software-engineer \| 2 \| 2 \| 0 \|/)
+    assert.match(minutes, /\| tech-lead \| 1 \| 2 \| 1 \|/)
+    assert.ok(!result.stdout.includes("## Cost"), "the Cost section is gone")
+    assert.ok(!result.stdout.includes("## Cost proxies"), "the Cost proxies section is gone")
+  })
+
+  await t.test("the task block shows its total agent minutes", () => {
+    const result = run(repo, ["--task", "alpha"])
+    assert.equal(result.status, 0)
+    assert.match(result.stdout, /\| Agent minutes · untimed runs \| 2 min · 1 \|/)
+  })
 })
 
-test("[metrics-board:AC-8] cost and tokens come from opencode stats, never from the database", async (t) => {
+test("[agent-minutes:AC-4] no cost key, opencode never called, --no-cost rejected", async (t) => {
   const repo = metricsRepo()
   t.after(() => repo.remove())
   repo.addTask({ slug: "alpha", status: "done", date: "2026-11-01" })
   repo.commit()
+  const opencode = recordingOpencode(repo)
 
-  await t.test("without --since it asks for all time and maps the document", () => {
-    const opencode = fakeOpencode(repo)
+  await t.test("the document is schema 2 and has no cost key", () => {
     const doc = json(repo, ["--json"], opencode)
-    assert.equal(doc.cost.available, true)
-    assert.equal(doc.cost.scope, "project")
-    assert.deepEqual(doc.cost.range, { from: 1764547200, to: 1767225600 })
-    assert.deepEqual(doc.cost.tokens,
-      { input: 1000, output: 2000, reasoning: 300, cache_read: 400, cache_write: 500 })
-    assert.equal(doc.cost.cost_usd, 0.42)
-    assert.equal(doc.cost.sessions, 12)
-    assert.equal(doc.cost.subagents, 5)
-    assert.equal(doc.cost.steps, 300)
-    assert.deepEqual(doc.cost.models, [
-      { model: "openrouter/deepseek", steps: 120, cost_usd: 0.42 },
-      { model: "claude-agent/opus", steps: 180, cost_usd: 0 },
-    ])
-    assert.equal(opencode.calls().trim().split("\n").at(-1), "stats --json --project . --all")
-    // What the cost is (and is not) must be stated where the number is read.
-    assert.match(doc.cost.note, /per period/)
-    assert.match(doc.cost.note, /partial/)
-    assert.match(doc.cost.note, /another project/)
+    assert.equal(doc.schema, 2)
+    assert.ok(!("cost" in doc), "the top-level cost key is gone")
+    assert.doesNotMatch(JSON.stringify(doc), /tokens|cost_usd|opencode stats/i)
   })
 
-  await t.test("--since asks for whole days", () => {
-    const opencode = fakeOpencode(repo)
-    const now = new Date()
-    const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - 30 * 86400000)
-      .toISOString().slice(0, 10)
-    const doc = json(repo, ["--json", "--since", since], opencode)
-    assert.equal(doc.cost.available, true)
-    assert.equal(opencode.calls().trim().split("\n").at(-1), "stats --json --project . --days 30")
+  await t.test("the text report mentions no cost, tokens or opencode stats", () => {
+    const result = run(repo, ["--no-gh"], opencode)
+    assert.equal(result.status, 0, result.stderr)
+    assert.doesNotMatch(result.stdout, /Cost|tokens|USD|opencode stats/)
   })
 
-  await t.test("--until, --no-cost, a missing or broken opencode make cost unavailable, exit code 0", () => {
-    const opencode = fakeOpencode(repo)
-    for (const [args, env, reason] of [
-      [["--json", "--until", "2026-11-30"], opencode, /end date/],
-      [["--json", "--no-cost"], opencode, /--no-cost/],
-      [["--json"], {}, /not installed/],
-    ]) {
-      const result = run(repo, args, env)
-      assert.equal(result.status, 0, args.join(" "))
-      const cost = JSON.parse(result.stdout).cost
-      assert.equal(cost.available, false, args.join(" "))
-      assert.match(cost.reason, reason)
-    }
-    const broken = fakeOpencode(repo, { json: "not json at all" })
-    assert.match(JSON.parse(run(repo, ["--json"], broken).stdout).cost.reason, /invalid JSON/)
-    const failing = fakeOpencode(repo, { json: "{}", exit: 1 })
-    // An empty JSON document is valid JSON; the failing exit is what makes it unavailable.
-    assert.match(JSON.parse(run(repo, ["--json"], failing).stdout).cost.reason, /failed|unexpected/)
-    const empty = fakeOpencode(repo, { json: "{}" })
-    assert.match(JSON.parse(run(repo, ["--json"], empty).stdout).cost.reason, /unexpected/)
-  })
-
-  await t.test("no reference to the opencode database exists in the tool", () => {
+  await t.test("the fake opencode was never called, and no database is read", () => {
+    assert.equal(opencode.calls(), "")
     const source = readFileSync(path.join(REPO, ".ai-workflow/lib/metrics.mjs"), "utf8")
     assert.doesNotMatch(source, /opencode\.db/)
+  })
+
+  await t.test("--no-cost is rejected as an unknown option, with the usage text", () => {
+    const result = run(repo, ["--json", "--no-cost"], opencode)
+    assert.equal(result.status, 1)
+    assert.equal(result.stdout, "")
+    assert.match(result.stderr, /metrics: unknown argument --no-cost/)
+    assert.match(result.stderr, /Usage: \.ai-workflow\/bin\/metrics/)
   })
 })

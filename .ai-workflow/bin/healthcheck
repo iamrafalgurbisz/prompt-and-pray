@@ -156,10 +156,10 @@ if command -v node >/dev/null && [ -x .ai-workflow/bin/board ] && [ -x .ai-workf
   if .ai-workflow/bin/board --check >/dev/null 2>&1; then out PASS FLOW-9 "board --check passes"
   else out FAIL FLOW-9 "board --check fails: run .ai-workflow/bin/board --check"; fi
   if ! command -v jq >/dev/null; then out WARN FLOW-7 "metrics --json schema check skipped: jq is not installed"
-  elif .ai-workflow/bin/metrics --json --no-gh --no-cost 2>/dev/null \
-    | jq -e '.schema == 1 and (.tasks|type=="array") and (.series|type=="array") and (.summary|type=="object") and (.cost|type=="object") and (.range|type=="object") and (.warnings|type=="array")' >/dev/null 2>&1; then
-    out PASS FLOW-7 "metrics --json emits schema 1"
-  else out FAIL FLOW-7 "metrics --json does not emit the schema 1 document (contract C-1): run .ai-workflow/bin/metrics --json"; fi
+  elif .ai-workflow/bin/metrics --json --no-gh 2>/dev/null \
+    | jq -e '.schema == 2 and (.tasks|type=="array") and (.series|type=="array") and (.summary|type=="object") and (has("cost")|not) and (.range|type=="object") and (.warnings|type=="array")' >/dev/null 2>&1; then
+    out PASS FLOW-7 "metrics --json emits schema 2"
+  else out FAIL FLOW-7 "metrics --json does not emit the schema 2 document (contract C-1): run .ai-workflow/bin/metrics --json"; fi
 fi
 
 # ------------------------------------------------------------------------------------------

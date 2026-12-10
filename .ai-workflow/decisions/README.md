@@ -12,3 +12,4 @@ In the starter repository, a new workflow ADR goes here, numbered after the high
 | [0005](0005-opencode-only.md) | opencode as the only agent tool |
 | [0006](0006-measured-metrics-and-publishing.md) | Measured metrics and opt-in publishing |
 | [0007](0007-node-for-board-and-metrics.md) | Node for metrics and the board |
+| [0008](0008-agent-minutes-as-the-only-cost-measure.md) | Agent minutes as the only cost measure |

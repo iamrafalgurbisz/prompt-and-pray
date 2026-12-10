@@ -4,10 +4,12 @@
 //                  checks run again when a task is created or changes status; implementing
 //                  needs a recorded approval of the latest plan (AUTO-1)
 //   format         scripts/format after an edit (CMD-1)
-//   events         one subagent_run event when a workflow subagent returns (FLOW-6)
+//   events         one subagent_run event, with the run's duration when it is known, when a
+//                  workflow subagent returns (FLOW-6)
 //   toolchain      PATH for non-interactive shells (CMD-5)
 //   session        workflow context for the delivery lead (ROLE-1)
 import { execFile, execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkFile, checkShell, patchPaths } from "../lib/guard.mjs"
@@ -93,14 +95,47 @@ function onlyOpenTask(root) {
   return open.length === 1 ? open[0].dir : null
 }
 
-async function recordSubagentRun(event, root) {
+// A subagent call and its return share only tool, input and status (no call id or duration), so a
+// run is paired by agent + prompt, first in first out. Concurrent calls with identical agent and
+// prompt may swap their starts, which cannot change any per-role sum; a start never paired (the
+// hook did not fire, the plugin restarted, the call was aborted) becomes an untimed run.
+const STALE_RUN_MS = 6 * 60 * 60 * 1000
+
+// The key is a SHA-256 of agent + NUL + prompt, not the prompt itself: a Map key outlives the run,
+// and prompt text should not stay in memory for it (SEC-1). Pairing is unchanged.
+const startKey = (input) =>
+  SUBAGENTS.has(input?.agent)
+    ? createHash("sha256").update(`${input.agent}\0${input.prompt ?? ""}`).digest("hex")
+    : null
+
+function purgeStarts(starts, now) {
+  const oldest = now - STALE_RUN_MS
+  for (const [key, list] of starts) {
+    const fresh = list.filter((startedAt) => startedAt > oldest)
+    if (fresh.length) starts.set(key, fresh)
+    else starts.delete(key)
+  }
+}
+
+function takeStart(starts, input) {
+  const key = startKey(input)
+  const list = key && starts.get(key)
+  if (!list?.length) return undefined
+  const startedAt = list.shift()
+  if (!list.length) starts.delete(key)
+  return startedAt
+}
+
+async function recordSubagentRun(event, root, secs) {
   const agent = event.input?.agent
   if (!SUBAGENTS.has(agent)) return
   const dir = taskFromPrompt(event.input?.prompt, root) ?? onlyOpenTask(root)
   const script = path.join(root, ".ai-workflow/bin/task-event")
   if (!dir || !existsSync(script)) return
   const status = event.status === "completed" ? "completed" : "error"
-  await run(script, [dir, "subagent_run", `role=${agent}`, `status=${status}`], root)
+  const note = [`role=${agent}`, `status=${status}`]
+  if (secs !== undefined) note.push(`secs=${secs}`)
+  await run(script, [dir, "subagent_run", ...note], root)
 }
 
 // Checks that run when the user types the command, before anything reaches a model.
@@ -190,11 +225,21 @@ export default {
     }
     const PATH = toolchainPath(root)
     const contexts = new Map()
+    const starts = new Map() // sha256("agent\0prompt") -> [Date.now()…] of subagent calls still running
 
     await registerGatedCommands(ctx, root)
 
     await ctx.tool.hook("execute.before", async (event) => {
       const input = event.input ?? {}
+
+      if (event.tool === "subagent") {
+        // Timing only: a missed start costs an untimed run in metrics, never the call (AC-2).
+        const now = Date.now()
+        purgeStarts(starts, now)
+        const key = startKey(input)
+        if (key) starts.set(key, [...(starts.get(key) ?? []), now])
+        return
+      }
 
       if (event.tool === "shell") {
         // Fail closed: a guard that cannot see the command must not let it through.
@@ -229,7 +274,15 @@ export default {
     await ctx.tool.hook("execute.after", async (event) => {
       if (event.tool === "subagent") {
         // Never blocks or fails the tool call: a missed event is an undercount, not an error.
-        try { await recordSubagentRun(event, root) } catch {}
+        try {
+          const now = Date.now()
+          purgeStarts(starts, now)
+          const startedAt = takeStart(starts, event.input)
+          const secs = startedAt === undefined
+            ? undefined
+            : Math.max(0, Math.round((now - startedAt) / 1000))
+          await recordSubagentRun(event, root, secs)
+        } catch {}
         return
       }
 
