@@ -80,6 +80,8 @@ The full list is in `.prompt-and-pray/manifest`. To change the workflow for **on
 
 `/workflow-update [url] [ref]` **forces** the starter part to the upstream version. There is no preview, no comparison and no per-change decision; the starter part simply follows upstream. It is one script, `.prompt-and-pray/bin/update`: it syncs on a new branch, checks the changed scripts and JSON files for syntax errors, commits and opens a PR containing only starter files, with the changelog entries in the PR body. The agent only runs it and passes on the result; you review the PR. Run `opencode reload` or restart opencode after merging it.
 
+**Upgrading a project on the ai-workflow 2.x layout is not `/workflow-update`.** The old tools cannot follow the rename: they would insert a second AGENTS block and leave `.ai-workflow/` in place. The one-shot migration runs from a checkout of the renamed starter instead, on its own branch, and opens its own PR: `.prompt-and-pray/bin/migrate-to-v3 --url <new-url> [--ref <ref>] [--target <project>]` (`--target` defaults to the git root of the current directory). It refuses a dirty tree, removes `.ai-workflow/`, the old `ai-workflow` plugin and the old AGENTS.md block, syncs 3.x, checks the result, commits once and opens a PR. Run `opencode reload` or restart opencode after merging it.
+
 ## Commands
 
 | Command | What it does |
@@ -99,6 +101,7 @@ The full list is in `.prompt-and-pray/manifest`. To change the workflow for **on
 | `/glossary [sync \| check \| add <term> — <definition>]` | Keep the domain glossary current outside tasks: `sync` after you change the PRD, `check` to see what is stale |
 | `/backlog [add <request> \| list \| priority B-n p \| drop B-n \| check]` | The backlog in the repo: work not started yet, one file per item, each checked against the PRD |
 | `/workflow-update [url] [ref]` | Force the starter part to the latest upstream version (no preview or comparison), delivered as a PR |
+| `/migrate-to-v3 --url <starter-git-url> [--ref <ref>] [--target <dir>]` | One-time upgrade of a project still on the ai-workflow 2.x layout: removes `.ai-workflow/`, the old plugin and the old AGENTS.md block, installs 3.x and opens a PR. Run from the renamed starter checkout (see above) |
 
 You can also approve in plain words ("approve", "zatwierdzam", "ok, go").
 
@@ -128,7 +131,7 @@ opencode.json                     default model and agent, permission rules
   agents/                         delivery-lead (main), technical-analyst, solution-architect, principal-engineer,
                                   software-engineer, tech-lead, security-engineer
   commands/                       /approve /task-status /address-review /bootstrap /cleanup /adr
-                                  /workflow-update /healthcheck /glossary /backlog /board /metrics
+                                  /workflow-update /migrate-to-v3 /healthcheck /glossary /backlog /board /metrics
   plugins/prompt-and-pray.js          guards, the FLOW-2 and FLOW-10 gates, format after edit, toolchain PATH, session context
   procedures/                     /task and /resume, registered by the plugin so it can refuse them
   lib/guard.mjs                   what the guards block: push/commit to main, force push, --no-verify, reset --hard,

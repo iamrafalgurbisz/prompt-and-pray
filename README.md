@@ -16,6 +16,15 @@ Then, in the project: commit, start `opencode`, and run `/bootstrap <stack>`. It
 ## Update a project
 In the project: `/workflow-update`. The URL and ref come from `.prompt-and-pray/lock`; pass a different URL or ref if needed. The starter part (the PROMPT-AND-PRAY block of AGENTS.md and the `managed` files) is **always overwritten** with upstream, with no preview or comparison. Project files are never touched. The result arrives as a PR.
 
+## Upgrade a 2.x project
+A project still on the ai-workflow 2.x layout (`.ai-workflow/`, the `ai-workflow` plugin, the `AI-WORKFLOW` block of AGENTS.md) cannot use `/workflow-update`: it would insert a second AGENTS block and leave the old files behind. Run the one-shot migration from a checkout of this (renamed) starter:
+```bash
+git clone <this-repo-url> /tmp/prompt-and-pray    # once
+git -C /tmp/prompt-and-pray pull                   # afterwards
+/tmp/prompt-and-pray/.prompt-and-pray/bin/migrate-to-v3 --url <this-repo-url> --target <path-to-project>
+```
+It refuses a dirty tree, removes the old layout, syncs 3.x, commits once on `chore/prompt-and-pray-migrate-<date>` and opens the migration PR. `--target` defaults to the git root of the current directory. Run `opencode reload` or restart opencode after merging the PR.
+
 ## Developing the starter
 This repository contains `.prompt-and-pray/IS_UPSTREAM`, so the read-only guard is off here and `sync` refuses to run. To release a change:
 1. Edit the files, keeping the manifest in sync when you add, rename or remove starter files.

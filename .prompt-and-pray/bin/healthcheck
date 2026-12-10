@@ -214,7 +214,7 @@ for a in delivery-lead technical-analyst solution-architect principal-engineer s
   [ -f "$f" ] && grep -q '^mode: ' "$f" && grep -q '^model: ' "$f" || out FAIL ROLE-2 "agent missing or malformed: $f"
 done
 out PASS ROLE-2 "agents checked"
-for k in approve task-status address-review bootstrap cleanup adr workflow-update healthcheck metrics backlog board glossary; do
+for k in approve task-status address-review bootstrap cleanup adr workflow-update migrate-to-v3 healthcheck metrics backlog board glossary; do
   [ -f ".opencode/commands/$k.md" ] || out FAIL ROLE-1 "command missing: /$k"
 done
 for k in task resume; do

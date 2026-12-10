@@ -6,7 +6,8 @@ MINOR = new capability; PATCH = fixes and wording.
 
 ## 3.0.0 — 2026-12-11
 - **The starter is renamed to prompt-and-pray.** Every occurrence of the old name is replaced, including paths: `.ai-workflow/` -> `.prompt-and-pray/`, the plugin `.opencode/plugins/prompt-and-pray.js`, the AGENTS.md markers `PROMPT-AND-PRAY:BEGIN` / `PROMPT-AND-PRAY:END`, the board app id `prompt-and-pray-board`, and all tool, command and test paths.
-- **Existing installs must re-install; `/workflow-update` cannot migrate them.** The old `.ai-workflow/bin/update` cannot follow the path and marker rename (it would insert a second AGENTS block and leave `.ai-workflow/` in place). Re-run `sync` from the renamed upstream URL into a fresh checkout/install.
+- **Existing installs must migrate; `/workflow-update` cannot do it.** The old `.ai-workflow/bin/update` cannot follow the path and marker rename (it would insert a second AGENTS block and leave `.ai-workflow/` in place). Use `/migrate-to-v3` (below) instead of re-running `sync` by hand.
+- **New `/migrate-to-v3` moves a 2.x project to 3.x in one step** (`.prompt-and-pray/bin/migrate-to-v3`). It is one-shot and runs from a checkout of the renamed starter, because a 2.x project has none of the new files. It refuses a dirty tree, removes `.ai-workflow/`, the `ai-workflow` plugin and the old AGENTS.md block, syncs 3.x, checks the result, commits once and opens the migration PR. The result arrives as a PR; run `opencode reload` or restart opencode after merging it.
 - **The GitHub repository name and remote URL are renamed separately** (`gh repo rename` or repository settings); file edits do not change either. Update every project's `.prompt-and-pray/lock` URL after the repository rename.
 
 ## 2.3.0 — 2026-12-10

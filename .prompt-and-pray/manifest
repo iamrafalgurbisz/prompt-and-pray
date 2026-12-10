@@ -34,6 +34,7 @@ managed  .opencode/commands/bootstrap.md
 managed  .opencode/commands/cleanup.md
 managed  .opencode/commands/adr.md
 managed  .opencode/commands/workflow-update.md
+managed  .opencode/commands/migrate-to-v3.md
 managed  .opencode/commands/healthcheck.md
 managed  .opencode/commands/metrics.md
 managed  .opencode/commands/backlog.md
