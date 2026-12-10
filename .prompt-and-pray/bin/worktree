@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Create a git worktree for a parallel task (AGENTS.md §5).
+# Usage: .prompt-and-pray/bin/worktree <type>/<slug> [base-branch]
+#        .prompt-and-pray/bin/worktree --list
+# Creates ../<repo>--<slug> on a new branch <type>/<slug>. Then: cd there and start `opencode`.
+set -euo pipefail
+
+if [ "${1:-}" = "--list" ]; then git worktree list; exit 0; fi
+branch=${1:?usage: .prompt-and-pray/bin/worktree <type>/<slug> [base-branch]}
+[[ "$branch" =~ ^(feat|fix|refactor|perf|chore|docs|test)/[a-z0-9]+(-[a-z0-9]+)*$ ]] \
+  || { echo "error: branch must be <type>/<kebab-slug>, type in feat|fix|refactor|perf|chore|docs|test" >&2; exit 1; }
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+base=${2:-}
+if [ -z "$base" ]; then
+  base=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##' || true)
+  [ -n "$base" ] || { git show-ref --verify --quiet refs/heads/main && base=main || base=master; }
+fi
+
+if git remote | grep -q .; then git fetch --quiet origin "$base" && start="origin/$base"; else start="$base"; fi
+
+slug=${branch#*/}
+path="$(dirname "$root")/$(basename "$root")--$slug"
+[ -e "$path" ] && { echo "error: $path already exists" >&2; exit 1; }
+
+git worktree add -b "$branch" "$path" "$start"
+echo
+echo "Worktree ready: $path (branch $branch from $start)"
+echo "Next:  cd \"$path\" && opencode      then: /task <description>"
+echo "Done:  git worktree remove \"$path\"   (after the PR is merged)"

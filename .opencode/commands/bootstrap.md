@@ -10,7 +10,7 @@ Arguments: `$ARGUMENTS`
 This is a setup task, **not** a `/task`. Asking the user questions is allowed here.
 
 ## 0. PRD (required: docs/PRD.md)
-`/task` will not start without a filled-in PRD (`.ai-workflow/bin/preflight`). The PRD and the stack are decided together, because the product shapes the stack choice.
+`/task` will not start without a filled-in PRD (`.prompt-and-pray/bin/preflight`). The PRD and the stack are decided together, because the product shapes the stack choice.
 1. If `docs/PRD.md` is already filled in (no `PRD:TEMPLATE` line), read it, confirm with the user in one line that it is current, and continue.
 2. Otherwise, build it **with the user**. The user owns the PRD; you only ask and write down.
    - Ask about the required sections, in one or two messages: problem, target users, goals with success metrics, non-goals, core capabilities (must/should/could), and **user flows**: 3–10 key journeys such as "F1 Recruiter publishes an offer: logs in → creates offer → previews → publishes → offer visible on the board". For a library, CLI or service, these are the caller's main usage paths. Ask about constraints and open questions too. If the user already described the product (in `$ARGUMENTS` or the conversation), draft from that and ask only about the gaps.
@@ -60,5 +60,5 @@ Also list any packages and config files you will add.
    - extra security-sensitive paths for the review trigger, as one line that `sec-check` reads (SEC-1): ``- Security-sensitive paths: `src/billing/**`, `migrations/**` ``
 8. opencode allows tools unless a rule says otherwise. If the stack has commands that should not run unattended (deploy, publish, production migrations), propose `permissions` rules for `opencode.json` with effect `ask` or `deny`. This needs the user's confirmation; it is an `ask` path.
 9. If there is a GitHub remote, offer to require branches to be up to date before merging (GIT-7), so two parallel PRs are always tested together. This changes repository settings, so do it only after the user agrees: `gh api -X PUT repos/{owner}/{repo}/branches/main/protection` with `required_status_checks.strict=true` and the `check` workflow as the required check. On a plan where this is unavailable, tell the user and skip it.
-10. Run `.ai-workflow/bin/preflight`. It must PASS.
+10. Run `.prompt-and-pray/bin/preflight`. It must PASS.
 11. Commit in logical steps (`docs(prd): …`, `docs(glossary): seed from the PRD`, `chore(bootstrap): …`). If a remote exists, push and open a PR, then hand it to the user. Otherwise tell the user the branch is ready.

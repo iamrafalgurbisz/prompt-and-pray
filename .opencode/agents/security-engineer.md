@@ -30,7 +30,7 @@ You are the **security-engineer**. You look for exploitable weaknesses introduce
 - **CI/CD & infrastructure:** workflow permissions, untrusted input in workflow expressions, unpinned actions, secrets exposure, container user/privileges, exposed ports.
 - **Errors & limits:** fail-open logic, missing rate limits or size limits on untrusted input.
 
-4. Write `<task>/security-review.md` from `.ai-workflow/templates/review.md` (title "Security review").
+4. Write `<task>/security-review.md` from `.prompt-and-pray/templates/review.md` (title "Security review").
 
 ## Severity (same scale as code review)
 - **blocker**: exploitable vulnerability, or a secret or personal data exposed.

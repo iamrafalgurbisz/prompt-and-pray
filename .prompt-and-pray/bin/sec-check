@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Does this task need a security review (SEC-1)? Decides everything that file paths can show.
+#
+# Usage: .prompt-and-pray/bin/sec-check <task-dir|slug> [--base <ref>]     (default base: main or master)
+# Prints "required" followed by one reason per line, or "not-required". Exit 1 = could not decide.
+#
+# Inputs: `security_review: required` in task.md (the plan's risk flag), and the files changed since
+# the base. Project paths come from AGENTS.md §12, as a line:  - Security-sensitive paths: `a/**`, `b/*`
+# A name cannot show input parsing at a trust boundary: that stays with the plan and the delivery lead.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+die() { echo "sec-check: $*" >&2; exit 1; }
+
+target=""; base=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --base) base=${2:?}; shift 2 ;;
+    -h|--help) sed -n '2,9p' "$0"; exit 0 ;;
+    *) target=$1; shift ;;
+  esac
+done
+[ -n "$target" ] || die "usage: sec-check <task-dir|slug> [--base <ref>]"
+if [ -d "$target" ]; then dir=${target%/}
+else dir=$(find docs/tasks -mindepth 1 -maxdepth 3 -type d -name "*-$target" 2>/dev/null | grep -E "/[0-9]{4}-[0-9]{2}-[0-9]{2}-$target$" | head -1); fi
+[ -f "${dir:-}/task.md" ] || die "no task.md for '$target'"
+
+if [ -z "$base" ]; then
+  for b in origin/main origin/master main master; do
+    git rev-parse --verify -q "$b^{commit}" >/dev/null && { base=$b; break; }
+  done
+fi
+from=$(git merge-base "${base:-main}" HEAD 2>/dev/null) || die "no common ancestor with base '${base:-main}'"
+
+reasons=()
+grep -qE '^security_review:[[:space:]]*required' "$dir/task.md" && reasons+=("task.md: flagged by the plan")
+
+# globs listed in AGENTS.md §12 ("**" is treated as "*", which matches across "/")
+extra=$(awk '/^## 12\./{s=1; next} /^## /{s=0} s && /Security-sensitive paths:/' AGENTS.md 2>/dev/null | grep -oE '`[^`]+`' | tr -d '`')
+
+deps='(^|/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|deno\.(jsonc?|lock)|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|uv\.lock|pipfile(\.lock)?|setup\.(py|cfg)|go\.(mod|sum)|cargo\.(toml|lock)|pom\.xml|(build|settings)\.gradle(\.kts)?|gradle\.lockfile|[^/]*\.csproj|packages\.lock\.json|gemfile(\.lock)?|[^/]*\.gemspec|composer\.(json|lock)|mix\.(exs|lock)|package\.(swift|resolved)|pubspec\.(yaml|lock))$'
+ci='^\.github/(workflows|actions)/|(^|/)(\.gitlab-ci\.yml|jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|buildspec[^/]*\.ya?ml)$|(^|/)\.circleci/'
+infra='(^|/)(dockerfile[^/]*|[^/]*\.dockerfile|(docker-)?compose[^/]*\.ya?ml|serverless\.ya?ml|cdk\.json|[^/]*\.tf(vars)?)$|(^|/)(k8s|kubernetes|helm|terraform|infra)/'
+agent='^opencode\.json$|^\.opencode/|^\.agents/|^\.claude/|^skills-lock\.json$'
+words='(^|[/_.-])(auth|oauth|authn|authz|authentication|authorization|sessions?|tokens?|crypto|encryption|permissions?|secrets?|passwords?|credentials?|login|jwt|acl)([/_.-]|$)'
+
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  case "$f" in docs/*) continue ;; esac   # task slugs and documents are not code
+  low=${f,,}
+  # camelCase → snake_case, so AuthService matches "auth"
+  split=$(sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' <<<"$f"); split=${split,,}
+  if   [[ $low =~ $deps ]];  then reasons+=("$f: dependency manifest or lockfile")
+  elif [[ $low =~ $ci ]];    then reasons+=("$f: CI/CD configuration")
+  elif [[ $low =~ $infra ]]; then reasons+=("$f: container or infrastructure file")
+  elif [[ $low =~ $agent ]]; then reasons+=("$f: agent permissions, guards or instructions")
+  elif [[ $split =~ $words ]]; then reasons+=("$f: security-related name")
+  else
+    while IFS= read -r g; do
+      # shellcheck disable=SC2053
+      [ -n "$g" ] && [[ $f == ${g//\*\*/*} ]] && { reasons+=("$f: listed in AGENTS.md §12 ($g)"); break; }
+    done <<<"$extra"
+  fi
+done < <({ git -c core.quotePath=false diff --name-only --no-renames "$from"; git -c core.quotePath=false ls-files --others --exclude-standard; } | sort -u)
+
+if [ ${#reasons[@]} -eq 0 ]; then echo "not-required"; else echo "required"; printf '  %s\n' "${reasons[@]}"; fi

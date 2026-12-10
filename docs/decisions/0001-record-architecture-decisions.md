@@ -9,7 +9,7 @@
 AI agents start every session without memory. Decisions that only live in someone's head, or in a chat log, get silently reversed by the next agent or contributor.
 
 ## Decision
-We will record significant decisions as ADRs in `docs/decisions/`, using `.ai-workflow/templates/adr.md`. A decision is significant when it is hard to reverse, affects several modules or sets a convention, adds a significant dependency, or deviates from an existing convention or ADR. The architect agent drafts ADRs as part of a task. `/adr` records decisions made outside tasks.
+We will record significant decisions as ADRs in `docs/decisions/`, using `.prompt-and-pray/templates/adr.md`. A decision is significant when it is hard to reverse, affects several modules or sets a convention, adds a significant dependency, or deviates from an existing convention or ADR. The architect agent drafts ADRs as part of a task. `/adr` records decisions made outside tasks.
 
 ## Consequences
 - Agents read the relevant ADRs during research and treat Accepted ADRs as constraints.

@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# Verification for one task (AC-5): run the gate scripts, append one line per script to
+# <task-dir>/verify.log and print the table for progress.md. It only runs, logs and prints; judging
+# the result is the delivery lead's job. A failing script does not stop the run, and `SKIP:` (CMD-2)
+# is recorded as skip so no check silently disappears from the log.
+#
+# Usage: .prompt-and-pray/bin/verify <task-dir>
+# verify.log line (I-2): <epoch> <iso> run=<n> <script> <pass|fail|skip> exit=<code>
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+
+dir=${1:?usage: .prompt-and-pray/bin/verify <task-dir>}
+dir=${dir%/}
+[ -f "$dir/task.md" ] || { echo "verify: $dir/task.md not found" >&2; exit 2; }
+
+log="$dir/verify.log"
+# run= counts invocations of this tool, so a re-run is visible in the log without extra state.
+run=$(( $(sed -n 's/^.* run=\([0-9][0-9]*\) .*$/\1/p' "$log" 2>/dev/null | sort -n | tail -1) + 1 ))
+
+rows=()
+failed=0
+check() {  # check <script> <table label> <command…>
+  local script=$1 label=$2; shift 2
+  local out code status cell
+  out=$("$@" 2>&1); code=$?
+  if [ $code -ne 0 ]; then status=fail
+  elif grep -q '^SKIP:' <<<"$out"; then status=skip
+  else status=pass
+  fi
+  [ "$status" = fail ] && failed=1
+  [ -n "$out" ] && printf '%s\n' "$out"
+  printf '%s %s run=%s %s %s exit=%s\n' "$(date +%s)" "$(date +%Y-%m-%dT%H:%M:%S%z)" "$run" \
+    "$script" "$status" "$code" >> "$log"
+  case $status in
+    pass) cell=pass ;;
+    skip) cell=SKIP ;;
+    *) cell=FAIL ;;
+  esac
+  rows+=("| $label | $cell |")
+}
+
+printf '### Run %s (%s, commit %s)\n' "$run" "$(date +%F)" "$(git rev-parse --short HEAD 2>/dev/null || echo none)"
+check format "format --check" scripts/format --check
+check lint lint scripts/lint
+check typecheck typecheck scripts/typecheck
+check test test scripts/test
+check build build scripts/build
+check trace-ac trace-ac .prompt-and-pray/bin/trace-ac "$dir"
+check glossary "glossary check" .prompt-and-pray/bin/glossary check "$dir"
+
+printf '| Check | Result |\n|---|---|\n'
+printf '%s\n' "${rows[@]}"
+if [ $failed -eq 0 ]; then echo "VERIFY: PASS"; else echo "VERIFY: FAIL"; fi
+exit $failed

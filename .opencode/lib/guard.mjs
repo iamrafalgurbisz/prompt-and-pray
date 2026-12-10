@@ -1,4 +1,4 @@
-// Safety rules (AGENTS.md §10), used by .opencode/plugins/ai-workflow.js and the healthcheck.
+// Safety rules (AGENTS.md §10), used by .opencode/plugins/prompt-and-pray.js and the healthcheck.
 // Best-effort pattern matching: a safety net, not a sandbox.
 // Every check returns the reason for blocking, or null.
 //
@@ -29,7 +29,7 @@ export function checkShell(command, { cwd, root = cwd }) {
   // --- whole-command checks ---
   if (/(curl|wget)[^|]*\|\s*(sudo\s+)?(ba|z|da)?sh(\s|$)/.test(flat)) return "piping a download into a shell"
   if (/((^|[\s0-9&])>>?|tee(\s+-a)?\s)\s*[^\s|;&<>`]*(events|red)\.log([\s;|&)`]|$)/.test(flat))
-    return "writing a tool-written log by hand (events.log / red.log are appended only by .ai-workflow/bin/task-event and .ai-workflow/bin/red)"
+    return "writing a tool-written log by hand (events.log / red.log are appended only by .prompt-and-pray/bin/task-event and .prompt-and-pray/bin/red)"
   if (flat.includes("--no-verify")) return "--no-verify (hooks/checks must not be skipped)"
 
   // --- secret files ---
@@ -165,14 +165,14 @@ function checkGit(args, branch) {
   }
 }
 
-// Glob as in .ai-workflow/manifest: * matches across "/".
+// Glob as in .prompt-and-pray/manifest: * matches across "/".
 const glob = (pattern) =>
   new RegExp(`^${pattern.split("*").map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`)
 
 function managedByStarter(file, root) {
-  const manifest = path.join(root, ".ai-workflow/manifest")
+  const manifest = path.join(root, ".prompt-and-pray/manifest")
   // Not enforced in the upstream starter repository itself.
-  if (!existsSync(manifest) || existsSync(path.join(root, ".ai-workflow/IS_UPSTREAM"))) return false
+  if (!existsSync(manifest) || existsSync(path.join(root, ".prompt-and-pray/IS_UPSTREAM"))) return false
   const rel = path.relative(root, file)
   for (const line of readFileSync(manifest, "utf8").split("\n")) {
     const [kind, pattern] = line.trim().split(/\s+/)
@@ -197,9 +197,9 @@ export function checkFile(file, mode, { root }) {
 
   if (file.includes("/.git/")) return "editing git internals"
   if (/\/docs\/tasks\/.*\/(events|red)\.log$/.test(file))
-    return "tool-written log; only .ai-workflow/bin/task-event and .ai-workflow/bin/red write it"
+    return "tool-written log; only .prompt-and-pray/bin/task-event and .prompt-and-pray/bin/red write it"
   if (managedByStarter(file, root))
-    return "managed by the ai-workflow starter and read-only in this project (put project rules in AGENTS.md §13 or add a new project-owned file; starter files change only via /workflow-update)"
+    return "managed by the prompt-and-pray starter and read-only in this project (put project rules in AGENTS.md §13 or add a new project-owned file; starter files change only via /workflow-update)"
   return null
 }
 

@@ -1,11 +1,11 @@
 ---
-description: "Check whether this project's configuration matches what the ai-workflow needs (tools, starter files, rulebook consistency, PRD/stack readiness, commands contract, guard plugin, permissions, knowledge base, CI) and explain how to fix each problem."
+description: "Check whether this project's configuration matches what the prompt-and-pray workflow needs (tools, starter files, rulebook consistency, PRD/stack readiness, commands contract, guard plugin, permissions, knowledge base, CI) and explain how to fix each problem."
 agent: delivery-lead
 ---
 
 > **Implements AGENTS.md rules:** checks every rule that has a ⚙ / 🔒 / 🧪 tag, and the consistency of all rule IDs. Rules are defined only in AGENTS.md; this file describes the procedure. On any conflict, AGENTS.md wins.
 
-1. Run `.ai-workflow/bin/healthcheck`. It is read-only and deterministic; do not repeat its checks by hand.
+1. Run `.prompt-and-pray/bin/healthcheck`. It is read-only and deterministic; do not repeat its checks by hand.
 2. Report to the user, in their language:
    - the summary line (passed / warnings / failures)
    - every **FAIL** first, then every **WARN**, each with its rule ID, what it means in one sentence, and the fix:
@@ -13,7 +13,7 @@ agent: delivery-lead
 | Problem | Fix |
 |---|---|
 | Starter files missing or edited locally, markers broken, agent tooling missing | `/workflow-update`: restores the starter part, overwriting local edits (SAFE-4). Project needs go to AGENTS.md §13 |
-| No `.ai-workflow/lock` or checksums | `/workflow-update <starter-git-url>` once |
+| No `.prompt-and-pray/lock` or checksums | `/workflow-update <starter-git-url>` once |
 | Preflight fails, scripts not configured, §12 empty, CI setup missing | `/bootstrap` |
 | `jq` / `gh` / `node` missing or gh not authenticated | Install the tool, or have the user run `gh auth login` in a terminal |
 | Plugin file or permission rule missing | `/workflow-update` (`opencode.json` is merged from the starter) |

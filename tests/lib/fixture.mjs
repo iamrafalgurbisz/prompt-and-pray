@@ -18,7 +18,7 @@ function git(root, args) {
 }
 
 export function makeRepo() {
-  const root = mkdtempSync(path.join(os.tmpdir(), "ai-workflow-fixture-"))
+  const root = mkdtempSync(path.join(os.tmpdir(), "prompt-and-pray-fixture-"))
   mkdirSync(path.join(root, "docs/tasks"), { recursive: true })
   git(root, ["init", "-q"])
 
@@ -56,9 +56,9 @@ export function makeRepo() {
     // The task-event script the plugin calls: the real one, one that only records its argv,
     // or one that fails (to prove a broken log never fails the tool call).
     setTaskEvent(kind) {
-      const file = repo.write(".ai-workflow/bin/task-event", "")
+      const file = repo.write(".prompt-and-pray/bin/task-event", "")
       if (kind === "real") {
-        copyFileSync(path.join(REPO, ".ai-workflow/bin/task-event"), file)
+        copyFileSync(path.join(REPO, ".prompt-and-pray/bin/task-event"), file)
       } else if (kind === "recording") {
         writeFileSync(file, '#!/usr/bin/env bash\nprintf \'%s\\n\' "$@" > "$(dirname "$0")/../../argv.log"\n')
       } else if (kind === "failing") {
@@ -120,9 +120,9 @@ export function fakeGh(repo, { name = "fakegh" } = {}) {
 // loads it itself); plain `node` only treats .mjs as ESM without a package.json, so the test copies the
 // untouched file next to its untouched guard module.
 export async function loadPlugin(root) {
-  const plugin = path.join(root, ".opencode/plugins/ai-workflow.mjs")
+  const plugin = path.join(root, ".opencode/plugins/prompt-and-pray.mjs")
   mkdirSync(path.dirname(plugin), { recursive: true })
-  copyFileSync(path.join(REPO, ".opencode/plugins/ai-workflow.js"), plugin)
+  copyFileSync(path.join(REPO, ".opencode/plugins/prompt-and-pray.js"), plugin)
   const guard = path.join(root, ".opencode/lib/guard.mjs")
   mkdirSync(path.dirname(guard), { recursive: true })
   copyFileSync(path.join(REPO, ".opencode/lib/guard.mjs"), guard)

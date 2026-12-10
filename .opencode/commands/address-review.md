@@ -25,7 +25,7 @@ Append a `## PR feedback round N` section to `progress.md`, with one line per co
 - **no-op**: approval or praise.
 
 ## 3. Fix, verify, review
-If there are any change or scope items, record `.ai-workflow/bin/task-event <dir> review_feedback "change=<n> scope=<n>"` (FLOW-6) first. Questions, lessons and no-ops alone are not rework and record nothing.
+If there are any change or scope items, record `.prompt-and-pray/bin/task-event <dir> review_feedback "change=<n> scope=<n>"` (FLOW-6) first. Questions, lessons and no-ops alone are not rework and record nothing.
 
 1. Delegate to a **fresh software-engineer** (mode fix, findings = the list with comment IDs).
 2. Run Stage 6 (verification) from `.opencode/procedures/task.md`.
@@ -40,13 +40,13 @@ For each one, append to AGENTS.md "Project rules & lessons learned": `- L-NNN: <
 
 ## 4b. Follow-ups → backlog (AUTO-6)
 For each `- [x]` item under "Follow-ups" in the PR body that is not yet marked `→ B-n`:
-1. `.ai-workflow/bin/backlog new <slug> --type <type> --source "follow-up from <task-slug>" --title "<title>"` on the PR branch, then fill it in as `/backlog add` does: Request = the follow-up text, Notes = the evidence and `Found during <task-slug> (PR #<n>)`, plus the PRD check (KB-11).
+1. `.prompt-and-pray/bin/backlog new <slug> --type <type> --source "follow-up from <task-slug>" --title "<title>"` on the PR branch, then fill it in as `/backlog add` does: Request = the follow-up text, Notes = the evidence and `Found during <task-slug> (PR #<n>)`, plus the PRD check (KB-11).
 2. In `report.md`, change the item to `- [x] <title> → B-n`. Commit both: `docs(backlog): add follow-ups from <task-slug>`.
 Unticked follow-ups stay as they are. Never add items the user did not tick.
 
 ## 4c. Starter changes → suggestions (KB-12)
 For each `- [x]` item under "Proposed starter changes" in the PR body that is not yet marked `→ suggested`:
-1. Write the issue body: the problem, the evidence (in general terms: no project code, data or secrets), and the proposed change. Then run `.ai-workflow/bin/suggest "<title>" -` with the body on stdin.
+1. Write the issue body: the problem, the evidence (in general terms: no project code, data or secrets), and the proposed change. Then run `.prompt-and-pray/bin/suggest "<title>" -` with the body on stdin.
 2. In `report.md`, change the item to `- [x] <title> → suggested <issue URL>` (or `→ not filed: <reason>` if the tool exits 3, and give the user the printed text). Commit: `docs(task): file starter suggestions from <task-slug>`.
 Unticked items stay as they are.
 

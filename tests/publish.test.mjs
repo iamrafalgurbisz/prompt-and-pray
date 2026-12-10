@@ -10,8 +10,8 @@ import path from "node:path"
 import test from "node:test"
 import { fakeGh, makeRepo } from "./lib/fixture.mjs"
 
-const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
-  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
+const TOOLS = [".prompt-and-pray/bin/tasks", ".prompt-and-pray/bin/lib-tasks.sh", ".prompt-and-pray/bin/metrics",
+  ".prompt-and-pray/lib/tasks.mjs", ".prompt-and-pray/lib/metrics.mjs", ".prompt-and-pray/lib/publish.mjs"]
 
 // C-2, the publish payload: exactly these fields.
 const C2 = ["schema", "generated_at", "project", "starter_version", "range", "tasks", "merged", "tiers",
@@ -49,7 +49,7 @@ const event = (at, name, note = "") => `${at} ${iso(at)} ${name}${note ? ` ${not
 function projectRepo() {
   const repo = makeRepo()
   for (const file of TOOLS) repo.addTool(file)
-  repo.write(".ai-workflow/lock", [
+  repo.write(".prompt-and-pray/lock", [
     "url=https://github.com/example-org/starter-repo",
     "ref=v2.2.0",
     "commit=abc123def4567890",
@@ -103,7 +103,7 @@ function environment(repo, gh, extra = {}) {
 }
 
 function run(repo, args, gh, extra = {}) {
-  return spawnSync(repo.path(".ai-workflow/bin/metrics"), args,
+  return spawnSync(repo.path(".prompt-and-pray/bin/metrics"), args,
     { cwd: repo.root, encoding: "utf8", env: environment(repo, gh, extra) })
 }
 
@@ -259,7 +259,7 @@ test("[metrics-board:AC-11] publish posts one comment per project", async (t) =>
       ["gh is not installed or not working", () => [{ GH_FAIL: "all" }, /not installed or not working/]],
       ["gh is not authenticated", (repo, gh) => [{ GH_UNAUTHENTICATED: "1" }, /not authenticated/]],
       ["the upstream is not GitHub", (repo) => {
-        repo.write(".ai-workflow/lock", "url=https://gitlab.com/example-org/starter-repo\nversion=2.2.0\n")
+        repo.write(".prompt-and-pray/lock", "url=https://gitlab.com/example-org/starter-repo\nversion=2.2.0\n")
         return [{}, /not a GitHub|upstream/]
       }],
       ["the issue cannot be created", (repo) => [{ GH_FAIL: "issue create" }, /issue create/]],
@@ -295,7 +295,7 @@ test("[metrics-board:AC-11] publish posts one comment per project", async (t) =>
     const repo = projectRepo()
     const gh = fakeGh(repo)
     try {
-      repo.write(".ai-workflow/IS_UPSTREAM", "")
+      repo.write(".prompt-and-pray/IS_UPSTREAM", "")
       repo.commit()
       const result = run(repo, ["--publish"], gh)
       assert.equal(result.status, 1)

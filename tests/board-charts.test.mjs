@@ -5,10 +5,10 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import path from "node:path"
 import test from "node:test"
-import * as charts from "../.ai-workflow/board/public/charts.js"
+import * as charts from "../.prompt-and-pray/board/public/charts.js"
 import {
   blockedChart, flowChart, minutesChart, ratesChart, redChart, reviewChart, rolesChart, stageChart, verifyChart,
-} from "../.ai-workflow/board/public/charts.js"
+} from "../.prompt-and-pray/board/public/charts.js"
 import { json, makeBoardRepo, startBoard } from "./lib/board.mjs"
 import { REPO } from "./lib/fixture.mjs"
 
@@ -150,7 +150,7 @@ test("[agent-minutes:AC-6] board renders agent minutes per role", () => {
   // The subagent-runs chart stays, and no cost chart or cost block is left in the app.
   assert.match(rolesChart(doc), /4 runs · 1 failed/)
   assert.ok(!("costChart" in charts), "costChart is removed")
-  const app = readFileSync(path.join(REPO, ".ai-workflow/board/public/app.js"), "utf8")
+  const app = readFileSync(path.join(REPO, ".prompt-and-pray/board/public/app.js"), "utf8")
   assert.match(app, /minutesChart/)
   assert.match(app, /Agent minutes per role/)
   assert.doesNotMatch(app, /costChart|costBlock|doc\.cost/)

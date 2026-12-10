@@ -12,19 +12,19 @@ const SYSTEM_DIRS = ["/usr/bin", "/bin", "/usr/local/bin"]
 
 // Files the board needs in a fixture repository (the server is spawned from the fixture's own copy).
 export const BOARD_TOOLS = [
-  ".ai-workflow/bin/board",
-  ".ai-workflow/bin/tasks",
-  ".ai-workflow/bin/lib-tasks.sh",
-  ".ai-workflow/bin/metrics",
-  ".ai-workflow/lib/tasks.mjs",
-  ".ai-workflow/lib/metrics.mjs",
-  ".ai-workflow/lib/publish.mjs",
-  ".ai-workflow/board/server.mjs",
-  ".ai-workflow/board/public/index.html",
-  ".ai-workflow/board/public/app.js",
-  ".ai-workflow/board/public/style.css",
-  ".ai-workflow/board/public/charts.js",
-  ".ai-workflow/board/public/markdown.js",
+  ".prompt-and-pray/bin/board",
+  ".prompt-and-pray/bin/tasks",
+  ".prompt-and-pray/bin/lib-tasks.sh",
+  ".prompt-and-pray/bin/metrics",
+  ".prompt-and-pray/lib/tasks.mjs",
+  ".prompt-and-pray/lib/metrics.mjs",
+  ".prompt-and-pray/lib/publish.mjs",
+  ".prompt-and-pray/board/server.mjs",
+  ".prompt-and-pray/board/public/index.html",
+  ".prompt-and-pray/board/public/app.js",
+  ".prompt-and-pray/board/public/style.css",
+  ".prompt-and-pray/board/public/charts.js",
+  ".prompt-and-pray/board/public/markdown.js",
 ]
 
 // A fixture repository with the board tools, a fake `gh` and a cache directory outside the repo
@@ -32,7 +32,7 @@ export const BOARD_TOOLS = [
 export function makeBoardRepo() {
   const repo = makeRepo()
   for (const rel of BOARD_TOOLS) repo.addTool(rel)
-  const cache = mkdtempSync(path.join(os.tmpdir(), "ai-workflow-board-"))
+  const cache = mkdtempSync(path.join(os.tmpdir(), "prompt-and-pray-board-"))
   const bin = path.join(cache, "bin")
   const state = path.join(cache, "gh")
   mkdirSync(bin, { recursive: true })
@@ -112,7 +112,7 @@ function waitForUrl(child, timeout) {
 
 // Start the fixture's server and resolve once it prints its URL.
 export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } = {}) {
-  const child = spawn(process.execPath, [repo.path(".ai-workflow/board/server.mjs"), ...args], {
+  const child = spawn(process.execPath, [repo.path(".prompt-and-pray/board/server.mjs"), ...args], {
     cwd: repo.root,
     env: boardEnv(repo, env),
     stdio: ["ignore", "pipe", "pipe"],
@@ -122,7 +122,7 @@ export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } 
 
 // Start the fixture's launcher (`bin/board`), as the user does, and resolve once it prints its URL.
 export async function startLauncher(repo, { args = [], env = {}, timeout = 15000 } = {}) {
-  const child = spawn(repo.path(".ai-workflow/bin/board"), args, {
+  const child = spawn(repo.path(".prompt-and-pray/bin/board"), args, {
     cwd: repo.root,
     env: boardEnv(repo, env),
     stdio: ["ignore", "pipe", "pipe"],
@@ -132,7 +132,7 @@ export async function startLauncher(repo, { args = [], env = {}, timeout = 15000
 
 // Run the server once (for reuse and error-path checks) and wait for it to exit.
 export function runBoard(repo, { args = [], env = {} } = {}) {
-  return spawnSync(process.execPath, [repo.path(".ai-workflow/board/server.mjs"), ...args], {
+  return spawnSync(process.execPath, [repo.path(".prompt-and-pray/board/server.mjs"), ...args], {
     cwd: repo.root,
     env: boardEnv(repo, env),
     encoding: "utf8",
@@ -142,7 +142,7 @@ export function runBoard(repo, { args = [], env = {} } = {}) {
 
 // Run the launcher once (AC-18): `bin/board` through bash, as the user runs it.
 export function runLauncher(repo, { args = [], env = {} } = {}) {
-  return spawnSync(repo.path(".ai-workflow/bin/board"), args, {
+  return spawnSync(repo.path(".prompt-and-pray/bin/board"), args, {
     cwd: repo.root,
     env: boardEnv(repo, env),
     encoding: "utf8",

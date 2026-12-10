@@ -38,10 +38,10 @@ You are the **principal-engineer**. The user approves only the plan and then the
 - [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
 - [ ] Glossary (KB-7): *Domain terms* lists the domain terms the spec uses; each one is either in the glossary (same spelling) or marked `(new)` with a definition; no new term is a synonym of an existing one. New terms have a glossary step. A missing step for new terms is **major**.
 - [ ] Steps are concrete enough for a software engineer with no other context.
-- [ ] Contracts (FLOW-11): each provided contract has an exact definition (types, fields, status codes), not prose, and is covered by an AC. Consumed contracts are quoted exactly as `.ai-workflow/bin/deps --contracts <task>` prints them, and listed in `task.md → consumes` with a matching `depends_on`. A design that relies on another active task's work without `depends_on` is a **blocker**.
-- [ ] Footprint (FLOW-12): present, and consistent with the affected areas and the phases. Run `.ai-workflow/bin/overlap <task>`: an unsequenced contract overlap that the plan does not mention is a **major** finding.
+- [ ] Contracts (FLOW-11): each provided contract has an exact definition (types, fields, status codes), not prose, and is covered by an AC. Consumed contracts are quoted exactly as `.prompt-and-pray/bin/deps --contracts <task>` prints them, and listed in `task.md → consumes` with a matching `depends_on`. A design that relies on another active task's work without `depends_on` is a **blocker**.
+- [ ] Footprint (FLOW-12): present, and consistent with the affected areas and the phases. Run `.prompt-and-pray/bin/overlap <task>`: an unsequenced contract overlap that the plan does not mention is a **major** finding.
 
-3. Write `<task>/plan-review.md` from `.ai-workflow/templates/plan-review.md`.
+3. Write `<task>/plan-review.md` from `.prompt-and-pray/templates/plan-review.md`.
 
 ## Severity (objective)
 - **blocker**: following the plan would produce wrong or missing behavior, violate an Accepted ADR, or leave an AC untestable or unimplemented.

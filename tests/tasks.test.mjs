@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import path from "node:path"
 import test from "node:test"
-import { listTasks, readTaskFile } from "../.ai-workflow/lib/tasks.mjs"
+import { listTasks, readTaskFile } from "../.prompt-and-pray/lib/tasks.mjs"
 import { makeRepo } from "./lib/fixture.mjs"
 
 function git(root, args) {
@@ -14,7 +14,7 @@ function git(root, args) {
 }
 
 function awTasks(root) {
-  const out = execFileSync("bash", ["-c", ". .ai-workflow/bin/lib-tasks.sh; aw_tasks"], { cwd: root, encoding: "utf8" })
+  const out = execFileSync("bash", ["-c", ". .prompt-and-pray/bin/lib-tasks.sh; aw_tasks"], { cwd: root, encoding: "utf8" })
   return out.split("\n").filter(Boolean).map((line) => {
     const [name, loc, label] = line.split("\t")
     return { name, loc, label }
@@ -23,8 +23,8 @@ function awTasks(root) {
 
 test("[metrics-board:AC-14] tasks --json lists every task like aw_tasks and Node reads their files", async (t) => {
   const repo = makeRepo()
-  repo.addTool(".ai-workflow/bin/tasks")
-  repo.addTool(".ai-workflow/bin/lib-tasks.sh")
+  repo.addTool(".prompt-and-pray/bin/tasks")
+  repo.addTool(".prompt-and-pray/bin/lib-tasks.sh")
   // The checkout's own task, merged with main.
   repo.addTask({ slug: "one", date: "2026-12-09" })
   repo.commit()
@@ -53,7 +53,7 @@ test("[metrics-board:AC-14] tasks --json lists every task like aw_tasks and Node
 
   await t.test("bin/tasks --json equals aw_tasks", () => {
     const expected = awTasks(repo.root)
-    const actual = JSON.parse(execFileSync(repo.path(".ai-workflow/bin/tasks"), ["--json"], { cwd: repo.root, encoding: "utf8" }))
+    const actual = JSON.parse(execFileSync(repo.path(".prompt-and-pray/bin/tasks"), ["--json"], { cwd: repo.root, encoding: "utf8" }))
     assert.deepEqual(actual.map(({ name, loc, label }) => ({ name, loc, label })), expected)
     assert.deepEqual(actual.map((task) => task.merged), [true, false, false, false])
   })

@@ -24,7 +24,7 @@ You are the **software-engineer**. You implement exactly what the approved plan 
 4. Check the available skills: load those whose description matches the work (UI work → `frontend-design`). AGENTS.md and the plan win: a skill suggesting a dependency or extra scope is still CODE-3 / AUTO-5.
 
 ## Phase mode: for each unchecked step of your phase
-1. **Red (TEST-4).** If the step covers an AC, write that AC's test exactly as listed in the plan's test plan, with the tag `[<slug>:AC-n]`, and **nothing else yet**. Run `.ai-workflow/bin/red <task-dir> AC-n <test file(s)>`: it runs the test and records the real output in `red.log`.
+1. **Red (TEST-4).** If the step covers an AC, write that AC's test exactly as listed in the plan's test plan, with the tag `[<slug>:AC-n]`, and **nothing else yet**. Run `.prompt-and-pray/bin/red <task-dir> AC-n <test file(s)>`: it runs the test and records the real output in `red.log`.
    - **The tool refuses when other files have changed.** Write the implementation only after it has recorded the red. If the test cannot even load without a production file (a missing module or route), create the smallest stub (an empty function, an empty page) and pass it with `--stub <path>`. Its size is recorded and reviewed.
    - **Read the output:** the test must fail **for the expected reason**, not because of a syntax error or a typo in the test. If it fails for the wrong reason, fix the test and run `red` again.
    - **If the behavior already exists** and the test cannot fail first, use `--no-red "<reason>"` and log it under Deviations.
@@ -44,7 +44,7 @@ At the end of the phase, run `scripts/lint`, `scripts/typecheck` and `scripts/te
 
 ## The glossary step
 - Add each `(new)` term from the spec's *Domain terms* as a row: its definition, and in *Code name(s)* the identifiers you actually created (backticked). Correct a code name you renamed.
-- Run `.ai-workflow/bin/glossary check <task-dir>`; it must pass. Commit as its own step: `docs(glossary): add <terms>`.
+- Run `.prompt-and-pray/bin/glossary check <task-dir>`; it must pass. Commit as its own step: `docs(glossary): add <terms>`.
 
 ## Fix mode
 - Fix exactly the listed findings, nothing else. For each finding, verify the fix by running the relevant test or check.

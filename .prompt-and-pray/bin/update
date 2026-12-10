@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# /workflow-update in one step: bring the starter part of this project to the upstream version and open a PR.
+#
+# Usage: .prompt-and-pray/bin/update [git-url] [ref]   (default: url/ref from .prompt-and-pray/lock, ref main)
+#
+# Clean tree → main, pull → branch chore/prompt-and-pray-update-<date> → bin/sync → mechanical checks
+# (bash -n on changed shell scripts, jq on changed JSON) → commit → push → PR whose body is the
+# changelog entries since the installed version plus the sync report. Nothing to decide, nothing
+# to review here: the user reviews the PR (SAFE-4).
+# Exit 0 = PR opened or already up to date, 1 = error, 2 = no upstream URL known.
+set -euo pipefail
+die() { echo "update: error: $*" >&2; exit 1; }
+
+# sync overwrites .prompt-and-pray/bin/* (this file included) while it runs: run from a temp copy.
+if [ -z "${AW_UPDATE_TMP:-}" ]; then
+  root=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository"
+  t=$(mktemp -d "${TMPDIR:-/tmp}/prompt-and-pray-update.XXXXXX")
+  cp "$root/.prompt-and-pray/bin/update" "$root/.prompt-and-pray/bin/sync" "$t/"
+  AW_UPDATE_TMP=$t exec bash "$t/update" "$@"
+fi
+tmp=$AW_UPDATE_TMP
+trap 'rm -rf -- "$tmp"' EXIT
+cd "$(git rev-parse --show-toplevel)"
+
+[ -e .prompt-and-pray/IS_UPSTREAM ] && die "this is the starter repository itself; /workflow-update runs in projects"
+lock_get() { [ -f .prompt-and-pray/lock ] && sed -n "s/^$1=//p" .prompt-and-pray/lock | head -1 || true; }
+url=${1:-$(lock_get url)}
+ref=${2:-}
+[ -n "$url" ] || { echo "update: no upstream URL known. Run /workflow-update <starter-git-url> once."; exit 2; }
+[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes: commit or stash them, then run /workflow-update again"
+
+main=""
+for b in main master; do git rev-parse --verify -q "refs/heads/$b" >/dev/null && { main=$b; break; }; done
+[ -n "$main" ] || die "no local main or master branch"
+remote=$(git remote | head -1)
+git switch -q "$main"
+[ -z "$remote" ] || git pull -q --ff-only || die "git pull --ff-only on $main failed"
+
+old_version=$(lock_get version); old_commit=$(lock_get commit)
+branch=chore/prompt-and-pray-update-$(date +%F); n=2
+while git rev-parse --verify -q "refs/heads/$branch" >/dev/null; do branch=chore/prompt-and-pray-update-$(date +%F)-$n; n=$((n+1)); done
+git switch -q -c "$branch"
+
+if ! bash "$tmp/sync" --url "$url" ${ref:+--ref "$ref"} > "$tmp/sync.out" 2>&1; then
+  cat "$tmp/sync.out" >&2
+  die "sync failed; branch $branch is left as it is"
+fi
+new_version=$(lock_get version); new_commit=$(lock_get commit)
+
+# Nothing but the lock date changed: already up to date, leave no trace.
+changed=$(git status --porcelain | cut -c4- | grep -vx '.prompt-and-pray/lock' || true)
+if [ -z "$changed" ] && [ "$new_commit" = "$old_commit" ]; then
+  git checkout -q -- .prompt-and-pray/lock 2>/dev/null || true
+  git switch -q "$main"; git branch -q -D "$branch"
+  echo "update: already on the latest starter (prompt-and-pray $new_version). Nothing to do."
+  exit 0
+fi
+
+# Mechanical checks only. A failure is a defect in the starter, not something to fix here.
+bad=""
+while IFS= read -r f; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    *.json) jq empty "$f" 2>/dev/null || bad+="  $f (invalid JSON)"$'\n' ;;
+    *) if [[ "$f" == *.sh ]] || head -n1 "$f" | grep -qE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)'; then
+         bash -n "$f" 2>/dev/null || bad+="  $f (shell syntax error)"$'\n'
+       fi ;;
+  esac
+done < <(git status --porcelain | cut -c4-)
+[ -z "$bad" ] || { printf 'update: error: the new starter version has broken files:\n%s' "$bad" >&2
+                   die "report this to the starter repository; branch $branch is left uncommitted"; }
+
+short=${new_commit:0:12}
+git add -A
+git commit -q -m "chore(prompt-and-pray): update starter to v$new_version ($short)" \
+  -m "Starter files only (.prompt-and-pray/manifest), forced to upstream by .prompt-and-pray/bin/update."
+
+{
+  echo "Updates the prompt-and-pray starter part from **${old_version:-unknown}** to **$new_version** (\`$short\`)."
+  echo "It contains only starter files; project files are untouched. **Run `opencode reload` or restart opencode after merging.**"
+  echo
+  echo "## What changed"
+  awk -v old="$old_version" '
+    /^## / { n++; if (old != "" && index($0, "## " old " ") == 1) exit; if (old == "" && n > 1) exit }
+    n > 0' .prompt-and-pray/CHANGELOG.md
+  echo
+  echo "## Files"
+  echo '```'
+  grep -vE '^sync: (fetching|applying)|^$' "$tmp/sync.out" || true
+  echo '```'
+} > "$tmp/body.md"
+
+pr=""
+if [ -n "$remote" ] && git push -q -u "$remote" "$branch" 2>/dev/null && command -v gh >/dev/null; then
+  pr=$(gh pr create --base "$main" --head "$branch" --title "chore(prompt-and-pray): update starter to v$new_version" --body-file "$tmp/body.md" 2>/dev/null | tail -n1 || true)
+fi
+
+echo "update: prompt-and-pray ${old_version:-?} → $new_version, committed on $branch."
+if [ -n "$pr" ]; then
+  echo "update: PR $pr"
+else
+  echo "update: could not open the PR automatically; push $branch and open it yourself."
+fi
+echo "update: review and merge it, then run 'opencode reload' or restart opencode."
