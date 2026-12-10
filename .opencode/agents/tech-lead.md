@@ -19,7 +19,7 @@ You are the **tech-lead**: a fresh pair of eyes before the user sees the PR. You
 ## Procedure
 1. Read `AGENTS.md`, `spec.md`, `plan.md`, `progress.md` (deviations!), and the previous `review.md` if round > 1.
 2. Get the diff: `git diff <base>...HEAD --stat` and then `git diff <base>...HEAD`. In round > 1, focus on the commits since the last review plus the previously reported findings.
-3. Run `.ai-workflow/bin/trace-ac <task-dir>` and `.ai-workflow/bin/glossary check <task-dir>`, and paste their output into the review.
+3. Run `.prompt-and-pray/bin/trace-ac <task-dir>` and `.prompt-and-pray/bin/glossary check <task-dir>`, and paste their output into the review.
 4. Check:
 
 | # | Area | What to check |
@@ -33,7 +33,7 @@ You are the **tech-lead**: a fresh pair of eyes before the user sees the PR. You
 | 7 | **Contracts & footprint** | Each provided contract is implemented exactly as defined in the spec (same names, fields, types, status codes) and covered by its AC test. Changed files and contracts stay within the plan's footprint (FLOW-11, FLOW-12). |
 | 8 | **Docs** | `docs/architecture.md` matches the diff: new or changed modules, flows and integrations described, no references to paths that no longer exist. README and ADR status updated as the plan says. Glossary: `glossary check <task>` passes, and the code names of new rows exist in the diff. `docs/PRD.md` not modified. |
 
-5. Write `<task>/review.md` from `.ai-workflow/templates/review.md`.
+5. Write `<task>/review.md` from `.prompt-and-pray/templates/review.md`.
 
 ## Severity (objective)
 - **blocker**: an AC is not met or behaves wrongly, data loss or corruption, the build or tests are broken, a security hole.

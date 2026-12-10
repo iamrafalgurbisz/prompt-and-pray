@@ -4,7 +4,7 @@
 import assert from "node:assert/strict"
 import path from "node:path"
 import test from "node:test"
-import { page, render } from "../.ai-workflow/board/public/markdown.js"
+import { page, render } from "../.prompt-and-pray/board/public/markdown.js"
 import { git, json, makeBoardRepo, request, startBoard } from "./lib/board.mjs"
 
 const DOCS = {
@@ -16,8 +16,8 @@ const DOCS = {
   "docs/notes/other.md": "# Other notes\n\nmore\n",
   "README.md": "# Starter\n\nreadme\n",
   "AGENTS.md": "# Rules\n\nrules\n",
-  ".ai-workflow/README.md": "# Workflow guide\n\nguide\n",
-  ".ai-workflow/decisions/README.md": "# Decision index\n\nindex\n",
+  ".prompt-and-pray/README.md": "# Workflow guide\n\nguide\n",
+  ".prompt-and-pray/decisions/README.md": "# Decision index\n\nindex\n",
 }
 
 function docsRepo() {
@@ -76,9 +76,9 @@ test("[metrics-board:AC-15] documents and variants are listed and read through s
     assert.equal(byPath["docs/decisions/0001-record-architecture-decisions.md"].title, "0001. Record architecture decisions")
     assert.equal(byPath["docs/decisions/0001-record-architecture-decisions.md"].group, "Decisions")
     assert.equal(byPath["README.md"].group, "Repository")
-    assert.equal(byPath[".ai-workflow/README.md"].title, "Workflow guide")
-    assert.equal(byPath[".ai-workflow/decisions/README.md"].title, "Workflow decision index")
-    assert.equal(byPath[".ai-workflow/decisions/README.md"].group, "Workflow")
+    assert.equal(byPath[".prompt-and-pray/README.md"].title, "Workflow guide")
+    assert.equal(byPath[".prompt-and-pray/decisions/README.md"].title, "Workflow decision index")
+    assert.equal(byPath[".prompt-and-pray/decisions/README.md"].group, "Workflow")
     assert.ok(byPath["docs/notes/other.md"], "other docs under docs/ are listed")
     assert.equal(byPath["docs/tasks/HISTORY.md"].label, "")
   })

@@ -6,8 +6,8 @@ import { spawnSync } from "node:child_process"
 import test from "node:test"
 import { makeRepo } from "./lib/fixture.mjs"
 
-const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh",
-  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
+const TOOLS = [".prompt-and-pray/bin/tasks", ".prompt-and-pray/bin/lib-tasks.sh",
+  ".prompt-and-pray/lib/tasks.mjs", ".prompt-and-pray/lib/metrics.mjs", ".prompt-and-pray/lib/publish.mjs"]
 
 // A repository the metrics module can run in: the real tools, synthetic task folders.
 function metricsRepo() {
@@ -17,7 +17,7 @@ function metricsRepo() {
 }
 
 function metrics(repo, args = ["--json"]) {
-  return spawnSync(process.execPath, [repo.path(".ai-workflow/lib/metrics.mjs"), ...args],
+  return spawnSync(process.execPath, [repo.path(".prompt-and-pray/lib/metrics.mjs"), ...args],
     { cwd: repo.root, encoding: "utf8" })
 }
 

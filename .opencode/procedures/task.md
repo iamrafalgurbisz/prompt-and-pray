@@ -11,19 +11,19 @@ You are the **delivery lead** (AGENTS.md §1). You run this procedure, delegate 
 Request: `$ARGUMENTS`
 
 **General rules for every stage**
-- Before each stage, and whenever a step below says to set a status, run `.ai-workflow/bin/task-status <dir> <status> [note]` (FLOW-5). Never edit `status:` or `## Status history` by hand.
+- Before each stage, and whenever a step below says to set a status, run `.prompt-and-pray/bin/task-status <dir> <status> [note]` (FLOW-5). Never edit `status:` or `## Status history` by hand.
 - Brief each subagent with the task folder path and the stage-specific inputs listed below. Point it at the files; do not paste their contents. It already reads AGENTS.md and its role file.
 - Read the subagent summaries, plus only the parts of artifacts you need to make decisions. Keep your context small.
 - Between the plan approval and the PR, **do not ask the user anything**. Decide per AGENTS.md §3. The only exception is a `blocked` state that needs the user's decision.
 - Loop limits are hard. When one is exceeded, set status `blocked` and report to the user.
-- **Events (FLOW-6):** record each event the moment it happens with `.ai-workflow/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `waiting` (note: what it waits for) whenever you set status `waiting`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand. Record `escalated` (note: the reason) when a small task becomes standard.
+- **Events (FLOW-6):** record each event the moment it happens with `.prompt-and-pray/bin/task-event <dir> <event> [note]`: `plan_ready` when you present the plan, `plan_feedback` when the user asks for changes at checkpoint 1, `approved`, `waiting` (note: what it waits for) whenever you set status `waiting`, `phase_done` (note: `phase=K`), `pr_opened`, and `blocked` (note: the reason) **every time** you set status `blocked` `started` is written by `new-task`. Never write `events.log` by hand. Record `escalated` (note: the reason) when a small task becomes standard.
 
 ---
 
 ## Stage 0: Intake
-0. Run `.ai-workflow/bin/preflight`. If it fails, show its reasons, tell the user to run `/bootstrap` (it creates the PRD together with the stack), and **stop**. Do not offer to skip this.
+0. Run `.prompt-and-pray/bin/preflight`. If it fails, show its reasons, tell the user to run `/bootstrap` (it creates the PRD together with the stack), and **stop**. Do not offer to skip this.
 1. Parse the request:
-   - `B-n`: run `.ai-workflow/bin/backlog path B-n` and read the item. Source = the backlog item; its Request, PRD check and Notes become the request. A `prd:` verdict other than `fits` must be flagged by the solution architect as an assumption (KB-2, KB-3). If the item is not found on this branch, tell the user (it may sit in an unmerged `docs/backlog-*` PR) and stop.
+   - `B-n`: run `.prompt-and-pray/bin/backlog path B-n` and read the item. Source = the backlog item; its Request, PRD check and Notes become the request. A `prd:` verdict other than `fits` must be flagged by the solution architect as an assumption (KB-2, KB-3). If the item is not found on this branch, tell the user (it may sit in an unmerged `docs/backlog-*` PR) and stop.
    - free text: source = chat. (To save work for later instead of starting it now, the user runs `/backlog add`.)
    - empty: ask the user what the task is and stop.
 2. Choose `type` (feat | fix | refactor | perf | chore | docs | test). If the task fixes a defect in work an earlier task already merged, note that task's slug for `fixes:` (an escaped defect, FLOW-7). If the user says the work must wait for another task ("after X", "once B-3 is done"), note it for `depends_on`. Choose a `slug` (kebab-case, 2–5 words, unique: check `docs/tasks/` and `docs/tasks/archive/`).
@@ -31,9 +31,9 @@ Request: `$ARGUMENTS`
 3. Choose where the task runs (GIT-2). Decide yourself; do not ask the user.
    - Already on a fresh branch or worktree created for this task: use it.
    - On `main`/`master` with a clean tree (`git status --porcelain` empty): `git pull --ff-only` (if there is a remote), then `git switch -c <type>/<slug>`.
-   - Otherwise, this folder is busy (another task's unfinished branch, or uncommitted changes): run `.ai-workflow/bin/worktree <type>/<slug>`, then move this session into the folder it prints: `opencode api session.move --param sessionID="$OPENCODE_SESSION_ID" --data '{"directory":"<absolute path>"}'`. The other task and any uncommitted changes stay untouched in the original folder. Run `pwd`: if it is not the new folder, or the command failed, tell the user to move the session there (the worktrees dialog) or to open opencode in that folder and run `/task` with the same request, and **stop**. Never work on the task from the original folder.
-4. Run `.ai-workflow/bin/new-task <slug> --type <type> --tier <tier> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
-5. Tell the user in one line: task folder, branch, "starting research". If you moved into a worktree, also name it and why (e.g. "this folder is busy with task X, so this task runs in `../<repo>--<slug>`"). If `.ai-workflow/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the solution architect marks this task's missing terms `(new)`).
+   - Otherwise, this folder is busy (another task's unfinished branch, or uncommitted changes): run `.prompt-and-pray/bin/worktree <type>/<slug>`, then move this session into the folder it prints: `opencode api session.move --param sessionID="$OPENCODE_SESSION_ID" --data '{"directory":"<absolute path>"}'`. The other task and any uncommitted changes stay untouched in the original folder. Run `pwd`: if it is not the new folder, or the command failed, tell the user to move the session there (the worktrees dialog) or to open opencode in that folder and run `/task` with the same request, and **stop**. Never work on the task from the original folder.
+4. Run `.prompt-and-pray/bin/new-task <slug> --type <type> --tier <tier> [--backlog B-n]`. Fill in `task.md`: the request verbatim (for a backlog item: its whole content), the source, `depends_on:` (from the request or the backlog item) and `fixes:` if they apply. For a backlog item, then `git rm` its file (FLOW-8); the removal is committed with the spec and plan at approval.
+5. Tell the user in one line: task folder, branch, "starting research". If you moved into a worktree, also name it and why (e.g. "this folder is busy with task X, so this task runs in `../<repo>--<slug>`"). If `.prompt-and-pray/bin/glossary check --quiet` reports that the PRD changed since the last glossary sync, add one line suggesting `/glossary sync` (it does not block the task; the solution architect marks this task's missing terms `(new)`).
 
 ## Stage 1: Research (`status: research`)
 **Small tier: skip this stage** (FLOW-3). The solution architect reads the same inputs itself.
@@ -41,9 +41,9 @@ Delegate to **technical-analyst**: "Task folder: `<dir>`. Write research.md." (i
 → Wait for the summary. If research reveals the request is impossible or contradicts an Accepted ADR, still continue: the solution architect will reflect it as an assumption or non-goal.
 
 ## Stage 2: Spec & plan (`status: planning`)
-0. **Plan gate (FLOW-10):** if `depends_on` is set, run `.ai-workflow/bin/deps <dir> --stage plan`. If it fails: set status `waiting`, record `waiting` (note: its output in one line), tell the user what the task waits for and that `/resume` continues it, and **stop**.
-1. Delegate to **solution-architect** (mode create): "Task folder: `<dir>`. Mode: create." For a small task, add: "Tier: small. If a small criterion does not hold, say so as the first line of your summary, as `TIER: standard — <criterion>`, and still write full-size artifacts." For a task with dependencies, add: "Read the consumed contracts with `.ai-workflow/bin/deps --contracts <dir>`."
-2. If `consumes` is set, run `.ai-workflow/bin/deps --pin <dir>` (FLOW-11). If a consumed contract does not exist, send the solution architect back (mode revise) with that output.
+0. **Plan gate (FLOW-10):** if `depends_on` is set, run `.prompt-and-pray/bin/deps <dir> --stage plan`. If it fails: set status `waiting`, record `waiting` (note: its output in one line), tell the user what the task waits for and that `/resume` continues it, and **stop**.
+1. Delegate to **solution-architect** (mode create): "Task folder: `<dir>`. Mode: create." For a small task, add: "Tier: small. If a small criterion does not hold, say so as the first line of your summary, as `TIER: standard — <criterion>`, and still write full-size artifacts." For a task with dependencies, add: "Read the consumed contracts with `.prompt-and-pray/bin/deps --contracts <dir>`."
+2. If `consumes` is set, run `.prompt-and-pray/bin/deps --pin <dir>` (FLOW-11). If a consumed contract does not exist, send the solution architect back (mode revise) with that output.
 3. **Escalation (FLOW-3):** this applies after **every** solution architect run on a small task (create or revise, including after your feedback or a blocker). In revise mode, repeat the small-tier instruction from step 1. If the solution architect reports `TIER: standard`, record `escalated` (note: the criterion), set `tier: standard` in `task.md`, add a status-history line (`task-status` with the current status and the note `escalated`), run the skipped stages (Stage 1 research if no `research.md`, then Stage 3 plan review), and only then present Checkpoint 1. Never downgrade. Wherever a later step says to run plan review after a revision, it applies to standard tasks only, including one just escalated.
 
 ## Stage 3: Plan review (`status: plan-review`)
@@ -51,7 +51,7 @@ Delegate to **technical-analyst**: "Task folder: `<dir>`. Write research.md." (i
 Delegate to **principal-engineer**: "Task folder: `<dir>`. Round: N."
 - `REVISE`: delegate to **solution-architect** (mode revise, reason: `plan-review.md` round N), then review again.
 - **Limit: 2 revision rounds.** Blocker or major findings that remain go into the checkpoint message as "Open points".
-- Then run `.ai-workflow/bin/overlap <dir>` (FLOW-12) and keep its output for the checkpoint. Exit 1 means a contract conflict the user must decide on.
+- Then run `.prompt-and-pray/bin/overlap <dir>` (FLOW-12) and keep its output for the checkpoint. Exit 1 means a contract conflict the user must decide on.
 
 ## Stage 4: ⛔ Checkpoint 1: plan approval (`status: awaiting-approval`)
 Present to the user, in their language, concisely:
@@ -84,7 +84,7 @@ Record `plan_ready`, then **stop and wait**.
   4. Continue with Stage 5 without waiting.
 
 ## Stage 5: Implementation (`status: implementing`)
-**Implementation gate (FLOW-10/11):** if `depends_on` or `consumes` is set, run `.ai-workflow/bin/deps <dir>` first.
+**Implementation gate (FLOW-10/11):** if `depends_on` or `consumes` is set, run `.prompt-and-pray/bin/deps <dir>` first.
 - `WAIT`: set status `waiting`, record `waiting`, tell the user the plan is approved and the task waits for `<dependency>` to be merged (`/resume` continues it; `/board` shows it), and **stop**.
 - `CHANGED` / `MISSING`: set status `blocked`, record `blocked`, delegate to **solution-architect** (mode revise, reason: the deps output), then plan review and **Checkpoint 1** again.
 
@@ -97,15 +97,15 @@ Delegate to a **fresh software-engineer**: "Task folder: `<dir>`. Mode: phase. P
 ## Stage 6: Verification (`status: verifying`)
 0. **Sync with main (GIT-7):** `git fetch` (if there is a remote), then `git merge --no-edit <origin/main or main>`.
    - Conflicts: `git merge --abort`, then delegate to a **fresh software-engineer** (mode sync). `BLOCKED` from it: set status `blocked` and report to the user.
-   - If `consumes` is set, run `.ai-workflow/bin/deps <dir>`; `CHANGED` is handled as in Stage 5.
+   - If `consumes` is set, run `.prompt-and-pray/bin/deps <dir>`; `CHANGED` is handled as in Stage 5.
 You run the rest yourself (it is deterministic):
-1. `.ai-workflow/bin/verify <dir>` — it runs `scripts/format --check`, `scripts/lint`, `typecheck`, `test`, `build`, `trace-ac <dir>` and `glossary check <dir>` in order, continues after a failure, appends one line per script to `verify.log` and exits non-zero if any failed.
+1. `.prompt-and-pray/bin/verify <dir>` — it runs `scripts/format --check`, `scripts/lint`, `typecheck`, `test`, `build`, `trace-ac <dir>` and `glossary check <dir>` in order, continues after a failure, appends one line per script to `verify.log` and exits non-zero if any failed.
 2. Paste the table it prints into `progress.md → Verification` (pass/FAIL/SKIP per script, plus a short excerpt of each failure). Never write `verify.log` by hand.
 
 On failure: delegate to a **fresh software-engineer** (mode fix, findings = the failure output), then re-run verification. **Limit: 3 fix rounds**, then set status `blocked`.
 
 ## Stage 7: Review (`status: reviewing`)
-1. Run `.ai-workflow/bin/sec-check <dir>` (SEC-1). `required` means a security review, with its reasons as the trigger; never overrule it. If it says `not-required` but the diff parses input at a trust boundary, require one anyway. If the review was not already flagged in `task.md`, note the reason there.
+1. Run `.prompt-and-pray/bin/sec-check <dir>` (SEC-1). `required` means a security review, with its reasons as the trigger; never overrule it. If it says `not-required` but the diff parses input at a trust boundary, require one anyway. If the review was not already flagged in `task.md`, note the reason there.
 2. Delegate, **in parallel**: **tech-lead** ("Task folder, base `main`, round N") and, if needed, **security-engineer** ("…, triggered because: …").
 3. If either verdict is `CHANGES_REQUIRED`: delegate to a **fresh software-engineer** (mode fix, findings = the blocker and major IDs, plus the minor ones that are cheap to fix). Then Stage 6 verification, then a **delta** review (round N+1).
    - `DISPUTED` findings: decide yourself, using the spec and plan as the arbiter. Record the decision in `review.md` and the report.
@@ -116,14 +116,14 @@ On failure: delegate to a **fresh software-engineer** (mode fix, findings = the 
 ## Stage 8: PR (`status: done`)
 The task is `done` once its PR is open: the agents' work is finished, and the merge is the user's (AUTO-1). Nothing needs to change after the merge.
 
-1. Run `.ai-workflow/bin/cleanup-check`.
-2. Write `<dir>/report.md` from `.ai-workflow/templates/report.md`, using the artifacts as the source of truth:
+1. Run `.prompt-and-pray/bin/cleanup-check`.
+2. Write `<dir>/report.md` from `.prompt-and-pray/templates/report.md`, using the artifacts as the source of truth:
    - AC → test → result table (from trace-ac and the test run)
    - deviations (from progress.md), verification table (including every SKIP), review summary
    - manual test steps a human can follow
    - **proposed lessons learned**: at most 3. A lesson must be a reusable rule that would have prevented a real problem or rework in this task, phrased as an imperative one-liner with its evidence. Skip anything task-specific or already in AGENTS.md. "None" is a fine answer.
    - **proposed starter changes**: at most 3, only for gaps in the workflow itself (a starter rule, command, agent, plugin, template or tool) that caused a real problem in this task, each with its evidence and written in general terms (KB-12). "None" is a fine answer.
-   - **workflow metrics**: the output of `.ai-workflow/bin/metrics --task <slug> --no-gh`, as is
+   - **workflow metrics**: the output of `.prompt-and-pray/bin/metrics --task <slug> --no-gh`, as is
    - follow-ups as unticked checkboxes (AUTO-6), and the cleanup-check line if it says it is due.
 3. Commit the whole task folder, logs included: `git add <dir>`, message `docs(task): report for <slug>`.
 4. If main moved since verification (`git merge-base --is-ancestor <main ref> HEAD` fails after `git fetch`), go back to Stage 6. Then push: `git push -u origin <branch>`.

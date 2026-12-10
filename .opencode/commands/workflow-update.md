@@ -1,5 +1,5 @@
 ---
-description: "Force-update the ai-workflow starter part of this project (the AI-WORKFLOW block of AGENTS.md and the files listed in .ai-workflow/manifest) to the upstream version, delivered as a PR. One script, no analysis. Arguments: [git-url] [ref]   (default: url/ref from .ai-workflow/lock)"
+description: "Force-update the prompt-and-pray starter part of this project (the PROMPT-AND-PRAY block of AGENTS.md and the files listed in .prompt-and-pray/manifest) to the upstream version, delivered as a PR. One script, no analysis. Arguments: [git-url] [ref]   (default: url/ref from .prompt-and-pray/lock)"
 agent: delivery-lead
 ---
 
@@ -10,7 +10,7 @@ Arguments: `$ARGUMENTS`
 Run exactly one command and nothing else:
 
 ```
-.ai-workflow/bin/update $ARGUMENTS
+.prompt-and-pray/bin/update $ARGUMENTS
 ```
 
 Then pass its output lines (those starting with `update:`) to the user as they are.

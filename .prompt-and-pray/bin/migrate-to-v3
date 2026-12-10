@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# One-shot migration from the ai-workflow 2.x layout to prompt-and-pray 3.x, delivered as a PR.
+#
+# Usage: .prompt-and-pray/bin/migrate-to-v3 --url <starter-git-url> [--ref <branch|tag|sha>] [--target <dir>]
+#
+#   --url     upstream repository of the renamed starter (required; inferred from the old
+#             .ai-workflow/lock only as a fallback, with a warning: it may have been renamed)
+#   --ref     branch, tag or commit to install (default: ref from the new lock, else main)
+#   --target  project directory (default: git root of the current directory)
+#
+# A 2.x project has none of the new files, so run this from a checkout of the renamed starter.
+# It refuses a dirty tree (starter files are removed), removes the old layout (.ai-workflow/, the
+# ai-workflow plugin and the AI-WORKFLOW block of AGENTS.md), then runs bin/sync for the new version
+# on branch chore/prompt-and-pray-migrate-<date>, checks the result, commits once and opens a PR.
+# Nothing to decide, nothing to review here: the user reviews the PR (SAFE-4).
+# Exit 0 = migrated (or already on prompt-and-pray), 1 = error, 2 = no upstream URL known.
+# Requires: git, jq.
+set -euo pipefail
+
+die() { echo "migrate-to-v3: error: $*" >&2; exit 1; }
+command -v git >/dev/null || die "git is required"
+command -v jq  >/dev/null || die "jq is required"
+
+url=""; ref=""; target=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --url) url=${2:?}; shift 2 ;;
+    --ref) ref=${2:?}; shift 2 ;;
+    --target) target=${2:?}; shift 2 ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
+    *) die "unknown argument: $1" ;;
+  esac
+done
+
+# sync is called from this checkout: the script itself ends up in the project, but a 2.x project
+# does not have it yet, so both must come from the same (renamed) starter checkout.
+here=$(cd "$(dirname "$0")" && pwd)
+sync="$here/sync"
+[ -f "$sync" ] || die "sync not found next to this script ($sync); run migrate-to-v3 from a prompt-and-pray checkout"
+
+[ -n "$target" ] || target=$(git rev-parse --show-toplevel 2>/dev/null) || die "not in a git repository (use --target)"
+target=$(cd "$target" && pwd) || die "no such directory: $target"
+[ -e "$target/.prompt-and-pray/IS_UPSTREAM" ] && die "$target is the starter repository itself; migrate-to-v3 runs in 2.x projects"
+cd "$target"
+git rev-parse --git-dir >/dev/null 2>&1 || die "$target is not a git repository"
+
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/prompt-and-pray-migrate.XXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+
+# A dirty tree cannot be migrated safely: the old starter files are removed, so every change in the
+# tree would have to be told apart from them.
+[ -z "$(git status --porcelain)" ] || die "the working tree has uncommitted changes: commit or stash them, then run migrate-to-v3 again"
+
+lock_get() { [ -f "$1" ] && sed -n "s/^$2=//p" "$1" | head -1 || true; }
+
+# Already migrated, or a half-finished install: nothing to do / nothing to guess here.
+if [ -f .prompt-and-pray/lock ]; then
+  echo "migrate-to-v3: already on prompt-and-pray $(lock_get .prompt-and-pray/lock version) (no changes)"
+  exit 0
+fi
+if [ -d .prompt-and-pray ]; then
+  die ".prompt-and-pray/ exists without a lock: a partial install; finish it by hand (sync --url ...) or remove the folder and run migrate-to-v3 again"
+fi
+
+# One old artifact is enough to recognize a 2.x project; without any, this is a fresh install.
+old=0
+if [ -d .ai-workflow ]; then old=1; fi
+if [ -f .opencode/plugins/ai-workflow.js ]; then old=1; fi
+if [ -f AGENTS.md ] && grep -q 'AI-WORKFLOW:BEGIN' AGENTS.md; then old=1; fi
+[ "$old" = 1 ] || die "nothing to migrate; use sync for a fresh install"
+
+old_url=$(lock_get .ai-workflow/lock url)
+old_version=$(lock_get .ai-workflow/lock version)
+old_commit=$(lock_get .ai-workflow/lock commit)
+if [ -z "$url" ] && [ -n "$old_url" ]; then
+  url=$old_url
+  echo "migrate-to-v3: warning: using url= from the old .ai-workflow/lock; the repository may have been renamed, pass --url if sync fails" >&2
+fi
+[ -n "$url" ] || { echo "migrate-to-v3: no upstream URL known. Run migrate-to-v3 --url <starter-git-url>."; exit 2; }
+
+main=""
+for b in main master; do
+  if git rev-parse --verify -q "refs/heads/$b" >/dev/null; then main=$b; break; fi
+done
+[ -n "$main" ] || die "no local main or master branch"
+remote=$(git remote | head -1)
+git switch -q "$main" || die "cannot switch to $main"
+if [ -n "$remote" ]; then
+  git pull -q --ff-only || die "git pull --ff-only on $main failed"
+fi
+
+branch=chore/prompt-and-pray-migrate-$(date +%F); n=2
+while git rev-parse --verify -q "refs/heads/$branch" >/dev/null; do branch=chore/prompt-and-pray-migrate-$(date +%F)-$n; n=$((n+1)); done
+git switch -q -c "$branch" || die "cannot create $branch"
+
+# The old starter files are starter-managed and the tree was clean: remove them whole.
+if [ -e .ai-workflow ]; then
+  git rm -r -q -- .ai-workflow
+  rm -rf -- .ai-workflow
+fi
+if [ -e .opencode/plugins/ai-workflow.js ]; then
+  git rm -q --ignore-unmatch -- .opencode/plugins/ai-workflow.js
+  rm -f -- .opencode/plugins/ai-workflow.js
+fi
+
+# The old managed block of AGENTS.md: from its opening comment line through its closing one, the
+# same bounds sync computes for the current marker. §12/§13 and everything else stays.
+old_block_bounds() {
+  awk '
+    { l[NR]=$0 }
+    END {
+      b=0; e=0
+      for (i=1;i<=NR;i++) { if (l[i] ~ /AI-WORKFLOW:BEGIN/ && !b) b=i; if (l[i] ~ /AI-WORKFLOW:END/) e=i }
+      if (!b || !e || e<b) { print "0 0"; exit }
+      while (b>1 && l[b] !~ /<!--/) b--
+      while (e<NR && l[e] !~ /-->/) e++
+      print b, e
+    }' "$1"
+}
+if [ -f AGENTS.md ]; then
+  read -r b e < <(old_block_bounds AGENTS.md)
+  if [ "$b" -gt 0 ]; then
+    { head -n $((b-1)) AGENTS.md; tail -n +$((e+1)) AGENTS.md; } > "$tmp/AGENTS.md"
+    cat "$tmp/AGENTS.md" > AGENTS.md
+  fi
+fi
+
+echo "migrate-to-v3: ai-workflow ${old_version:-?} → prompt-and-pray: syncing $url…"
+if ! bash "$sync" --url "$url" ${ref:+--ref "$ref"} --target "$target" > "$tmp/sync.out" 2>&1; then
+  cat "$tmp/sync.out" >&2
+  die "sync failed; branch $branch is left as it is"
+fi
+
+# Verify the result: a half-migrated project is worse than none.
+new_version=$(lock_get .prompt-and-pray/lock version)
+new_commit=$(lock_get .prompt-and-pray/lock commit)
+[ -f .prompt-and-pray/lock ] || die "migration failed: .prompt-and-pray/lock was not written; branch $branch is left as it is"
+[ -f AGENTS.md ] || die "migration failed: AGENTS.md is missing; branch $branch is left as it is"
+[ "$(grep -c 'PROMPT-AND-PRAY:BEGIN' AGENTS.md)" = 1 ] || die "migration failed: AGENTS.md must hold exactly one PROMPT-AND-PRAY:BEGIN; branch $branch is left as it is"
+grep -q 'AI-WORKFLOW:BEGIN' AGENTS.md && die "migration failed: the old AI-WORKFLOW block is still in AGENTS.md; branch $branch is left as it is"
+[ -e .ai-workflow ] && die "migration failed: .ai-workflow/ is still present; branch $branch is left as it is"
+[ -e .opencode/plugins/ai-workflow.js ] && die "migration failed: .opencode/plugins/ai-workflow.js is still present; branch $branch is left as it is"
+if [ -d .opencode/plugins ] && ls .opencode/plugins | grep -q 'ai-workflow'; then
+  die "migration failed: .opencode/plugins/ still holds an ai-workflow plugin; branch $branch is left as it is"
+fi
+
+# Mechanical checks only. A failure is a defect in the starter, not something to fix here.
+bad=""
+while IFS= read -r f; do
+  [ -f "$f" ] || continue
+  case "$f" in
+    *.json) jq empty "$f" 2>/dev/null || bad+="  $f (invalid JSON)"$'\n' ;;
+    *) if [[ "$f" == *.sh ]] || head -n1 "$f" | grep -qE '^#!.*(/|[[:space:]])(ba)?sh([[:space:]]|$)'; then
+         bash -n "$f" 2>/dev/null || bad+="  $f (shell syntax error)"$'\n'
+       fi ;;
+  esac
+done < <(git status --porcelain | cut -c4-)
+[ -z "$bad" ] || { printf 'migrate-to-v3: error: the new starter version has broken files:\n%s' "$bad" >&2
+                   die "report this to the starter repository; branch $branch is left uncommitted"; }
+
+short=${new_commit:0:12}
+git add -A
+git commit -q -m "chore(prompt-and-pray): migrate to v$new_version ($short)" \
+  -m "Removes the ai-workflow 2.x layout (.ai-workflow/, .opencode/plugins/ai-workflow.js and the AI-WORKFLOW block of AGENTS.md) and installs prompt-and-pray $new_version from $url. Project content outside the old block is kept, including §12 and §13."
+
+pr=""
+if [ -n "$remote" ]; then
+  git push -q -u "$remote" "$branch" || die "push to $remote failed; branch $branch is committed locally"
+  if command -v gh >/dev/null; then
+    {
+      echo "Migrates this project from **ai-workflow ${old_version:-unknown}** to **prompt-and-pray $new_version** (\`$short\`)."
+      echo "It removes the 2.x layout and replaces the AGENTS.md block; project content outside it is untouched. **Run \`opencode reload\` or restart opencode after merging.**"
+      echo
+      echo "## What changed"
+      awk -v old="$old_version" '
+        /^## / { n++; if (old != "" && index($0, "## " old " ") == 1) exit; if (old == "" && n > 1) exit }
+        n > 0' .prompt-and-pray/CHANGELOG.md
+      echo
+      echo "## Sync report"
+      echo '```'
+      grep -vE '^(sync: (fetching|applying)|migrate-to-v3:)|^$' "$tmp/sync.out" || true
+      echo '```'
+    } > "$tmp/body.md"
+    pr=$(gh pr create --base "$main" --head "$branch" --title "chore(prompt-and-pray): migrate to v$new_version" --body-file "$tmp/body.md" 2>/dev/null | tail -n1 || true)
+  fi
+fi
+
+echo "migrate-to-v3: branch $branch"
+echo "migrate-to-v3: version $new_version"
+if [ -n "$pr" ]; then
+  echo "migrate-to-v3: PR $pr"
+else
+  echo "migrate-to-v3: could not open the PR automatically; push $branch and open it yourself."
+fi
+echo "migrate-to-v3: review and merge it, then run 'opencode reload' or restart opencode."

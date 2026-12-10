@@ -19,12 +19,12 @@ function addGates(repo, { fail = [], skip = [] } = {}) {
       output: skip.includes(name) ? "SKIP: not configured" : fail.includes(name) ? `${name}: problems found` : "",
     })
   }
-  gate(repo, ".ai-workflow/bin/trace-ac", { code: fail.includes("trace-ac") ? 1 : 0 })
-  gate(repo, ".ai-workflow/bin/glossary", { code: fail.includes("glossary") ? 1 : 0 })
+  gate(repo, ".prompt-and-pray/bin/trace-ac", { code: fail.includes("trace-ac") ? 1 : 0 })
+  gate(repo, ".prompt-and-pray/bin/glossary", { code: fail.includes("glossary") ? 1 : 0 })
 }
 
 function verify(repo, task) {
-  const tool = repo.path(".ai-workflow/bin/verify")
+  const tool = repo.path(".prompt-and-pray/bin/verify")
   const result = spawnSync(tool, [task], { cwd: repo.root, encoding: "utf8" })
   return { status: result.status, stdout: `${result.stdout}${result.stderr}${result.error?.message ?? ""}` }
 }
@@ -35,7 +35,7 @@ test("[metrics-board:AC-5] verify logs every gate script and prints the table", 
   await t.test("a failing gate is logged, the run continues and the table marks it FAIL", async (t) => {
     const repo = makeRepo()
     t.after(() => repo.remove())
-    repo.addTool(".ai-workflow/bin/verify")
+    repo.addTool(".prompt-and-pray/bin/verify")
     const task = repo.addTask({ slug: "demo", status: "verifying" })
     repo.commit()
     addGates(repo, { fail: ["lint"], skip: ["typecheck"] })
@@ -64,7 +64,7 @@ test("[metrics-board:AC-5] verify logs every gate script and prints the table", 
   await t.test("a clean run exits 0 and the next run increments run=", async (t) => {
     const repo = makeRepo()
     t.after(() => repo.remove())
-    repo.addTool(".ai-workflow/bin/verify")
+    repo.addTool(".prompt-and-pray/bin/verify")
     const task = repo.addTask({ slug: "demo", status: "verifying" })
     repo.commit()
     addGates(repo)
@@ -82,7 +82,7 @@ test("[metrics-board:AC-5] verify logs every gate script and prints the table", 
   await t.test("a failed script is run again on the next invocation, not remembered", async (t) => {
     const repo = makeRepo()
     t.after(() => repo.remove())
-    repo.addTool(".ai-workflow/bin/verify")
+    repo.addTool(".prompt-and-pray/bin/verify")
     const task = repo.addTask({ slug: "demo", status: "verifying" })
     repo.commit()
     addGates(repo, { fail: ["format"] })

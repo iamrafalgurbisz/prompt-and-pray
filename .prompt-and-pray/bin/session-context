@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Workflow context for the delivery lead's system prompt, added by .opencode/plugins/prompt-and-pray.js (ROLE-1).
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 0
+
+branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "not a git repo")
+
+echo "## Workflow context (from .prompt-and-pray/bin/session-context)"
+echo "- You are the DELIVERY LEAD (AGENTS.md §1): delegate stages to subagents; code changes go through /task."
+echo "- Current branch: $branch"
+if [ -e .prompt-and-pray/IS_UPSTREAM ]; then
+  echo "- This is the prompt-and-pray STARTER repository itself: starter files are editable here; bump .prompt-and-pray/VERSION and CHANGELOG.md for releases."
+elif [ -f .prompt-and-pray/lock ]; then
+  echo "- prompt-and-pray $(sed -n 's/^version=//p' .prompt-and-pray/lock) installed ($(sed -n 's/^updated=//p' .prompt-and-pray/lock)). Starter-managed files and the PROMPT-AND-PRAY block of AGENTS.md are read-only; /workflow-update changes them."
+else
+  echo "- prompt-and-pray: no .prompt-and-pray/lock yet (installed by copying). Starter-managed files are read-only; run /workflow-update <starter-git-url> once to link this project to the upstream."
+fi
+
+if [ ! -e .prompt-and-pray/IS_UPSTREAM ] && [ -x .prompt-and-pray/bin/preflight ] && ! .prompt-and-pray/bin/preflight --quiet >/dev/null 2>&1; then
+  echo "- NOT READY for /task (PRD and/or stack missing):"
+  .prompt-and-pray/bin/preflight 2>/dev/null | tail -n +2 | sed 's/^/  /'
+  echo "  → Suggest /bootstrap (it creates docs/PRD.md with the user and configures the stack)."
+fi
+
+if [ -x .prompt-and-pray/bin/tasks ]; then
+  active=$(.prompt-and-pray/bin/tasks --active 2>/dev/null)
+  if [ -n "$active" ]; then
+    echo "- Active tasks (resume with /resume <slug>):"
+    printf '%s\n' "$active" | sed 's/^/  /'
+  fi
+fi
+
+if [ ! -e .prompt-and-pray/IS_UPSTREAM ] && [ -x .prompt-and-pray/bin/glossary ]; then
+  g=$(.prompt-and-pray/bin/glossary check --quiet 2>/dev/null)
+  if [ -n "$g" ]; then
+    echo "- Glossary needs attention (KB-7); tell the user and suggest /glossary sync or /glossary check:"
+    printf '%s\n' "$g" | sed 's/^/  /'
+  fi
+fi
+
+if [ -x .prompt-and-pray/bin/cleanup-check ]; then
+  .prompt-and-pray/bin/cleanup-check --quiet 2>/dev/null | sed 's/^/- /'
+fi
+exit 0

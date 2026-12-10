@@ -8,8 +8,8 @@ import path from "node:path"
 import test from "node:test"
 import { REPO, makeRepo } from "./lib/fixture.mjs"
 
-const TOOLS = [".ai-workflow/bin/tasks", ".ai-workflow/bin/lib-tasks.sh", ".ai-workflow/bin/metrics",
-  ".ai-workflow/lib/tasks.mjs", ".ai-workflow/lib/metrics.mjs", ".ai-workflow/lib/publish.mjs"]
+const TOOLS = [".prompt-and-pray/bin/tasks", ".prompt-and-pray/bin/lib-tasks.sh", ".prompt-and-pray/bin/metrics",
+  ".prompt-and-pray/lib/tasks.mjs", ".prompt-and-pray/lib/metrics.mjs", ".prompt-and-pray/lib/publish.mjs"]
 const TOP = ["schema", "generated_at", "range", "gh", "summary", "tasks", "series", "warnings"]
 const SUMMARY = ["tasks", "merged", "tiers", "flow_median_s", "stage_total_s", "blocked", "rates",
   "escaped", "roles", "red", "verification", "review"]
@@ -40,7 +40,7 @@ function nodeDir(repo) {
 const basePath = (repo, ...extra) => [...extra, nodeDir(repo), ...SYSTEM_DIRS].join(":")
 
 function run(repo, args, env = {}) {
-  return spawnSync(repo.path(".ai-workflow/bin/metrics"), args,
+  return spawnSync(repo.path(".prompt-and-pray/bin/metrics"), args,
     { cwd: repo.root, encoding: "utf8", env: { ...process.env, HOME: repo.path("home"), PATH: basePath(repo), ...env } })
 }
 
@@ -274,7 +274,7 @@ test("[agent-minutes:AC-4] no cost key, opencode never called, --no-cost rejecte
 
   await t.test("the fake opencode was never called, and no database is read", () => {
     assert.equal(opencode.calls(), "")
-    const source = readFileSync(path.join(REPO, ".ai-workflow/lib/metrics.mjs"), "utf8")
+    const source = readFileSync(path.join(REPO, ".prompt-and-pray/lib/metrics.mjs"), "utf8")
     assert.doesNotMatch(source, /opencode\.db/)
   })
 
@@ -283,6 +283,6 @@ test("[agent-minutes:AC-4] no cost key, opencode never called, --no-cost rejecte
     assert.equal(result.status, 1)
     assert.equal(result.stdout, "")
     assert.match(result.stderr, /metrics: unknown argument --no-cost/)
-    assert.match(result.stderr, /Usage: \.ai-workflow\/bin\/metrics/)
+    assert.match(result.stderr, /Usage: \.prompt-and-pray\/bin\/metrics/)
   })
 })

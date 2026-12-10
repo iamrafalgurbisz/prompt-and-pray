@@ -7,7 +7,7 @@ agent: delivery-lead
 
 Arguments: `$ARGUMENTS`
 
-1. **Find the task.** If a slug is given, use it. Otherwise run `.ai-workflow/bin/tasks --active` and pick the single task in `awaiting-approval` whose `branch:` matches the current branch. If that is ambiguous or there is none, list the candidates and stop.
+1. **Find the task.** If a slug is given, use it. Otherwise run `.prompt-and-pray/bin/tasks --active` and pick the single task in `awaiting-approval` whose `branch:` matches the current branch. If that is ambiguous or there is none, list the candidates and stop.
 2. If its status is not `awaiting-approval`, tell the user the current status and stop.
 3. **Notes** (extra text after the slug):
    - Clarifications or small adjustments that do not change ACs, the test plan, scope or risk flags count as **approval with notes**. Delegate them to **solution-architect** (mode revise, reason = the notes), then continue. Mention them in the final report.

@@ -8,7 +8,7 @@ import test from "node:test"
 import {
   git, json, makeBoardRepo, nonLoopbackIPv4, poll, request, runBoard, startBoard,
 } from "./lib/board.mjs"
-import { prHref } from "../.ai-workflow/board/public/app.js"
+import { prHref } from "../.prompt-and-pray/board/public/app.js"
 
 const iso = (sec) => new Date(sec * 1000).toISOString()
 
@@ -33,7 +33,7 @@ test("[metrics-board:AC-13] the board server is local, read-only and reuses a li
     assert.match(board.url, /^http:\/\/127\.0\.0\.1:\d+$/)
     const ping = await json(port, "/api/ping")
     assert.equal(ping.status, 200)
-    assert.equal(ping.body.app, "ai-workflow-board")
+    assert.equal(ping.body.app, "prompt-and-pray-board")
     assert.match(ping.body.repo, /^[0-9a-z]+$/)
     const lan = nonLoopbackIPv4()
     if (lan) {
@@ -180,7 +180,7 @@ test("[metrics-board:AC-14] the board shows every task once across worktrees, br
   const first = (await json(board.port, "/api/board")).body
 
   await t.test("tasks come from tasks --json, once each, in the same order", () => {
-    const listed = JSON.parse(execFileSync(repo.path(".ai-workflow/bin/tasks"), ["--json"],
+    const listed = JSON.parse(execFileSync(repo.path(".prompt-and-pray/bin/tasks"), ["--json"],
       { cwd: repo.root, encoding: "utf8" }))
     const expected = [
       ...listed.filter((task) => task.label !== "archived"),

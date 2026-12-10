@@ -1,0 +1,75 @@
+# prompt-and-pray manifest: which files belong to the starter and how /workflow-update treats them.
+# Read from the UPSTREAM version on every /workflow-update. Format: <kind> <glob>   (* matches across "/")
+#
+#   managed  starter-owned file: always overwritten on update (local edits are discarded).
+#            Read-only in projects (enforced by .opencode/plugins/prompt-and-pray.js).
+#   block    only the part between "PROMPT-AND-PRAY:BEGIN" and "PROMPT-AND-PRAY:END" markers is overwritten;
+#            everything outside the markers belongs to the project.
+#   json     JSON settings: upstream keys/entries updated, project-added entries kept.
+#   seed     created only if missing (projects customize it afterwards).
+#   exclude  never copied (upstream-only or project-only); wins over every other rule.
+#
+# First matching rule wins (top to bottom).
+
+exclude  .prompt-and-pray/lock
+exclude  .prompt-and-pray/IS_UPSTREAM
+exclude  .prompt-and-pray/checksums
+# The starter's own test suite (node --test) is starter-only: it is never copied into a project.
+exclude  tests/*
+
+managed  .prompt-and-pray/*
+managed  .opencode/agents/delivery-lead.md
+managed  .opencode/agents/technical-analyst.md
+managed  .opencode/agents/solution-architect.md
+managed  .opencode/agents/principal-engineer.md
+managed  .opencode/agents/software-engineer.md
+managed  .opencode/agents/tech-lead.md
+managed  .opencode/agents/security-engineer.md
+managed  .opencode/procedures/task.md
+managed  .opencode/commands/approve.md
+managed  .opencode/procedures/resume.md
+managed  .opencode/commands/task-status.md
+managed  .opencode/commands/address-review.md
+managed  .opencode/commands/bootstrap.md
+managed  .opencode/commands/cleanup.md
+managed  .opencode/commands/adr.md
+managed  .opencode/commands/workflow-update.md
+managed  .opencode/commands/migrate-to-v3.md
+managed  .opencode/commands/healthcheck.md
+managed  .opencode/commands/metrics.md
+managed  .opencode/commands/backlog.md
+managed  .opencode/commands/board.md
+managed  .opencode/commands/glossary.md
+managed  .opencode/plugins/prompt-and-pray.js
+managed  .opencode/lib/guard.mjs
+managed  scripts/check
+managed  scripts/lib/toolchain.sh
+managed  docs/tasks/.gitignore
+managed  .opencode/skills/frontend-design/*
+
+block    AGENTS.md
+
+json     opencode.json
+
+seed     scripts/format
+seed     scripts/lint
+seed     scripts/typecheck
+seed     scripts/test-fast
+seed     scripts/test
+seed     scripts/build
+seed     docs/decisions/README.md
+seed     docs/decisions/0001-record-architecture-decisions.md
+seed     docs/backlog/.gitkeep
+seed     docs/decisions/archive/.gitkeep
+seed     docs/PRD.md
+seed     docs/architecture.md
+seed     docs/domain/glossary.md
+seed     docs/tasks/HISTORY.md
+seed     docs/tasks/archive/.gitkeep
+seed     docs/.cleanup-state
+seed     .github/workflows/check.yml
+seed     .github/pull_request_template.md
+seed     .gitignore
+seed     .editorconfig
+
+# Not listed (README.md at the repo root, project code, task folders) is never touched.

@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Preconditions for /task (AGENTS.md FLOW-2, KB-1, CMD-3): a complete PRD and a configured stack.
+# Usage: .prompt-and-pray/bin/preflight [--quiet]   Exit 0 = ready, 1 = not ready (reasons printed).
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+quiet=false; [ "${1:-}" = "--quiet" ] && quiet=true
+fails=()
+if [ -e .prompt-and-pray/IS_UPSTREAM ]; then
+  echo "preflight: this is the prompt-and-pray starter repository; /task is for projects (FLOW-2)."
+  exit 1
+fi
+
+prd=docs/PRD.md
+if [ ! -f "$prd" ]; then
+  fails+=("docs/PRD.md is missing")
+elif grep -q 'PRD:TEMPLATE' "$prd"; then
+  fails+=("docs/PRD.md is still the template (the PRD:TEMPLATE line is present)")
+else
+  for h in "Problem" "Target users" "Goals & success metrics" "Non-goals" "Core capabilities" "User flows"; do
+    n=$(awk -v h="## $h" '
+      $0 == h { s=1; next }
+      s && /^## / { exit }
+      s { if ($0 ~ /<!--/) c=1; if (!c && $0 !~ /^[[:space:]]*$/) n++; if ($0 ~ /-->/) c=0 }
+      END { print n+0 }' "$prd")
+    [ "$n" -gt 0 ] || fails+=("docs/PRD.md section \"$h\" is empty")
+  done
+fi
+
+if grep -q 'Not configured yet. Run `/bootstrap`' AGENTS.md 2>/dev/null; then
+  fails+=("AGENTS.md §12 Stack & commands is not filled in")
+fi
+nc=$(grep -l 'NOT_CONFIGURED' scripts/* 2>/dev/null | tr '\n' ' ')
+[ -z "$nc" ] || fails+=("stub scripts not configured: $nc")
+[ -f docs/architecture.md ] || fails+=("docs/architecture.md is missing (it may be empty)")
+
+if [ ${#fails[@]} -eq 0 ]; then
+  $quiet || echo "preflight: PASS"
+  exit 0
+fi
+echo "preflight: NOT READY. Run /bootstrap (it sets up the PRD and the stack):"
+printf '  - %s\n' "${fails[@]}"
+exit 1

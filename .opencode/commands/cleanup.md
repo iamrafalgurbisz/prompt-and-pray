@@ -10,15 +10,15 @@ Arguments: `$ARGUMENTS` (empty means all areas)
 Goal: keep the context that agents read **small, current and non-contradictory**, without losing history (git keeps it). Every change must cite the **criterion** that justifies it. If no criterion applies, leave the item alone. Do not apply subjective "this feels unimportant" judgments.
 
 ## 0. Setup
-- Run `.ai-workflow/bin/prune-merged` and report in one line what it removed (the local branches and worktrees of merged tasks).
+- Run `.prompt-and-pray/bin/prune-merged` and report in one line what it removed (the local branches and worktrees of merged tasks).
 - Clean tree. From `main`: `git pull --ff-only`, then `git switch -c chore/cleanup-YYYY-MM-DD`.
-- Run `.ai-workflow/bin/cleanup-check` and record the numbers (before).
+- Run `.prompt-and-pray/bin/cleanup-check` and record the numbers (before).
 - Keep a change log for the PR body: `| Area | Item | Criterion | Action |`.
 
 ## 1. Task log (`docs/tasks/`)
 | Criterion | Action |
 |---|---|
-| T1: its PR is merged (`gh pr view <pr> --json state`), or `status: done` with no `pr:` | Set `status: done` if it is not already (tasks from before 1.9.0). If its `report.md` has ticked follow-ups without `→ B-n`, add them to the backlog first (as in `/address-review` §4b). If `.ai-workflow/bin/cleanup-check --archivable` lists it (finished long enough ago; run this after setting statuses), `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
+| T1: its PR is merged (`gh pr view <pr> --json state`), or `status: done` with no `pr:` | Set `status: done` if it is not already (tasks from before 1.9.0). If its `report.md` has ticked follow-ups without `→ B-n`, add them to the backlog first (as in `/address-review` §4b). If `.prompt-and-pray/bin/cleanup-check --archivable` lists it (finished long enough ago; run this after setting statuses), `git mv` it to `docs/tasks/archive/<YYYY>/` and append one line to `docs/tasks/HISTORY.md`: `- YYYY-MM-DD <slug> — <one-sentence outcome> (PR #n) [archive/<YYYY>/<dir>]` |
 | T2: PR closed without merge, or the task was abandoned (status unchanged for 30+ days and no open PR) | Same as T1, outcome "abandoned: <reason>" |
 | T3: in progress (any other status) | Do not touch |
 
@@ -40,9 +40,9 @@ Update the index in `docs/decisions/README.md` (an Active table and an Archived 
 | L4: a lesson contradicts a newer lesson or an Accepted ADR | Keep the newer one and remove the other |
 | L5: a lesson repeats a rule already in §1–§11 | Remove |
 | L6: the lessons section has more than 40 entries, or AGENTS.md has more than 300 lines | Compress wording (same meaning, fewer words). Group related lessons under short subheadings. Do not drop rules to hit the budget; if it is still over, list it in the PR for the user to decide |
-| L7: a lesson is project-agnostic (it would help any project using this workflow) | Keep it, and also list it in the PR under "Upstream candidates" so the user can propose it to the ai-workflow base repository |
+| L7: a lesson is project-agnostic (it would help any project using this workflow) | Keep it, and also list it in the PR under "Upstream candidates" so the user can propose it to the prompt-and-pray base repository |
 
-The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by the starter (see `.ai-workflow/manifest`) are **never** edited here. They change only through `/workflow-update`.
+The PROMPT-AND-PRAY block of AGENTS.md (§1–§11) and all other files managed by the starter (see `.prompt-and-pray/manifest`) are **never** edited here. They change only through `/workflow-update`.
 
 ## 4. Architecture (`docs/architecture.md`) and PRD
 | Criterion | Action |
@@ -52,7 +52,7 @@ The AI-WORKFLOW block of AGENTS.md (§1–§11) and all other files managed by t
 | R3: PRD (`docs/PRD.md`) | **Never edit.** If a capability, non-goal or user-flow step is verifiably contradicted by merged code, list it under "PRD suggestions" in the PR for the user |
 
 ## 5. Glossary (`docs/domain/glossary.md`)
-Run `.ai-workflow/bin/glossary check` first; its WARN/FAIL lines are the candidates.
+Run `.prompt-and-pray/bin/glossary check` first; its WARN/FAIL lines are the candidates.
 
 | Criterion | Action |
 |---|---|
@@ -63,7 +63,7 @@ Run `.ai-workflow/bin/glossary check` first; its WARN/FAIL lines are the candida
 | G4: the PRD changed since the last sync (reported) | Do `/glossary sync` (steps 2–4) in this PR |
 
 ## 6. Finish
-1. Run `.ai-workflow/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
+1. Run `.prompt-and-pray/bin/cleanup-check` again (after). Write `last_cleanup=YYYY-MM-DD` to `docs/.cleanup-state`.
 2. Commit per area: `chore(cleanup): archive N finished tasks`, `docs(adr): …`, `docs(agents): compress lessons`, ….
 3. Push. `gh pr create --title "chore(cleanup): knowledge base maintenance YYYY-MM-DD"` with a body that contains: the before/after numbers, the full change log table, and items that need the user's decision.
 4. Tell the user in their language: a summary of the changes and the PR link. Nothing is final until they merge.

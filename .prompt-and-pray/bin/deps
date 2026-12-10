@@ -1,0 +1,133 @@
+#!/usr/bin/env bash
+# Task dependencies and frozen contracts (FLOW-10, FLOW-11).
+#
+#   .prompt-and-pray/bin/deps <task-dir | slug | B-n> [--stage plan|implement]
+#       Are this task's dependencies satisfied? Exit 0 = yes, 1 = no (it must wait or re-plan).
+#       plan      : every dependency's plan is approved (its contracts are frozen)
+#       implement : every dependency is merged into main, and every consumed contract still
+#                   matches the fingerprint pinned when this task was planned
+#       Default stage: plan if this task is not approved yet, implement otherwise.
+#   .prompt-and-pray/bin/deps --contracts <task>   print the consumed contracts (for the solution architect)
+#   .prompt-and-pray/bin/deps --pin <task-dir>     write fingerprints into `consumes:` (before approval only)
+#
+# task.md (or a backlog item) declares:
+#   depends_on: <slug | B-n>[, …]
+#   consumes:   <slug>:C-<n>[@<fingerprint>][, …]
+# A contract is a "### C-n: …" block under "## Contracts provided" in the provider's spec.md.
+set -uo pipefail
+cd "$(dirname "$0")/../.." || exit 1
+. .prompt-and-pray/bin/lib-tasks.sh
+
+mode=check; stage=""; target=""; fetch=true
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --stage) stage=${2:?}; shift 2 ;;
+    --contracts) mode=contracts; shift ;;
+    --pin) mode=pin; shift ;;
+    --no-fetch) fetch=false; shift ;;
+    -h|--help) sed -n '2,19p' "$0"; exit 0 ;;
+    *) target=$1; shift ;;
+  esac
+done
+[ -n "$target" ] || { sed -n '4,15p' "$0" >&2; exit 2; }
+case "$stage" in ''|plan|implement) ;; *) echo "deps: --stage must be plan or implement" >&2; exit 2 ;; esac
+
+# ---- resolve the task (or a backlog item that is not started yet)
+loc=""; item=""; self_slug=""; self_bl=""
+if [ -f "$target/task.md" ]; then loc=$(cd "$target" && pwd)
+elif rec=$(aw_find_task "$target"); then loc=$(cut -f2 <<<"$rec")
+elif [[ "$target" =~ ^B-[0-9]+$ ]] && item=$(.prompt-and-pray/bin/backlog path "$target" 2>/dev/null); then :
+else echo "deps: task or backlog item '$target' not found" >&2; exit 2; fi
+
+if [ -n "$item" ]; then meta=$(cat "$item"); self_bl=$(aw_field id <<<"$meta")
+else meta=$(aw_read "$loc" task.md); self_slug=$(aw_field slug <<<"$meta"); self_bl=$(aw_field backlog <<<"$meta"); fi
+approved=$(aw_field approved_at <<<"$meta")
+[ -n "$stage" ] || { [ -n "$approved" ] && stage=implement || stage=plan; }
+
+list() { aw_field "$1" <<<"$meta" | tr ',' '\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g' | grep -v '^$'; }
+
+# contract_block <provider loc> <C-n>: the contract's text (heading to next heading), normalized
+contract_block() {
+  aw_read "$1" spec.md | awk -v id="$2" '
+    /^## / { insec = ($0 ~ /^## Contracts provided/); if (inb) exit; next }
+    insec && /^### / { if (inb) exit; split($2, a, ":"); if (a[1] == id) { inb = 1; print; next } }
+    inb { print }' | sed -E 's/[[:space:]]+$//' | sed -e :a -e '/^\n*$/{$d;N;ba' -e '}'
+}
+fingerprint() { if command -v sha256sum >/dev/null; then sha256sum; else shasum -a 256; fi | cut -c1-12; }
+
+# ---- --contracts / --pin -------------------------------------------------------------------
+if [ "$mode" != check ]; then
+  [ -n "$loc" ] || { echo "deps: $target is not a task yet" >&2; exit 2; }
+  out=(); rc=0
+  while read -r c; do
+    ref=${c%%@*}; prov=${ref%%:*}; cid=${ref#*:}
+    prec=$(aw_find_task "$prov") || { echo "deps: provider '$prov' not found" >&2; rc=1; continue; }
+    block=$(contract_block "$(cut -f2 <<<"$prec")" "$cid")
+    [ -n "$block" ] || { echo "deps: $prov has no contract $cid in spec.md (## Contracts provided)" >&2; rc=1; continue; }
+    fp=$(printf '%s\n' "$block" | fingerprint)
+    if [ "$mode" = contracts ]; then printf '## %s (fingerprint %s)\n%s\n\n' "$ref" "$fp" "$block"
+    else out+=("$ref@$fp"); fi
+  done < <(list consumes)
+  if [ "$mode" = pin ]; then
+    [ -n "$approved" ] && { echo "deps: $self_slug is approved; its consumed contracts are frozen (re-plan to re-pin)" >&2; exit 1; }
+    [[ "$loc" == git:* ]] && { echo "deps: check out the task to pin" >&2; exit 2; }
+    [ $rc -eq 0 ] || exit 1
+    [ ${#out[@]} -eq 0 ] && { echo "deps: nothing to pin"; exit 0; }
+    v=$(IFS=,; echo "${out[*]}" | sed 's/,/, /g')
+    sed -i.bak -E "s|^consumes:.*|consumes: $v|" "$loc/task.md" && rm -f "$loc/task.md.bak"
+    echo "deps: pinned $v"
+  fi
+  exit $rc
+fi
+
+# ---- check -----------------------------------------------------------------------------------
+if $fetch && git remote get-url origin >/dev/null 2>&1; then
+  if command -v timeout >/dev/null; then timeout 15 git fetch -q origin 2>/dev/null; else git fetch -q origin 2>/dev/null; fi
+fi
+mainref=$(aw_main_ref || echo "")
+merged() { aw_merged "$1"; }
+
+lines=(); bad=0
+while read -r dep; do
+  if ! drec=$(aw_find_task "$dep"); then
+    if [[ "$dep" =~ ^B-[0-9]+$ ]] && .prompt-and-pray/bin/backlog path "$dep" >/dev/null 2>&1; then
+      lines+=("WAIT     $dep  not started yet (still in the backlog)"); bad=1
+    else lines+=("UNKNOWN  $dep  no such task or backlog item"); bad=1; fi
+    continue
+  fi
+  dname=$(cut -f1 <<<"$drec"); dloc=$(cut -f2 <<<"$drec"); dlabel=$(cut -f3 <<<"$drec")
+  dmeta=$(aw_read "$dloc" task.md); dslug=${dname:11}
+  dstatus=$(aw_field status <<<"$dmeta"); dappr=$(aw_field approved_at <<<"$dmeta")
+  # a dependency that depends on this task back is a cycle
+  if aw_field depends_on <<<"$dmeta" | tr ',' '\n' | sed -E 's/^[[:space:]]+|[[:space:]]+$//g' | grep -qxE "${self_slug:-@@}|${self_bl:-@@}"; then
+    lines+=("CYCLE    $dslug  depends on this task too: remove one of the two dependencies"); bad=1; continue
+  fi
+  if merged "$dname"; then lines+=("OK       $dslug  merged into ${mainref}"); continue; fi
+  if [ "$stage" = plan ]; then
+    if [ -n "$dappr" ] || [ "$dstatus" = done ]; then lines+=("OK       $dslug  plan approved (contracts frozen); not merged yet")
+    else lines+=("WAIT     $dslug  needs: plan approved · now: $dstatus · $dlabel"); bad=1; fi
+  else
+    lines+=("WAIT     $dslug  needs: merged into ${mainref:-main} · now: $dstatus · $dlabel"); bad=1
+  fi
+done < <(list depends_on)
+
+while read -r c; do
+  ref=${c%%@*}; pinned=""; [[ "$c" == *@* ]] && pinned=${c#*@}
+  prov=${ref%%:*}; cid=${ref#*:}
+  if ! prec=$(aw_find_task "$prov"); then lines+=("UNKNOWN  $ref  provider task not found"); bad=1; continue; fi
+  block=$(contract_block "$(cut -f2 <<<"$prec")" "$cid")
+  if [ -z "$block" ]; then lines+=("MISSING  $ref  not in the provider's spec (## Contracts provided)"); bad=1; continue; fi
+  now=$(printf '%s\n' "$block" | fingerprint)
+  if [ -z "$pinned" ]; then
+    [ "$stage" = implement ] && { lines+=("UNPINNED $ref  fingerprint not recorded: run deps --pin before approval"); bad=1; } \
+      || lines+=("OK       $ref  contract found (pin it with deps --pin)")
+  elif [ "$pinned" != "$now" ]; then
+    lines+=("CHANGED  $ref  contract changed since this task was planned ($pinned → $now): re-plan against the new contract"); bad=1
+  else lines+=("OK       $ref  contract unchanged ($now)"); fi
+done < <(list consumes)
+
+name=${self_slug:-$self_bl}
+if [ ${#lines[@]} -eq 0 ]; then echo "deps: $name has no dependencies"; exit 0; fi
+[ $bad -eq 0 ] && echo "deps: $name — satisfied for $stage" || echo "deps: $name — NOT satisfied for $stage"
+printf '  %s\n' "${lines[@]}"
+exit $bad

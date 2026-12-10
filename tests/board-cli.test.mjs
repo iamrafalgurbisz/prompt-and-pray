@@ -21,17 +21,17 @@ const CMD4_STUBS = ["preflight", "new-task", "task-event", "task-status", "backl
 function makeHealthRepo() {
   const repo = makeBoardRepo()
   for (const tool of CMD4_STUBS) {
-    const file = repo.write(`.ai-workflow/bin/${tool}`, "#!/usr/bin/env bash\n: fixture stub\n")
+    const file = repo.write(`.prompt-and-pray/bin/${tool}`, "#!/usr/bin/env bash\n: fixture stub\n")
     chmodSync(file, 0o755)
   }
-  repo.addTool(".ai-workflow/bin/healthcheck")
-  repo.write(".ai-workflow/bin/lib-tasks.sh", "#!/usr/bin/env bash\n")
+  repo.addTool(".prompt-and-pray/bin/healthcheck")
+  repo.write(".prompt-and-pray/bin/lib-tasks.sh", "#!/usr/bin/env bash\n")
   repo.commit()
   return repo
 }
 
 function runHealthcheck(repo, { env = {} } = {}) {
-  return spawnSync(repo.path(".ai-workflow/bin/healthcheck"), [], {
+  return spawnSync(repo.path(".prompt-and-pray/bin/healthcheck"), [], {
     cwd: repo.root,
     env: boardEnv(repo, env),
     encoding: "utf8",
@@ -104,7 +104,7 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
     broken.addTask({ slug: "one", status: "done", date: "2026-12-01" })
     broken.commit()
     // Without metrics the /api/metrics route fails; the check must notice and exit non-zero.
-    const metrics = broken.path(".ai-workflow/bin/metrics")
+    const metrics = broken.path(".prompt-and-pray/bin/metrics")
     assert.ok(existsSync(metrics))
     writeFileSync(metrics, "#!/usr/bin/env bash\nexit 7\n")
     chmodSync(metrics, 0o755)
@@ -125,10 +125,10 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
   })
 
   await t.test("the old static board and its renderer are gone", () => {
-    assert.equal(existsSync(path.join(REPO, ".ai-workflow/bin/board-md.js")), false)
-    const launcher = readFileSync(path.join(REPO, ".ai-workflow/bin/board"), "utf8")
+    assert.equal(existsSync(path.join(REPO, ".prompt-and-pray/bin/board-md.js")), false)
+    const launcher = readFileSync(path.join(REPO, ".prompt-and-pray/bin/board"), "utf8")
     assert.match(launcher, /^#!\/usr\/bin\/env bash/)
-    assert.match(launcher, /exec node \.ai-workflow\/board\/server\.mjs/)
+    assert.match(launcher, /exec node \.prompt-and-pray\/board\/server\.mjs/)
     const code = launcher.split("\n").filter((line) => !line.trim().startsWith("#")).join("\n")
     assert.ok(launcher.split("\n").length < 40, "the 344-line bash board is replaced by a launcher")
     assert.ok(!/--watch|--out/.test(code), "the removed flags are not offered")
@@ -146,7 +146,7 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
   await t.test("healthcheck fails without node", () => {
     const bare = makeBoardRepo()
     t.after(() => bare.remove())
-    bare.addTool(".ai-workflow/bin/healthcheck")
+    bare.addTool(".prompt-and-pray/bin/healthcheck")
     const result = runHealthcheck(bare, { env: { PATH: "/usr/bin:/bin" } })
     assert.equal(result.status, 1)
     assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+node is not installed/)
@@ -157,7 +157,7 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
     t.after(() => healthy.remove())
     const result = runHealthcheck(healthy)
     assert.match(result.stdout, /PASS\s+\[CMD-4\]\s+node v\d+/, "node is a checked tool")
-    assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+\.ai-workflow\/bin\/verify missing/)
+    assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+\.prompt-and-pray\/bin\/verify missing/)
     assert.match(result.stdout, /PASS\s+\[FLOW-9\]\s+board --check passes/)
     assert.match(result.stdout, /PASS\s+\[FLOW-7\]\s+metrics --json emits schema 2/)
   })

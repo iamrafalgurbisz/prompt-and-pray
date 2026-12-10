@@ -10,7 +10,7 @@ Arguments: `$ARGUMENTS` (no arguments = `check`)
 The glossary is project-owned and lives in `docs/domain/glossary.md`. Inside `/task` it is updated by the task's plan step; this command covers everything else.
 
 ## check
-Run `.ai-workflow/bin/glossary check` and report every WARN/FAIL with its fix:
+Run `.prompt-and-pray/bin/glossary check` and report every WARN/FAIL with its fix:
 
 | Finding | Fix |
 |---|---|
@@ -30,11 +30,11 @@ Offer the fixes; apply them only when the user agrees.
    - in the glossary but gone from the PRD → leave it. `/cleanup` removes terms used nowhere (G1).
    - a synonym of an existing term → do not add a row; put it under "Also" of the existing one.
    If the meaning is unclear from the PRD, do not invent it: add the term with the definition "TBD (PRD unclear: <what>)" and list it for the user.
-4. Run `.ai-workflow/bin/glossary stamp`, then `.ai-workflow/bin/glossary check`.
+4. Run `.prompt-and-pray/bin/glossary stamp`, then `.prompt-and-pray/bin/glossary check`.
 5. Never edit the PRD (KB-1). If a term is used inconsistently in the PRD, propose the PRD change to the user.
 
 ## add <term> — <definition>
-Add or correct the row as the user said, then run `.ai-workflow/bin/glossary check`.
+Add or correct the row as the user said, then run `.prompt-and-pray/bin/glossary check`.
 
 ## Commit (every command that changes files)
 - On a branch other than `main`/`master`: commit there: `docs(glossary): <sync with PRD | add <term> | …>`.

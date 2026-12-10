@@ -10,12 +10,12 @@ Arguments: `$ARGUMENTS` (no arguments = `list`)
 The backlog is work not started yet. Each item is one file, `docs/backlog/B-NNN-<slug>.md`. `/task B-n` starts an item and removes its file, so a piece of work is always in exactly one place (FLOW-8).
 
 ## list
-Run `.ai-workflow/bin/backlog list` and show the table. Mention items marked `needs-info`, `non-goal`, `breaks-flow` or `outside`, and suggest `/task B-n` for the top `fits` item.
+Run `.prompt-and-pray/bin/backlog list` and show the table. Mention items marked `needs-info`, `non-goal`, `breaks-flow` or `outside`, and suggest `/task B-n` for the top `fits` item.
 
 ## add <request>
-1. Run `.ai-workflow/bin/preflight`. If the PRD is not complete, tell the user to run `/bootstrap` and stop.
+1. Run `.prompt-and-pray/bin/preflight`. If the PRD is not complete, tell the user to run `/bootstrap` and stop.
 2. Read `docs/domain/glossary.md`. Name the item with its terms (KB-7): title and slug use the glossary's spelling, not the user's synonyms ("Cart", not "basket", if the glossary says so). Keep the Request verbatim.
-3. Choose type, a kebab-case slug (2–5 words) and priority (`normal` unless the user said otherwise). Then run `.ai-workflow/bin/backlog new <slug> --type <type> --priority <p> --title "<title>"`.
+3. Choose type, a kebab-case slug (2–5 words) and priority (`normal` unless the user said otherwise). Then run `.prompt-and-pray/bin/backlog new <slug> --type <type> --priority <p> --title "<title>"`.
 4. Fill in the created file: **Request** = the user's words verbatim; **PRD check** = exactly one verdict with a one-line reason quoting `docs/PRD.md`, also written to `prd:`:
 
 | Verdict | Meaning |
@@ -31,11 +31,11 @@ Run `.ai-workflow/bin/backlog list` and show the table. Mention items marked `ne
 5. Several items given at once: add each one.
 
 ## priority B-n <p> · drop B-n · after B-n <B-m | slug>
-`after` sets or extends `depends_on:`; refuse it if that would create a cycle (`.ai-workflow/bin/deps B-n --stage plan --no-fetch` reports CYCLE).
+`after` sets or extends `depends_on:`; refuse it if that would create a cycle (`.prompt-and-pray/bin/deps B-n --stage plan --no-fetch` reports CYCLE).
 Change `priority:`, or `git rm` the item file. The user decides; do not reprioritize or drop on your own.
 
 ## check
-Re-run the PRD check on every item (after the PRD changed). Update `prd:` and the PRD check section where the verdict changed, and list the changes. Then run `.ai-workflow/bin/glossary check`; if it says the PRD changed since the last sync, do `/glossary sync` in the same branch (KB-7).
+Re-run the PRD check on every item (after the PRD changed). Update `prd:` and the PRD check section where the verdict changed, and list the changes. Then run `.prompt-and-pray/bin/glossary check`; if it says the PRD changed since the last sync, do `/glossary sync` in the same branch (KB-7).
 
 ## Commit (every command that changes files)
 - On a task branch or any branch other than `main`/`master`: commit there: `docs(backlog): <add B-n | …>`.

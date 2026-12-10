@@ -1,6 +1,6 @@
 # Architecture Decision Records
 
-Significant, hard-to-reverse decisions, with their context and consequences. Format: `.ai-workflow/templates/adr.md`.
+Significant, hard-to-reverse decisions, with their context and consequences. Format: `.prompt-and-pray/templates/adr.md`.
 Rules (AGENTS.md §7): read the relevant ADRs during research. Never contradict an Accepted ADR without a superseding ADR. Once Accepted, an ADR's content is immutable; only its status changes. `/cleanup` archives superseded and deprecated ADRs.
 
 ## Active

@@ -13,7 +13,7 @@ import { makeRepo } from "./lib/fixture.mjs"
 // afterwards and stays untracked, so `sec-check` sees it as a change against HEAD.
 function makeSecRepo() {
   const repo = makeRepo()
-  repo.addTool(".ai-workflow/bin/sec-check")
+  repo.addTool(".prompt-and-pray/bin/sec-check")
   const task = repo.addTask({ slug: "skills" })
   repo.commit()
   return { repo, task }
@@ -21,7 +21,7 @@ function makeSecRepo() {
 
 function check(repo, task, file) {
   repo.write(file, "fixture\n")
-  const result = spawnSync(repo.path(".ai-workflow/bin/sec-check"), [repo.path(task), "--base", "HEAD"], {
+  const result = spawnSync(repo.path(".prompt-and-pray/bin/sec-check"), [repo.path(task), "--base", "HEAD"], {
     cwd: repo.root,
     encoding: "utf8",
   })

@@ -26,7 +26,7 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
 
   await t.test("Stage 6 verifies through bin/verify", () => {
     const stage6 = read(".opencode/procedures/task.md").split("## Stage 6")[1].split("## Stage 7")[0]
-    assert.match(stage6, /\.ai-workflow\/bin\/verify/)
+    assert.match(stage6, /\.prompt-and-pray\/bin\/verify/)
   })
 
   await t.test("FLOW-7 uses tool-written events, never self-assessment", () => {
@@ -61,26 +61,26 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
   })
 
   await t.test("ADR-0006 records the publishing decision and is indexed", () => {
-    const adr = read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md")
+    const adr = read(".prompt-and-pray/decisions/0006-measured-metrics-and-publishing.md")
     assert.match(adr, /publish/i)
     assert.match(adr, /allowlist/i)
     assert.match(adr, /never per task|per period/i)
-    assert.match(read(".ai-workflow/decisions/README.md"), /0006-measured-metrics-and-publishing\.md/)
+    assert.match(read(".prompt-and-pray/decisions/README.md"), /0006-measured-metrics-and-publishing\.md/)
   })
 
   await t.test("the README measuring section lists the measured sources", () => {
-    const section = read(".ai-workflow/README.md").split("## Measuring the workflow")[1].split("\n## ")[0]
+    const section = read(".prompt-and-pray/README.md").split("## Measuring the workflow")[1].split("\n## ")[0]
     assert.match(section, /secs/)
     assert.match(section, /verify\.log/)
     assert.match(section, /per period/)
   })
 
   await t.test("ADR-0007 requires node and is indexed", () => {
-    const adr = read(".ai-workflow/decisions/0007-node-for-board-and-metrics.md")
+    const adr = read(".prompt-and-pray/decisions/0007-node-for-board-and-metrics.md")
     assert.match(adr, /Node \(≥ 20\)|Node >= 20/)
     assert.match(adr, /node:http/)
     assert.match(adr, /no npm dependencies/i)
-    assert.match(read(".ai-workflow/decisions/README.md"), /0007-node-for-board-and-metrics\.md/)
+    assert.match(read(".prompt-and-pray/decisions/README.md"), /0007-node-for-board-and-metrics\.md/)
   })
 
   await t.test("CMD-4 and FLOW-9 describe the tooling this branch ships", () => {
@@ -92,7 +92,7 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
   })
 
   await t.test("the README documents requirements, board, metrics, publishing and the layout", () => {
-    const readme = read(".ai-workflow/README.md")
+    const readme = read(".prompt-and-pray/README.md")
     assert.match(readme, /Node 20 or newer is required/i)
     const row = (command) => readme.split("\n").find((line) => line.startsWith(`| \`${command}`)) ?? ""
     assert.match(row("/board"), /local app|Metrics view/i)
@@ -108,9 +108,9 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     }
   })
 
-  await t.test("the release is 2.3.0 and lists every user-visible change", () => {
-    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
-    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+  await t.test("the release is 3.0.0 and the 2.3.0 entry lists every user-visible change", () => {
+    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.0.0")
+    const entry = read(".prompt-and-pray/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
     for (const change of ["agent minutes", "secs", "schema 2", "board", "publish", "healthcheck", "--no-cost"]) {
       assert.match(entry, new RegExp(change, "i"), `the 2.3.0 entry must mention ${change}`)
     }
@@ -122,15 +122,16 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
   })
 
   await t.test("ADR-0006 is Accepted and partly superseded, ADR-0007 is Accepted", () => {
-    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+    assert.match(read(".prompt-and-pray/decisions/0006-measured-metrics-and-publishing.md"),
       /^- \*\*Status:\*\* Accepted, partly superseded by \[workflow ADR-0008\]/m)
-    assert.match(read(".ai-workflow/decisions/0007-node-for-board-and-metrics.md"),
+    assert.match(read(".prompt-and-pray/decisions/0007-node-for-board-and-metrics.md"),
       /^- \*\*Status:\*\* Accepted$/m)
   })
 })
 
 // Agent minutes (task agent-minutes): the rules, the command and the guide name what the plugin
-// measures, the removed cost vocabulary is gone, and the release is 2.3.0 with its Updating list.
+// measures, the removed cost vocabulary is gone, and VERSION is the current release (2.3.0's entry
+// keeps its Updating list).
 test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", async (t) => {
   const rule = (id) => read("AGENTS.md").match(new RegExp(`^- \\*\\*${id}\\*\\*.*$`, "m"))?.[0] ?? ""
 
@@ -154,7 +155,7 @@ test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", 
   })
 
   await t.test("the README describes agent minutes and drops the cost vocabulary", () => {
-    const readme = read(".ai-workflow/README.md")
+    const readme = read(".prompt-and-pray/README.md")
     const measuring = readme.split("## Measuring the workflow")[1].split("\n## ")[0]
     assert.match(measuring, /agent minutes/i)
     assert.match(measuring, /events\.log/)
@@ -162,7 +163,7 @@ test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", 
   })
 
   await t.test("healthcheck requires schema 2 and no cost key", () => {
-    const healthcheck = read(".ai-workflow/bin/healthcheck")
+    const healthcheck = read(".prompt-and-pray/bin/healthcheck")
     assert.match(healthcheck, /\.schema == 2/)
     assert.match(healthcheck, /has\("cost"\)/)
     assert.doesNotMatch(healthcheck, /--no-cost/)
@@ -170,18 +171,18 @@ test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", 
   })
 
   await t.test("workflow ADR-0008 is Proposed, indexed, and amends workflow ADR-0006", () => {
-    const adr = read(".ai-workflow/decisions/0008-agent-minutes-as-the-only-cost-measure.md")
+    const adr = read(".prompt-and-pray/decisions/0008-agent-minutes-as-the-only-cost-measure.md")
     assert.match(adr, /^- \*\*Status:\*\* Proposed$/m)
     assert.match(adr, /agent minutes/i)
     assert.match(adr, /0006-measured-metrics-and-publishing\.md/)
-    assert.match(read(".ai-workflow/decisions/README.md"), /0008-agent-minutes-as-the-only-cost-measure\.md/)
-    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+    assert.match(read(".prompt-and-pray/decisions/README.md"), /0008-agent-minutes-as-the-only-cost-measure\.md/)
+    assert.match(read(".prompt-and-pray/decisions/0006-measured-metrics-and-publishing.md"),
       /partly superseded by \[workflow ADR-0008\]/)
   })
 
-  await t.test("VERSION is 2.3.0 and the changelog says what updating removes", () => {
-    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
-    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+  await t.test("VERSION is 3.0.0 and the 2.3.0 changelog says what updating removes", () => {
+    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.0.0")
+    const entry = read(".prompt-and-pray/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
     assert.match(entry, /### Updating/)
     for (const change of [/--no-cost/, /`cost`/, /`tokens`|`cost_usd`/, /schema 2/, /agent minutes/i]) {
       assert.match(entry, change)
@@ -213,7 +214,7 @@ test("[agent-minutes:AC-8] the frontend-design skill is vendored and managed", a
   })
 
   await t.test("the manifest manages the folder before any broader rule", () => {
-    const lines = read(".ai-workflow/manifest").split("\n")
+    const lines = read(".prompt-and-pray/manifest").split("\n")
     const managed = lines.findIndex((line) => /^managed\s+\.opencode\/skills\/frontend-design\/\*$/.test(line))
     assert.ok(managed >= 0, "the manifest must manage .opencode/skills/frontend-design/*")
     const broad = lines.findIndex((line) => /^(block|json|seed)\s/.test(line))
@@ -243,7 +244,7 @@ test("[agent-minutes:AC-9] implementers load matching skills and AGENTS.md wins"
 
 test("[agent-minutes:AC-11] README and CHANGELOG describe project skills", async (t) => {
   await t.test("the README has a Skills part, including how a project overrides the managed copy", () => {
-    const readme = read(".ai-workflow/README.md")
+    const readme = read(".prompt-and-pray/README.md")
     const skills = (readme.split("## Skills")[1] ?? "").split("\n## ")[0]
     assert.match(skills, /\.opencode\/skills\/<id>\/SKILL\.md/)
     assert.match(skills, /managed/)
@@ -258,7 +259,7 @@ test("[agent-minutes:AC-11] README and CHANGELOG describe project skills", async
   })
 
   await t.test("the 2.3.0 entry lists the skill, the implementer rule and the new sec-check paths", () => {
-    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    const entry = read(".prompt-and-pray/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
     assert.match(entry, /frontend-design/)
     assert.match(entry, /software-engineer|software engineer/)
     assert.match(entry, /\.agents\//)
