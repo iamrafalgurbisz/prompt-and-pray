@@ -27,6 +27,12 @@ if command -v gh >/dev/null; then
   gh auth status >/dev/null 2>&1 && out PASS GIT-6 "gh installed and authenticated" || out WARN GIT-6 "gh is not authenticated: PRs cannot be opened (gh auth login)"
 else out WARN GIT-6 "gh is not installed: PRs cannot be opened"; fi
 [ "${BASH_VERSINFO[0]}" -ge 4 ] && out PASS CMD-4 "bash ${BASH_VERSION%%(*} (>= 4)" || out WARN CMD-4 "bash ${BASH_VERSION} < 4: some agent tools (trace-ac) need bash 4+"
+# Node is a hard requirement for metrics, metrics --publish and the board (ADR-0007, A-6).
+if command -v node >/dev/null; then
+  nv=$(node -p 'process.versions.node' 2>/dev/null)
+  if [ "${nv%%.*}" -ge 20 ] 2>/dev/null; then out PASS CMD-4 "node v$nv (>= 20, for metrics and the board)"
+  else out FAIL CMD-4 "node v${nv:-?} < 20: metrics and the board need Node >= 20 (ADR-0007)"; fi
+else out FAIL CMD-4 "node is not installed: metrics and the board need Node >= 20 (ADR-0007)"; fi
 
 # ------------------------------------------------------------------------------------------
 section "Repository"
@@ -141,10 +147,20 @@ for s in format lint typecheck test-fast test build check; do
   else out PASS CMD-3 "$f ready"; fi
 done
 [ -f scripts/lib/toolchain.sh ] && out PASS CMD-5 "scripts/lib/toolchain.sh present" || out FAIL CMD-5 "scripts/lib/toolchain.sh missing (run /workflow-update)"
-for t in preflight healthcheck new-task task-event task-status metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check prune-merged glossary red suggest sync update session-context sec-check; do
+for t in preflight healthcheck new-task task-event task-status verify metrics backlog board deps overlap next-id trace-ac tasks worktree cleanup-check prune-merged glossary red suggest sync update session-context sec-check; do
   [ -x ".ai-workflow/bin/$t" ] || out FAIL CMD-4 ".ai-workflow/bin/$t missing or not executable (run /workflow-update)"
 done
 out PASS CMD-4 "agent tooling checked"
+# The Node tools check themselves: every route and property of the board, and the C-1 document.
+if command -v node >/dev/null && [ -x .ai-workflow/bin/board ] && [ -x .ai-workflow/bin/metrics ]; then
+  if .ai-workflow/bin/board --check >/dev/null 2>&1; then out PASS FLOW-9 "board --check passes"
+  else out FAIL FLOW-9 "board --check fails: run .ai-workflow/bin/board --check"; fi
+  if ! command -v jq >/dev/null; then out WARN FLOW-7 "metrics --json schema check skipped: jq is not installed"
+  elif .ai-workflow/bin/metrics --json --no-gh --no-cost 2>/dev/null \
+    | jq -e '.schema == 1 and (.tasks|type=="array") and (.series|type=="array") and (.summary|type=="object") and (.cost|type=="object") and (.range|type=="object") and (.warnings|type=="array")' >/dev/null 2>&1; then
+    out PASS FLOW-7 "metrics --json emits schema 1"
+  else out FAIL FLOW-7 "metrics --json does not emit the schema 1 document (contract C-1): run .ai-workflow/bin/metrics --json"; fi
+fi
 
 # ------------------------------------------------------------------------------------------
 section "opencode configuration"

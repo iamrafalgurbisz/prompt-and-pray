@@ -2,12 +2,42 @@
 // node, forwards --port/--open/--check, never stops the process that holds a port, and /board starts
 // it in the background and reports the reusable URL. The old bash board and its renderer are gone.
 import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import net from "node:net"
 import path from "node:path"
 import test from "node:test"
 import { REPO } from "./lib/fixture.mjs"
-import { json, makeBoardRepo, poll, runLauncher, startLauncher } from "./lib/board.mjs"
+import { boardEnv, json, makeBoardRepo, poll, runLauncher, startLauncher } from "./lib/board.mjs"
+
+// The agent tools healthcheck requires (CMD-4), minus the Node tools and healthcheck itself, which
+// the fixture copies from the starter so the checks under test run for real.
+const CMD4_STUBS = ["preflight", "new-task", "task-event", "task-status", "backlog", "deps", "overlap",
+  "next-id", "trace-ac", "worktree", "cleanup-check", "prune-merged", "glossary", "red", "suggest", "sync",
+  "update", "session-context", "sec-check"]
+
+// A fixture with the real board tools and healthcheck, and every other CMD-4 tool as a stub.
+// `verify` is deliberately left out: healthcheck must require it.
+function makeHealthRepo() {
+  const repo = makeBoardRepo()
+  for (const tool of CMD4_STUBS) {
+    const file = repo.write(`.ai-workflow/bin/${tool}`, "#!/usr/bin/env bash\n: fixture stub\n")
+    chmodSync(file, 0o755)
+  }
+  repo.addTool(".ai-workflow/bin/healthcheck")
+  repo.write(".ai-workflow/bin/lib-tasks.sh", "#!/usr/bin/env bash\n")
+  repo.commit()
+  return repo
+}
+
+function runHealthcheck(repo, { env = {} } = {}) {
+  return spawnSync(repo.path(".ai-workflow/bin/healthcheck"), [], {
+    cwd: repo.root,
+    env: boardEnv(repo, env),
+    encoding: "utf8",
+    timeout: 60000,
+  })
+}
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -111,5 +141,24 @@ test("[metrics-board:AC-18] bin/board requires node, forwards its flags and repl
     assert.match(doc, /reus/i)
     assert.match(doc, /--check/)
     assert.ok(!/--watch|--out /.test(doc), "the command no longer documents removed flags")
+  })
+
+  await t.test("healthcheck fails without node", () => {
+    const bare = makeBoardRepo()
+    t.after(() => bare.remove())
+    bare.addTool(".ai-workflow/bin/healthcheck")
+    const result = runHealthcheck(bare, { env: { PATH: "/usr/bin:/bin" } })
+    assert.equal(result.status, 1)
+    assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+node is not installed/)
+  })
+
+  await t.test("healthcheck requires verify and checks the board and the metrics schema", () => {
+    const healthy = makeHealthRepo()
+    t.after(() => healthy.remove())
+    const result = runHealthcheck(healthy)
+    assert.match(result.stdout, /PASS\s+\[CMD-4\]\s+node v\d+/, "node is a checked tool")
+    assert.match(result.stdout, /FAIL\s+\[CMD-4\]\s+\.ai-workflow\/bin\/verify missing/)
+    assert.match(result.stdout, /PASS\s+\[FLOW-9\]\s+board --check passes/)
+    assert.match(result.stdout, /PASS\s+\[FLOW-7\]\s+metrics --json emits schema 1/)
   })
 })
