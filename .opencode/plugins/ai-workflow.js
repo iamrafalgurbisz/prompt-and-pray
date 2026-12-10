@@ -9,6 +9,7 @@
 //   toolchain      PATH for non-interactive shells (CMD-5)
 //   session        workflow context for the delivery lead (ROLE-1)
 import { execFile, execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { checkFile, checkShell, patchPaths } from "../lib/guard.mjs"
@@ -100,8 +101,12 @@ function onlyOpenTask(root) {
 // hook did not fire, the plugin restarted, the call was aborted) becomes an untimed run.
 const STALE_RUN_MS = 6 * 60 * 60 * 1000
 
+// The key is a SHA-256 of agent + NUL + prompt, not the prompt itself: a Map key outlives the run,
+// and prompt text should not stay in memory for it (SEC-1). Pairing is unchanged.
 const startKey = (input) =>
-  SUBAGENTS.has(input?.agent) ? `${input.agent}\0${input.prompt ?? ""}` : null
+  SUBAGENTS.has(input?.agent)
+    ? createHash("sha256").update(`${input.agent}\0${input.prompt ?? ""}`).digest("hex")
+    : null
 
 function purgeStarts(starts, now) {
   const oldest = now - STALE_RUN_MS
@@ -220,7 +225,7 @@ export default {
     }
     const PATH = toolchainPath(root)
     const contexts = new Map()
-    const starts = new Map() // "agent\0prompt" -> [Date.now()…] of subagent calls still running
+    const starts = new Map() // sha256("agent\0prompt") -> [Date.now()…] of subagent calls still running
 
     await registerGatedCommands(ctx, root)
 
