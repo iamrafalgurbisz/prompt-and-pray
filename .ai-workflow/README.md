@@ -30,7 +30,7 @@ A stack-agnostic starter for **agent-driven development with opencode**. Install
 **Between the checkpoints the agents never ask you anything.** Small decisions are made autonomously and logged. Anything that changes scope, ACs, tests, the API, dependencies or architecture stops the work and comes back to you as a revised plan (AGENTS.md §3).
 
 ### Two tiers (FLOW-3)
-`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare cost.
+`/task` picks a tier at intake. **small** (one module, no new contract, dependency or migration, at most 3 ACs) skips research and plan review. **standard** runs the whole pipeline above. A small task that stops fitting is escalated before the plan is presented; it is never downgraded. `/metrics` shows the runs per task (`subagent_run` events) by tier, so you can compare the agent minutes.
 
 ### Why the tests stay under control
 - Tests come from acceptance criteria, **one test per AC** by default, and you approve the list as part of the plan. It acts as a budget.
@@ -93,7 +93,7 @@ The full list is in `.ai-workflow/manifest`. To change the workflow for **one pr
 | `/cleanup [area]` | Prune and compress the knowledge base with objective criteria, delivered as a PR |
 | `/bootstrap [stack]` | One-time setup: the required PRD together with the stack and commands contract |
 | `/healthcheck` | Check the project configuration against the workflow's rules (tools, starter files, rulebook consistency, PRD/stack, guard plugin, permissions, CI) and explain the fixes |
-| `/metrics [--since date] [--until date] [--task slug] [--json]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects, cost per period; `--json` prints the machine-readable document (C-1) the board reads |
+| `/metrics [--since date] [--until date] [--task slug] [--json]` | How well the workflow performs: flow times, first-pass rates, rework, escaped defects, agent minutes per role and period; `--json` prints the machine-readable document (schema 2, C-1) the board reads |
 | `/metrics publish [--dry-run]` | Opt-in: show the aggregate-only payload and its target, then post it as a comment on the project's `metrics` issue in the starter repository after your explicit yes (see *Publishing*) |
 | `/board [--port n] [--check]` | Local read-only board app: Backlog → Planning → Awaiting approval → Implementing → In review → Blocked → Done across all worktrees and branches, the backlog, the project documents and a **Metrics view** with time ranges and SVG charts; it re-reads the disk every 5 s; `--check` verifies the server and its routes without opening a browser |
 | `/glossary [sync \| check \| add <term> — <definition>]` | Keep the domain glossary current outside tasks: `sync` after you change the PRD, `check` to see what is stale |
@@ -195,7 +195,7 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 `/metrics` (or `.ai-workflow/bin/metrics`) answers "is the workflow getting better or worse?". Three principles (FLOW-7):
 
 1. **Outcomes and rework, not activity.** Lines of code, commits or test counts are not measured; the test budget caps tests on purpose.
-2. **Evidence, not self-reports.** Numbers come from tool-written sources: `## Status history` (written by `task-status`), `events.log` (`task-event` and the plugin), `red.log` (`red`), `verify.log` (`verify`), git and GitHub, plus the usage opencode measures itself (`opencode stats --json`: sessions, steps, tokens, cost). Agents never rate themselves, and opencode's database and session content are never read.
+2. **Evidence, not self-reports.** Numbers come from tool-written sources: `## Status history` (written by `task-status`), `events.log` (`task-event` and the plugin, including the `secs=` of each `subagent_run`), `red.log` (`red`), `verify.log` (`verify`), git and GitHub. Agents never rate themselves, and opencode's database and session content are never read.
 3. **Trends, not single tasks.** Compare periods (`--since`), for example before and after a starter update or a new §13 lesson.
 
 | Group | Metrics |
@@ -206,14 +206,14 @@ The PR report reminds you about `/cleanup` when `.ai-workflow/bin/cleanup-check`
 | Rework | red entries per AC (and re-entries), verification runs and the scripts that failed, review findings by category |
 | Escaped defects | tasks with `fixes: <earlier-slug>`, reverts on main, blocker/major review findings |
 | Size | diff per PR, ACs vs planned tests, deviations, follow-ups |
-| Cost | tokens, sessions and cost per period and per model from `opencode stats --json` |
+| Agent minutes | wall-clock minutes per role from the plugin's `secs=`, per task and per period, with untimed runs counted separately |
 
-Cost is measured by opencode and reported **per period, not per task**: usage is recorded per session, and a session is not attributable to a task. USD totals are partial — providers without per-token billing report 0 — and sessions of checkouts opencode tracks as another project are not included. `metrics --json` prints the same numbers as one document (schema 1), which the board reads.
+**Agent minutes** are the only measure of effort: the plugin times each subagent run itself (workflow ADR-0008, which amends the cost parts of [workflow ADR-0006](decisions/0006-measured-metrics-and-publishing.md)), and they are reported **per task and per period** — a run is attributable to the task it ran in, unlike usage measured per session. They include model waiting and queueing, never the delivery lead's or your own time. A run the plugin did not see the start of (recorded before 2.3.0, or a hook that did not fire) is reported as **untimed**: it counts as a run, never as a zero-minute run. `metrics --json` prints the same numbers as one document (schema 2), which the board reads.
 
 Each PR report also contains that task's metrics block.
 
 ### Publishing (opt-in)
-`/metrics publish` sends the aggregated numbers to the starter repository, so the maintainer can compare how the workflow performs across projects. Nothing is sent automatically: the command first runs `metrics --publish --dry-run`, shows the payload and the target (repository and issue title), and posts only after your explicit yes; no other command or event can publish. One issue per project (`metrics: <project id>`, the root commit hashed) collects one comment per publish. The payload is built from an allowlist (contract C-2) and contains tasks, tiers, medians in whole minutes, duration buckets, first-pass rates, escaped defects, subagent runs per role, red rework, failing scripts, review categories, tokens and cost — no slugs, titles, blocked reasons, PR numbers, branch names, paths, diff sizes, model names or project name. That privacy rule (KB-12) holds by construction: the payload is never a filtered copy of the full document. Without `gh`, without authentication, or on any `gh` failure it prints the comment to post by hand.
+`/metrics publish` sends the aggregated numbers to the starter repository, so the maintainer can compare how the workflow performs across projects. Nothing is sent automatically: the command first runs `metrics --publish --dry-run`, shows the payload and the target (repository and issue title), and posts only after your explicit yes; no other command or event can publish. One issue per project (`metrics: <project id>`, the root commit hashed) collects one comment per publish. The payload is built from an allowlist (contract C-2) and contains tasks, tiers, medians in whole minutes, duration buckets, first-pass rates, escaped defects, subagent runs and agent minutes per role, red rework, failing scripts and review categories — no slugs, titles, blocked reasons, PR numbers, branch names, paths, diff sizes, model names or project name. That privacy rule (KB-12) holds by construction: the payload is never a filtered copy of the full document. Without `gh`, without authentication, or on any `gh` failure it prints the comment to post by hand.
 
 ## Where work lives: backlog, tasks, PRD
 

@@ -29,17 +29,18 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     assert.match(stage6, /\.ai-workflow\/bin\/verify/)
   })
 
-  await t.test("FLOW-7 allows usage measured by opencode, never self-assessment", () => {
+  await t.test("FLOW-7 uses tool-written events, never self-assessment", () => {
     const flow7 = read("AGENTS.md").match(/^- \*\*FLOW-7\*\*.*$/m)?.[0] ?? ""
-    assert.match(flow7, /opencode stats --json/)
+    assert.match(flow7, /secs/)
     assert.match(flow7, /self-assessment/)
     assert.match(flow7, /events\.log/)
+    assert.doesNotMatch(flow7, /opencode stats/)
   })
 
   await t.test("/metrics explains every measured signal", () => {
     const command = read(".opencode/commands/metrics.md")
     for (const signal of ["Stage time", "Blocked", "Red rework", "Verification fails",
-      "Review findings", "Cost per period"]) {
+      "Review findings", "Agent minutes"]) {
       assert.match(command, new RegExp(signal, "i"), `metrics.md must explain: ${signal}`)
     }
     assert.match(command, /category/i)
@@ -69,7 +70,7 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
 
   await t.test("the README measuring section lists the measured sources", () => {
     const section = read(".ai-workflow/README.md").split("## Measuring the workflow")[1].split("\n## ")[0]
-    assert.match(section, /opencode stats --json/)
+    assert.match(section, /secs/)
     assert.match(section, /verify\.log/)
     assert.match(section, /per period/)
   })
@@ -122,6 +123,66 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
   await t.test("ADR-0006 and ADR-0007 are Accepted", () => {
     for (const file of ["0006-measured-metrics-and-publishing.md", "0007-node-for-board-and-metrics.md"]) {
       assert.match(read(`.ai-workflow/decisions/${file}`), /^- \*\*Status:\*\* Accepted$/m, file)
+    }
+  })
+})
+
+// Agent minutes (task agent-minutes): the rules, the command and the guide name what the plugin
+// measures, the removed cost vocabulary is gone, and the release is 2.3.0 with its Updating list.
+test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", async (t) => {
+  const rule = (id) => read("AGENTS.md").match(new RegExp(`^- \\*\\*${id}\\*\\*.*$`, "m"))?.[0] ?? ""
+
+  await t.test("FLOW-6 names secs on the subagent_run note", () => {
+    assert.match(rule("FLOW-6"), /role=<agent> status=<completed\|error> secs=<n>/)
+  })
+
+  await t.test("FLOW-7 is measured from events, not opencode stats", () => {
+    const flow7 = rule("FLOW-7")
+    assert.match(flow7, /events\.log/)
+    assert.match(flow7, /secs/)
+    assert.match(flow7, /opencode's database/)
+    assert.doesNotMatch(flow7, /opencode stats|\btokens?\b|\bcost\b/i)
+  })
+
+  await t.test("/metrics explains agent minutes and drops the cost vocabulary", () => {
+    const command = read(".opencode/commands/metrics.md")
+    assert.match(command, /agent minutes/i)
+    assert.match(command, /secs/)
+    assert.doesNotMatch(command, /opencode stats|--no-cost|\btokens?\b|\bUSD\b/i)
+  })
+
+  await t.test("the README describes agent minutes and drops the cost vocabulary", () => {
+    const readme = read(".ai-workflow/README.md")
+    const measuring = readme.split("## Measuring the workflow")[1].split("\n## ")[0]
+    assert.match(measuring, /agent minutes/i)
+    assert.match(measuring, /events\.log/)
+    assert.doesNotMatch(readme, /opencode stats|--no-cost|\btokens?\b|\bUSD\b/i)
+  })
+
+  await t.test("healthcheck requires schema 2 and no cost key", () => {
+    const healthcheck = read(".ai-workflow/bin/healthcheck")
+    assert.match(healthcheck, /\.schema == 2/)
+    assert.match(healthcheck, /has\("cost"\)/)
+    assert.doesNotMatch(healthcheck, /--no-cost/)
+    assert.ok(!/schema 1 document/.test(healthcheck), "healthcheck must name the schema 2 document")
+  })
+
+  await t.test("workflow ADR-0008 is Proposed, indexed, and amends workflow ADR-0006", () => {
+    const adr = read(".ai-workflow/decisions/0008-agent-minutes-as-the-only-cost-measure.md")
+    assert.match(adr, /^- \*\*Status:\*\* Proposed$/m)
+    assert.match(adr, /agent minutes/i)
+    assert.match(adr, /0006-measured-metrics-and-publishing\.md/)
+    assert.match(read(".ai-workflow/decisions/README.md"), /0008-agent-minutes-as-the-only-cost-measure\.md/)
+    assert.match(read(".ai-workflow/decisions/0006-measured-metrics-and-publishing.md"),
+      /partly superseded by \[workflow ADR-0008\]/)
+  })
+
+  await t.test("VERSION is 2.3.0 and the changelog says what updating removes", () => {
+    assert.equal(read(".ai-workflow/VERSION").trim(), "2.3.0")
+    const entry = read(".ai-workflow/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
+    assert.match(entry, /### Updating/)
+    for (const change of [/--no-cost/, /`cost`/, /`tokens`|`cost_usd`/, /schema 2/, /agent minutes/i]) {
+      assert.match(entry, change)
     }
   })
 })

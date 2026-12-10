@@ -159,7 +159,7 @@ if command -v node >/dev/null && [ -x .ai-workflow/bin/board ] && [ -x .ai-workf
   elif .ai-workflow/bin/metrics --json --no-gh 2>/dev/null \
     | jq -e '.schema == 2 and (.tasks|type=="array") and (.series|type=="array") and (.summary|type=="object") and (has("cost")|not) and (.range|type=="object") and (.warnings|type=="array")' >/dev/null 2>&1; then
     out PASS FLOW-7 "metrics --json emits schema 2"
-  else out FAIL FLOW-7 "metrics --json does not emit the schema 1 document (contract C-1): run .ai-workflow/bin/metrics --json"; fi
+  else out FAIL FLOW-7 "metrics --json does not emit the schema 2 document (contract C-1): run .ai-workflow/bin/metrics --json"; fi
 fi
 
 # ------------------------------------------------------------------------------------------
