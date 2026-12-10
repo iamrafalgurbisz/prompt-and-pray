@@ -70,13 +70,8 @@ export function git(root, args) {
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] })
 }
 
-// Start the fixture's server and resolve once it prints its URL.
-export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } = {}) {
-  const child = spawn(process.execPath, [repo.path(".ai-workflow/board/server.mjs"), ...args], {
-    cwd: repo.root,
-    env: boardEnv(repo, env),
-    stdio: ["ignore", "pipe", "pipe"],
-  })
+// Wait until a board process prints its URL, then hand back a handle (stop() kills what we started).
+function waitForUrl(child, timeout) {
   let stdout = ""
   let stderr = ""
   child.stdout.setEncoding("utf8")
@@ -87,7 +82,7 @@ export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } 
     const timer = setTimeout(() => {
       settled = true
       child.kill("SIGKILL")
-      reject(new Error(`board server did not start in ${timeout} ms\nstdout: ${stdout}\nstderr: ${stderr}`))
+      reject(new Error(`board did not start in ${timeout} ms\nstdout: ${stdout}\nstderr: ${stderr}`))
     }, timeout)
     child.stdout.on("data", (chunk) => {
       stdout += chunk
@@ -109,10 +104,30 @@ export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } 
       if (!settled) {
         settled = true
         clearTimeout(timer)
-        reject(new Error(`board server exited with ${code}\nstdout: ${stdout}\nstderr: ${stderr}`))
+        reject(new Error(`board exited with ${code}\nstdout: ${stdout}\nstderr: ${stderr}`))
       }
     })
   })
+}
+
+// Start the fixture's server and resolve once it prints its URL.
+export async function startBoard(repo, { args = [], env = {}, timeout = 15000 } = {}) {
+  const child = spawn(process.execPath, [repo.path(".ai-workflow/board/server.mjs"), ...args], {
+    cwd: repo.root,
+    env: boardEnv(repo, env),
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+  return waitForUrl(child, timeout)
+}
+
+// Start the fixture's launcher (`bin/board`), as the user does, and resolve once it prints its URL.
+export async function startLauncher(repo, { args = [], env = {}, timeout = 15000 } = {}) {
+  const child = spawn(repo.path(".ai-workflow/bin/board"), args, {
+    cwd: repo.root,
+    env: boardEnv(repo, env),
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+  return waitForUrl(child, timeout)
 }
 
 // Run the server once (for reuse and error-path checks) and wait for it to exit.
