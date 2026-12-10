@@ -1,6 +1,6 @@
 # 0006. Measured metrics and opt-in publishing
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Task:** metrics-board
 - **Supersedes:** n/a (extends [ADR-0004](0004-starter-suggestions-as-issues.md); amends FLOW-6 and FLOW-7 in AGENTS.md)

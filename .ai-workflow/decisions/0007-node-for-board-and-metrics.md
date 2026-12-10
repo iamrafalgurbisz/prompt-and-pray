@@ -1,6 +1,6 @@
 # 0007. Node for metrics and the board
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-10
 - **Task:** metrics-board
 - **Supersedes:** n/a (the README listed `node` as optional)
