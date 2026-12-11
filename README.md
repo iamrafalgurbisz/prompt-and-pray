@@ -32,3 +32,7 @@ This repository contains `.prompt-and-pray/IS_UPSTREAM`, so the read-only guard 
 3. Commit and push to `main`, or tag the release and let projects use `--ref <tag>`.
 
 This README is not part of the starter and is never copied into projects.
+
+## Licence
+MIT — see [LICENSE](LICENSE). The vendored skill in `.opencode/skills/frontend-design` is
+Anthropic's, under Apache-2.0, with its own `LICENSE.txt` and `ORIGIN.md` alongside it.
