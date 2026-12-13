@@ -4,7 +4,7 @@
 // the real `sync` and a local `file://` upstream: no network.
 import assert from "node:assert/strict"
 import { execFileSync, spawnSync } from "node:child_process"
-import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs"
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -105,7 +105,10 @@ test("[migrate-to-v3:AC-1] a 2.x project migrates to prompt-and-pray 3.x in one 
   assert.equal(status, 0, stdout)
   assert.equal(existsSync(repo.path(".ai-workflow")), false)
   assert.equal(existsSync(repo.path(".opencode/plugins/ai-workflow.js")), false)
-  assert.match(repo.read(".prompt-and-pray/lock"), /^version=3\.0\.0$/m)
+  // The lock records the starter version the migration installed: the current 3.x release.
+  const version = readFileSync(path.join(REPO, ".prompt-and-pray/VERSION"), "utf8").trim()
+  assert.match(version, /^3\./)
+  assert.ok(repo.read(".prompt-and-pray/lock").split("\n").includes(`version=${version}`))
 
   const agents = repo.read("AGENTS.md")
   assert.equal(agents.match(/PROMPT-AND-PRAY:BEGIN/g)?.length, 1)
@@ -116,7 +119,7 @@ test("[migrate-to-v3:AC-1] a 2.x project migrates to prompt-and-pray 3.x in one 
 
   assert.match(git(repo.root, ["branch", "--show-current"]), /^chore\/prompt-and-pray-migrate-/)
   assert.equal(git(repo.root, ["rev-list", "--count", `${before}..HEAD`]), "1")
-  assert.match(git(repo.root, ["log", "-1", "--format=%s"]), /^chore\(prompt-and-pray\): migrate to v3\.0\.0/)
+  assert.ok(git(repo.root, ["log", "-1", "--format=%s"]).startsWith(`chore(prompt-and-pray): migrate to v${version} `))
 })
 
 test("[migrate-to-v3:AC-2] a dirty tree is refused and left untouched", async (t) => {
