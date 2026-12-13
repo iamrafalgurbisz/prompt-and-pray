@@ -47,6 +47,7 @@ Unticked follow-ups stay as they are. Never add items the user did not tick.
 ## 4c. Starter changes → suggestions (KB-12)
 For each `- [x]` item under "Proposed starter changes" in the PR body that is not yet marked `→ suggested`:
 1. Write the issue body: the problem, the evidence (in general terms: no project code, data or secrets), and the proposed change. Then run `.prompt-and-pray/bin/suggest "<title>" -` with the body on stdin.
+   - Exit 4 means it needs the user's decision: the installed starter is behind upstream (the gap may be fixed already), or a closed suggestion has the same title. Show the user the printed reasons and ask. Re-run with `--file-anyway` only if they still want it filed; otherwise mark it `→ not filed: <reason>`.
 2. In `report.md`, change the item to `- [x] <title> → suggested <issue URL>` (or `→ not filed: <reason>` if the tool exits 3, and give the user the printed text). Commit: `docs(task): file starter suggestions from <task-slug>`.
 Unticked items stay as they are.
 

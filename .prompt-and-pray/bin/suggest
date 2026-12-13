@@ -1,44 +1,100 @@
 #!/usr/bin/env bash
 # File a suggestion for the prompt-and-pray starter as a GitHub issue on the upstream repository (KB-12).
 #
-# Usage: .prompt-and-pray/bin/suggest "<title>" <body-file|->
+# Usage: .prompt-and-pray/bin/suggest "<title>" <body-file|-> [--file-anyway]
 #
 # The upstream repository comes from url= in .prompt-and-pray/lock. The issue gets the label
-# "suggestion" and a footer with this project's name and installed starter version. If an open
-# suggestion with the same title exists, the text is added to it as a comment instead.
+# "suggestion" and a footer saying what the gap was observed on: the project name, the installed
+# starter version and commit, the upstream version, and whether the starter-managed files are
+# unmodified (per .prompt-and-pray/checksums, as healthcheck checks them). If an open suggestion
+# with the same title exists, the text is added to it as a comment instead.
+#
+# Before filing it stops (exit 4, reasons on stderr) when the installed starter is behind upstream
+# (the gap may be fixed already: /workflow-update, then check it still exists), or when a closed
+# suggestion has the same title (it may have been fixed or declined). Show the reasons to the user;
+# --file-anyway files after they confirm. Edited starter files never stop it: the footer says so.
 # Without a GitHub upstream or an authenticated gh, the text is printed to file by hand.
-# Exit 0 = filed (prints the URL), 1 = error, 3 = could not file (text printed).
+# Exit 0 = filed (prints the URL), 1 = error, 3 = could not file (text printed), 4 = needs confirmation.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 die() { echo "suggest: error: $*" >&2; exit 1; }
+usage() { sed -n '4p' "$0" | sed 's/^# *//' >&2; exit 1; }
 
-[ $# -eq 2 ] || { sed -n '4p' "$0" | sed 's/^# *//' >&2; exit 1; }
-title=$1; src=$2
+anyway=false; args=()
+for a in "$@"; do
+  case "$a" in
+    --file-anyway) anyway=true ;;
+    --*) usage ;;
+    *) args+=("$a") ;;
+  esac
+done
+[ ${#args[@]} -eq 2 ] || usage
+title=${args[0]}; src=${args[1]}
 [ -e .prompt-and-pray/IS_UPSTREAM ] && die "this is the starter repository itself; change it directly"
 if [ "$src" = - ]; then body=$(cat); else [ -f "$src" ] || die "$src not found"; body=$(cat "$src"); fi
 [ -n "$title" ] && [ -n "$body" ] || die "title and body must not be empty"
 
 lock_get() { [ -f .prompt-and-pray/lock ] && sed -n "s/^$1=//p" .prompt-and-pray/lock | head -1 || true; }
 url=$(lock_get url)
+installed=$(lock_get version); installed=${installed:-$(cat .prompt-and-pray/VERSION 2>/dev/null || echo unknown)}
 project=$(basename "$(git rev-parse --show-toplevel 2>/dev/null || pwd)")
-body+=$'\n\n---\n'"From project \`$project\` · prompt-and-pray $(lock_get version) (\`$(lock_get commit | cut -c1-12)\`) · filed by \`.prompt-and-pray/bin/suggest\`"
-
 repo=$(sed -nE 's#^(https://|ssh://git@|git@)github\.com[:/]([^/]+/[^/]+)$#\2#p' <<<"$url" | sed 's/\.git$//')
+
+# Starter-managed files, checked as healthcheck does (SAFE-4): a local edit may be the cause.
+sha() { if command -v sha256sum >/dev/null; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
+if [ -f .prompt-and-pray/checksums ]; then
+  edited=()
+  while read -r sum path; do
+    case "$sum" in ''|\#*) continue ;; esac
+    if [ ! -f "$path" ] || [ "$(sha "$path" | cut -d' ' -f1)" != "$sum" ]; then edited+=("\`$path\`"); fi
+  done < .prompt-and-pray/checksums
+  if [ ${#edited[@]} -eq 0 ]; then integrity="starter-managed files unmodified"
+  else integrity="${#edited[@]} starter-managed file(s) edited or missing locally: ${edited[*]}"; fi
+else
+  integrity="starter-managed files not verifiable (no .prompt-and-pray/checksums)"
+fi
+
+upstream="not checked"
+footer() {
+  printf '\n\n---\n%s\n' "From project \`$project\` · prompt-and-pray $installed (\`$(lock_get commit | cut -c1-12)\`) · upstream $upstream · $integrity · filed by \`.prompt-and-pray/bin/suggest\`"
+}
+
 manual() {
   echo "suggest: could not file the issue ($1). File it by hand${repo:+ at https://github.com/$repo/issues/new}:" >&2
-  printf '\nTitle: %s\nLabel: suggestion\n\n%s\n' "$title" "$body"
+  printf '\nTitle: %s\nLabel: suggestion\n\n%s%s\n' "$title" "$body" "$(footer)"
   exit 3
 }
 [ -n "$repo" ] || manual "the upstream in .prompt-and-pray/lock is not a GitHub repository: ${url:-none}"
 command -v gh >/dev/null || manual "gh is not installed"
 gh auth status >/dev/null 2>&1 || manual "gh is not authenticated"
 
+latest=$(gh api -H "Accept: application/vnd.github.raw" "repos/$repo/contents/.prompt-and-pray/VERSION" 2>/dev/null | tr -d '[:space:]') || latest=""
+[[ $latest =~ ^[0-9]+\.[0-9]+\.[0-9]+ ]] && upstream=$latest || latest=""
+
+suggestions=$(gh issue list -R "$repo" --label suggestion --state all --limit 500 --json number,title,url,state) \
+  || manual "gh issue list failed"
+same() { jq -r --arg t "$title" --arg s "$1" \
+  '.[] | select((.title|ascii_downcase) == ($t|ascii_downcase) and (.state|ascii_upcase) == $s) | .url' <<<"$suggestions" | head -n1; }
+open=$(same OPEN); closed=$(same CLOSED)
+
+stops=()
+if [ -n "$latest" ] && [ "$latest" != "$installed" ] \
+  && [ "$(printf '%s\n%s\n' "$installed" "$latest" | sort -V | head -n1)" = "$installed" ]; then
+  stops+=("the installed starter $installed is behind upstream $latest: the gap may be fixed already. Run /workflow-update and check that it still exists.")
+fi
+[ -z "$open" ] && [ -n "$closed" ] && stops+=("a closed suggestion has the same title: $closed (fixed or declined; read it first).")
+if [ ${#stops[@]} -gt 0 ] && ! $anyway; then
+  echo "suggest: not filed. Show the user:" >&2
+  printf '  - %s\n' "${stops[@]}" >&2
+  echo "  Re-run with --file-anyway if they still want it filed." >&2
+  exit 4
+fi
+
+body+=$(footer)
 gh label create suggestion -R "$repo" --color 0E8A16 --description "Suggested by a project using the starter" >/dev/null 2>&1 || true
-existing=$(gh issue list -R "$repo" --label suggestion --state open --limit 200 --json number,title,url \
-  | jq -r --arg t "$title" '.[] | select((.title|ascii_downcase) == ($t|ascii_downcase)) | .url' | head -n1)
-if [ -n "$existing" ]; then
-  gh issue comment "$existing" -R "$repo" --body "$body" >/dev/null || manual "gh issue comment failed"
-  echo "suggest: added to the existing suggestion $existing"
+if [ -n "$open" ]; then
+  gh issue comment "$open" -R "$repo" --body "$body" >/dev/null || manual "gh issue comment failed"
+  echo "suggest: added to the existing suggestion $open"
 else
   out=$(gh issue create -R "$repo" --title "$title" --label suggestion --body "$body") || manual "gh issue create failed"
   echo "suggest: filed $(tail -n1 <<<"$out")"
