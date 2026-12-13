@@ -4,6 +4,22 @@ Versions of the starter itself. `/workflow-update` puts the entries between the 
 Semver: MAJOR = breaking change to the workflow, the commands contract or file layout (read before updating);
 MINOR = new capability; PATCH = fixes and wording.
 
+## 3.1.0 — 2026-12-13
+- **Agent minutes are real again** (FLOW-6, workflow [ADR-0008](decisions/0008-agent-minutes-as-the-only-cost-measure.md), starter issue #29). opencode runs subagents in the background: the `subagent` tool returns at once, so 2.3.0–3.0.0 timed only the launch and wrote `secs=0` for every run. The plugin now records each background run when its subagent job ends (`experimental.job.updated`), with the job's own start and end, and attributes it to the task folder the prompt named. A job whose launch the plugin did not see is recorded only if it ran in this checkout. Without the event stream a background run is recorded **untimed**, never as 0.
+- **`metrics` warns about completed runs with `secs=0`** ("duration probably not measured"), so the old zero lines are visible instead of silently counting as zero minutes.
+- **Security review is decided by what a change does, not by words in file names** (SEC-1, starter issue #24). `sec-check` no longer matches `auth`, `login`, `session`, `token`, … in paths: those words required reviews for restyles and test files, and missed real issues such as a query that returns another company's data. It still requires a review for the plan's flag, dependency manifests and lockfiles, CI/CD, container and infrastructure files, agent configuration and the §12 paths.
+  - SEC-1 now names **authorization and data scoping** (which user, organisation or tenant may read or change which data; what a response exposes).
+  - The plan template asks four **security questions** (authentication, authorization or data scoping, input from outside a trust boundary, secrets/crypto/permissions), each answered with a reason; the principal engineer checks them.
+  - The tech-lead has a new check: a diff that does any of this without the flag is a **major** finding, `Unflagged security-sensitive change`, and the delivery lead then runs the security review in the same round.
+  - `/bootstrap` asks which paths always need a review (authentication, the data-access or tenancy layer, API handlers, …) for §12.
+- **`suggest` checks the installed base before filing** (KB-12, starter issue #25). The issue footer now gives the installed and upstream versions and whether the starter-managed files are unmodified (named if edited). When the installed starter is behind upstream, or a closed suggestion has the same title, it files nothing and exits 4 with the reasons; `/address-review` shows them to you, and `--file-anyway` files after you confirm.
+
+### Updating
+- **Projects with security-sensitive code should list it in §12** (`- Security-sensitive paths: …`). File names no longer trigger a review, so code that enforces access (authentication, data access, tenancy, API handlers) is certain to be reviewed only when listed there; otherwise the plan's security questions and the tech-lead decide.
+- **Plans written before 3.1.0 have no security questions.** A task already past plan approval keeps its `security_review` value; the tech-lead's new check still applies at review.
+- **`subagent_run` lines with `secs=0` from 2.3.0–3.0.0 stay as they are** (`events.log` is append-only). `metrics` counts them as measured zero and warns per task.
+- **Anything that calls `suggest` must handle exit 4** (needs the user's decision). `/address-review` already does.
+
 ## 3.0.0 — 2026-12-11
 - **The starter is renamed to prompt-and-pray.** Every occurrence of the old name is replaced, including paths: `.ai-workflow/` -> `.prompt-and-pray/`, the plugin `.opencode/plugins/prompt-and-pray.js`, the AGENTS.md markers `PROMPT-AND-PRAY:BEGIN` / `PROMPT-AND-PRAY:END`, the board app id `prompt-and-pray-board`, and all tool, command and test paths.
 - **Existing installs must migrate; `/workflow-update` cannot do it.** The old `.ai-workflow/bin/update` cannot follow the path and marker rename (it would insert a second AGENTS block and leave `.ai-workflow/` in place). Use `/migrate-to-v3` (below) instead of re-running `sync` by hand.

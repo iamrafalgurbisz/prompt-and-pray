@@ -108,8 +108,8 @@ test("[metrics-board:AC-9] rules and procedures match the measured workflow", as
     }
   })
 
-  await t.test("the release is 3.0.0 and the 2.3.0 entry lists every user-visible change", () => {
-    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.0.0")
+  await t.test("the release is 3.1.0 and the 2.3.0 entry lists every user-visible change", () => {
+    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.1.0")
     const entry = read(".prompt-and-pray/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
     for (const change of ["agent minutes", "secs", "schema 2", "board", "publish", "healthcheck", "--no-cost"]) {
       assert.match(entry, new RegExp(change, "i"), `the 2.3.0 entry must mention ${change}`)
@@ -180,8 +180,8 @@ test("[agent-minutes:AC-7] rules, docs and healthcheck describe agent minutes", 
       /partly superseded by \[workflow ADR-0008\]/)
   })
 
-  await t.test("VERSION is 3.0.0 and the 2.3.0 changelog says what updating removes", () => {
-    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.0.0")
+  await t.test("VERSION is 3.1.0 and the 2.3.0 changelog says what updating removes", () => {
+    assert.equal(read(".prompt-and-pray/VERSION").trim(), "3.1.0")
     const entry = read(".prompt-and-pray/CHANGELOG.md").split("## 2.3.0")[1].split("\n## ")[0]
     assert.match(entry, /### Updating/)
     for (const change of [/--no-cost/, /`cost`/, /`tokens`|`cost_usd`/, /schema 2/, /agent minutes/i]) {

@@ -252,6 +252,28 @@ test("[agent-minutes:AC-3] roles carry minutes, untimed legacy runs warn", async
   })
 })
 
+test("[subagent-jobs:AC-4] a completed run with secs=0 warns that its duration was probably not measured", (t) => {
+  const repo = metricsRepo()
+  t.after(() => repo.remove())
+  const t0 = Date.UTC(2026, 10, 1, 0, 0, 0) / 1000
+  const alpha = repo.addTask({ slug: "alpha", status: "done", date: "2026-11-01" })
+  repo.write(`${alpha}/events.log`, [
+    event(t0, "subagent_run", "role=tech-lead status=completed secs=0"),
+    event(t0 + 1, "subagent_run", "role=software-engineer status=completed secs=0"),
+    // A run that failed at once can really take 0 s.
+    event(t0 + 2, "subagent_run", "role=software-engineer status=error secs=0"),
+    event(t0 + 3, "subagent_run", "role=tech-lead status=completed secs=10"),
+  ].join("\n") + "\n")
+  const beta = repo.addTask({ slug: "beta", status: "done", date: "2026-11-30" })
+  repo.write(`${beta}/events.log`, event(t0, "subagent_run", "role=tech-lead status=completed secs=60") + "\n")
+  repo.commit()
+
+  const doc = json(repo)
+  assert.match(doc.warnings.join("\n"), /alpha: 2 completed subagent run\(s\) with secs=0 \(duration probably not measured\)/)
+  assert.doesNotMatch(doc.warnings.join("\n"), /beta: .*secs=0/)
+  assert.deepEqual(task(doc, "alpha").roles["tech-lead"], { runs: 2, failed: 0, secs: 10, untimed: 0 })
+})
+
 test("[agent-minutes:AC-4] no cost key, opencode never called, --no-cost rejected", async (t) => {
   const repo = metricsRepo()
   t.after(() => repo.remove())

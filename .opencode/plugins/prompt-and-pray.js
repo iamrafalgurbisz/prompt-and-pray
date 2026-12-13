@@ -5,7 +5,7 @@
 //                  needs a recorded approval of the latest plan (AUTO-1)
 //   format         scripts/format after an edit (CMD-1)
 //   events         one subagent_run event, with the run's duration when it is known, when a
-//                  workflow subagent returns (FLOW-6)
+//                  workflow subagent finishes; a background subagent is timed by its job (FLOW-6)
 //   toolchain      PATH for non-interactive shells (CMD-5)
 //   session        workflow context for the delivery lead (ROLE-1)
 import { execFile, execFileSync } from "node:child_process"
@@ -78,8 +78,7 @@ function tasks(root) {
 const currentBranch = async (root) => (await run("git", ["rev-parse", "--abbrev-ref", "HEAD"], root)).output
 
 // A subagent return is attributed to the task folder its prompt names (A-9), then to the only task of
-// the checkout that is not done. The hook event exposes only tool, input and status (no call id or
-// duration), so nothing else is recorded. Only an existing task qualifies; a miss undercounts, never errors.
+// the checkout that is not done. Only an existing task qualifies; a miss undercounts, never errors.
 const TASK_PATH = /docs\/tasks\/(\d{4}-\d{2}-\d{2}-[A-Za-z0-9._-]+)/g
 
 function taskFromPrompt(prompt, root) {
@@ -126,16 +125,49 @@ function takeStart(starts, input) {
   return startedAt
 }
 
-async function recordSubagentRun(event, root, secs) {
-  const agent = event.input?.agent
+async function writeRun(root, dir, agent, status, secs) {
   if (!SUBAGENTS.has(agent)) return
-  const dir = taskFromPrompt(event.input?.prompt, root) ?? onlyOpenTask(root)
   const script = path.join(root, ".prompt-and-pray/bin/task-event")
+  dir ??= onlyOpenTask(root)
   if (!dir || !existsSync(script)) return
-  const status = event.status === "completed" ? "completed" : "error"
-  const note = [`role=${agent}`, `status=${status}`]
+  const note = [`role=${agent}`, `status=${status === "completed" ? "completed" : "error"}`]
   if (secs !== undefined) note.push(`secs=${secs}`)
   await run(script, [dir, "subagent_run", ...note], root)
+}
+
+const recordSubagentRun = (event, root, secs) =>
+  writeRun(root, taskFromPrompt(event.input?.prompt, root), event.input?.agent, event.status, secs)
+
+// opencode runs subagents in the background: the `subagent` tool returns at once with the child's
+// session ID, and the run ends later as a subagent job (experimental.job.updated) carrying its own
+// start and end. Timing the tool call would record ~0 s for every run (starter issue #29), so a
+// background call is recorded from its job instead. Without the event stream the duration is
+// unknown, and the run is recorded without secs (untimed), never as 0.
+const childSession = (result) => /\bses_[A-Za-z0-9]+/.exec(JSON.stringify(result ?? ""))?.[0]
+const JOB_DONE = new Set(["completed", "error", "cancelled"])
+
+function purgeOld(map, now) {
+  for (const [key, value] of map) if (value.at <= now - STALE_RUN_MS) map.delete(key)
+}
+
+// A finished subagent job → one subagent_run with the job's own duration. A job of a child launched
+// from this checkout goes to the task its prompt named; a job whose launch the plugin did not see (it
+// restarted) is recorded only when it ran in this checkout, like any run without a task path.
+async function recordJob(event, root, children, seenJobs) {
+  const job = event?.data?.info
+  if (job?.kind !== "subagent" || !JOB_DONE.has(job.status)) return
+  if (typeof job.time?.started !== "number" || typeof job.time?.completed !== "number") return
+  if (seenJobs.has(job.id)) return
+  const child = children.get(job.childSessionID)
+  if (!child) {
+    const loc = event.location?.directory
+    if (!loc || !(loc === root || loc.startsWith(`${root}/`))) return
+  }
+  const now = Date.now()
+  seenJobs.set(job.id, { at: now })
+  if (child) child.at = now // a continued subagent reports each later round as another job
+  const secs = Math.max(0, Math.round((job.time.completed - job.time.started) / 1000))
+  await writeRun(root, child?.dir ?? null, child?.agent ?? job.agent, job.status, secs)
 }
 
 // Checks that run when the user types the command, before anything reaches a model.
@@ -226,6 +258,24 @@ export default {
     const PATH = toolchainPath(root)
     const contexts = new Map()
     const starts = new Map() // sha256("agent\0prompt") -> [Date.now()…] of subagent calls still running
+    const children = new Map() // child session ID -> {agent, dir, at} of background subagents launched here
+    const seenJobs = new Map() // job ID -> {at}: a job's final update is recorded once
+    const jobs = new AbortController()
+    let jobStream = false
+
+    if (typeof ctx.event?.subscribe === "function") {
+      jobStream = true
+      void (async () => {
+        try {
+          const stream = ctx.event.subscribe({ types: ["experimental.job.updated"], signal: jobs.signal })
+          for await (const event of stream) {
+            // A missed or broken job event is an undercount, never an error.
+            try { await recordJob(event, root, children, seenJobs) } catch {}
+          }
+        } catch {}
+        jobStream = false
+      })()
+    }
 
     await registerGatedCommands(ctx, root)
 
@@ -277,7 +327,20 @@ export default {
         try {
           const now = Date.now()
           purgeStarts(starts, now)
+          purgeOld(children, now)
+          purgeOld(seenJobs, now)
           const startedAt = takeStart(starts, event.input)
+          const child = event.status === "completed" ? childSession(event.result) : undefined
+          if (child && SUBAGENTS.has(event.input?.agent)) {
+            // Launched in the background: the run has only started (#29).
+            if (!jobStream) return await recordSubagentRun(event, root, undefined)
+            children.set(child, {
+              agent: event.input.agent,
+              dir: taskFromPrompt(event.input?.prompt, root),
+              at: now,
+            })
+            return
+          }
           const secs = startedAt === undefined
             ? undefined
             : Math.max(0, Math.round((now - startedAt) / 1000))
@@ -311,5 +374,7 @@ export default {
       const { output } = await contexts.get(event.sessionID)
       if (output) event.system.push({ type: "text", text: output })
     })
+
+    return () => jobs.abort()
   },
 }

@@ -57,7 +57,7 @@ Also list any packages and config files you will add.
    - stack and versions, package manager, how to install, run and debug the app locally
    - the slow-test marker and the AC tag example in this language
    - project layout conventions, if any are decided
-   - extra security-sensitive paths for the review trigger, as one line that `sec-check` reads (SEC-1): ``- Security-sensitive paths: `src/billing/**`, `migrations/**` ``
+   - paths where any change needs a security review, as one line that `sec-check` reads (SEC-1). Ask the user, and suggest the code that enforces access: authentication, the data-access or tenancy layer, API handlers, billing, migrations. File-name words are not a trigger, so this list is where a project makes its known-sensitive code certain: ``- Security-sensitive paths: `src/auth/**`, `src/db/**`, `migrations/**` ``
 8. opencode allows tools unless a rule says otherwise. If the stack has commands that should not run unattended (deploy, publish, production migrations), propose `permissions` rules for `opencode.json` with effect `ask` or `deny`. This needs the user's confirmation; it is an `ask` path.
 9. If there is a GitHub remote, offer to require branches to be up to date before merging (GIT-7), so two parallel PRs are always tested together. This changes repository settings, so do it only after the user agrees: `gh api -X PUT repos/{owner}/{repo}/branches/main/protection` with `required_status_checks.strict=true` and the `check` workflow as the required check. On a plan where this is unavailable, tell the user and skip it.
 10. Run `.prompt-and-pray/bin/preflight`. It must PASS.

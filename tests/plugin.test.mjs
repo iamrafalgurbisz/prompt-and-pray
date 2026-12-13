@@ -6,7 +6,7 @@ import test from "node:test"
 import { loadPlugin, makeRepo } from "./lib/fixture.mjs"
 
 // Load the real plugin over a fixture and return the hooks it registered.
-async function hooksFor(root) {
+async function hooksFor(root, event) {
   const plugin = await loadPlugin(root)
   const hooks = {}
   const register = async (name, handler) => { hooks[name] = handler }
@@ -16,8 +16,39 @@ async function hooksFor(root) {
     tool: { hook: register },
     shell: { hook: register },
     session: { hook: register },
+    ...(event ? { event } : {}),
   })
   return hooks
+}
+
+// The server's event stream (ctx.event). push() resolves once the plugin has handled the event and
+// asks for the next one, so a test can assert right after it.
+function fakeEvents() {
+  const queue = []
+  let wake = null
+  let handled = null
+  const types = []
+  async function* stream() {
+    for (;;) {
+      while (!queue.length) {
+        handled?.()
+        handled = null
+        await new Promise((resolve) => { wake = resolve })
+      }
+      yield queue.shift()
+    }
+  }
+  return {
+    types,
+    subscribe(options) { types.push(...(options?.types ?? [])); return stream() },
+    push(event) {
+      return new Promise((resolve) => {
+        handled = resolve
+        queue.push(event)
+        wake?.()
+      })
+    },
+  }
 }
 
 // The execute.after hook of the real plugin over a fixture.
@@ -247,5 +278,110 @@ test("[agent-minutes:AC-2] a missing start records the run without secs and neve
 
     assert.match(repo.events("demo"), /subagent_run role=tech-lead status=completed$/m)
     assert.equal(secsOf(repo.events("demo")).length, 0)
+  })
+})
+
+// opencode runs subagents in the background (starter issue #29): the tool returns at once with the
+// child's session ID, and the run ends later as a subagent job with its own start and end.
+const backgroundReturn = (agent, prompt, child) => ({
+  tool: "subagent",
+  input: { agent, prompt },
+  status: "completed",
+  result: { content: [{ type: "text", text: `The subagent is working in the background (sessionID: ${child}).` }] },
+})
+
+const jobUpdate = ({ id = "job_1", child, agent, status = "completed", started = 1_000_000, completed, directory }) => ({
+  type: "experimental.job.updated",
+  ...(directory ? { location: { directory } } : {}),
+  data: {
+    info: {
+      kind: "subagent", id, sessionID: "ses_parent", status, childSessionID: child, agent,
+      description: "stage", time: completed === undefined ? { started } : { started, completed },
+    },
+  },
+})
+
+async function newBackgroundRun(t, { stream = true } = {}) {
+  const repo = makeRepo()
+  t.after(() => repo.remove())
+  const task = repo.addTask({ slug: "demo", status: "implementing" })
+  const events = stream ? fakeEvents() : undefined
+  const { "execute.after": after } = await hooksFor(repo.root, events)
+  return { repo, task, events, after }
+}
+
+test("[subagent-jobs:AC-1] a background subagent is recorded when its job ends, with the job's duration", async (t) => {
+  await t.test("the launch records nothing; the finished job records the real seconds to the prompt's task", async (t) => {
+    const { repo, task, events, after } = await newBackgroundRun(t)
+    repo.addTask({ slug: "other", status: "planning", date: "2026-12-09" })
+
+    await after(backgroundReturn("software-engineer", `Task folder: \`${task}\`.`, "ses_child1"))
+    assert.equal(runLines(repo.events("demo")).length, 0)
+    assert.deepEqual(events.types, ["experimental.job.updated"])
+
+    await events.push(jobUpdate({ child: "ses_child1", agent: "software-engineer", status: "running" }))
+    assert.equal(runLines(repo.events("demo")).length, 0)
+    await events.push(jobUpdate({ child: "ses_child1", agent: "software-engineer", completed: 1_754_400 }))
+
+    assert.match(repo.events("demo"), /subagent_run role=software-engineer status=completed secs=754$/m)
+    assert.equal(runLines(repo.events("other")).length, 0)
+  })
+
+  await t.test("a failed or cancelled job is status=error and keeps its duration", async (t) => {
+    const { repo, task, events, after } = await newBackgroundRun(t)
+
+    await after(backgroundReturn("tech-lead", `Task folder: \`${task}\`.`, "ses_a"))
+    await after(backgroundReturn("tech-lead", `Task folder: \`${task}\`. Round 2.`, "ses_b"))
+    await events.push(jobUpdate({ id: "job_a", child: "ses_a", agent: "tech-lead", status: "error", completed: 1_030_000 }))
+    await events.push(jobUpdate({ id: "job_b", child: "ses_b", agent: "tech-lead", status: "cancelled", completed: 1_012_000 }))
+
+    assert.deepEqual(runLines(repo.events("demo")).map((line) => line.replace(/^.* subagent_run /, "")),
+      ["role=tech-lead status=error secs=30", "role=tech-lead status=error secs=12"])
+  })
+
+  await t.test("a job's final update is recorded once; each later round of a continued subagent is its own run", async (t) => {
+    const { repo, task, events, after } = await newBackgroundRun(t)
+
+    await after(backgroundReturn("principal-engineer", `Task folder: \`${task}\`.`, "ses_pe"))
+    await events.push(jobUpdate({ id: "job_1", child: "ses_pe", agent: "principal-engineer", completed: 1_060_000 }))
+    await events.push(jobUpdate({ id: "job_1", child: "ses_pe", agent: "principal-engineer", completed: 1_060_000 }))
+    await events.push(jobUpdate({ id: "job_2", child: "ses_pe", agent: "principal-engineer", started: 2_000_000, completed: 2_020_000 }))
+
+    assert.deepEqual(secsOf(repo.events("demo")), ["60", "20"])
+  })
+})
+
+test("[subagent-jobs:AC-2] a background run whose duration cannot be known is untimed, never secs=0", async (t) => {
+  await t.test("without the event stream the launch is recorded without secs", async (t) => {
+    const { repo, task, after } = await newBackgroundRun(t, { stream: false })
+
+    await after(backgroundReturn("tech-lead", `Task folder: \`${task}\`.`, "ses_x"))
+
+    assert.match(repo.events("demo"), /subagent_run role=tech-lead status=completed$/m)
+    assert.equal(secsOf(repo.events("demo")).length, 0)
+  })
+})
+
+test("[subagent-jobs:AC-3] a job whose launch was not seen is recorded only when it ran in this checkout", async (t) => {
+  await t.test("a job from another directory is ignored; one from this checkout goes to the only open task", async (t) => {
+    const { repo, events } = await newBackgroundRun(t)
+
+    await events.push(jobUpdate({ id: "job_far", child: "ses_far", agent: "tech-lead", completed: 1_010_000, directory: "/elsewhere/project" }))
+    await events.push(jobUpdate({ id: "job_sib", child: "ses_sib", agent: "tech-lead", completed: 1_010_000, directory: `${repo.root}--sibling` }))
+    assert.equal(runLines(repo.events("demo")).length, 0)
+
+    await events.push(jobUpdate({ id: "job_here", child: "ses_here", agent: "tech-lead", completed: 1_015_000, directory: repo.root }))
+    assert.match(repo.events("demo"), /subagent_run role=tech-lead status=completed secs=15$/m)
+  })
+
+  await t.test("jobs of agents outside the workflow and non-subagent jobs record nothing", async (t) => {
+    const { repo, events } = await newBackgroundRun(t)
+
+    await events.push(jobUpdate({ child: "ses_e", agent: "explore", completed: 1_010_000, directory: repo.root }))
+    const shell = jobUpdate({ id: "job_sh", child: "ses_s", agent: "tech-lead", completed: 1_010_000, directory: repo.root })
+    shell.data.info.kind = "shell"
+    await events.push(shell)
+
+    assert.equal(runLines(repo.events("demo")).length, 0)
   })
 })

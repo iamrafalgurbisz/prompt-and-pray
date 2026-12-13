@@ -105,8 +105,9 @@ You run the rest yourself (it is deterministic):
 On failure: delegate to a **fresh software-engineer** (mode fix, findings = the failure output), then re-run verification. **Limit: 3 fix rounds**, then set status `blocked`.
 
 ## Stage 7: Review (`status: reviewing`)
-1. Run `.prompt-and-pray/bin/sec-check <dir>` (SEC-1). `required` means a security review, with its reasons as the trigger; never overrule it. If it says `not-required` but the diff parses input at a trust boundary, require one anyway. If the review was not already flagged in `task.md`, note the reason there.
+1. Run `.prompt-and-pray/bin/sec-check <dir>` (SEC-1). `required` means a security review, with its reasons as the trigger; never overrule it. It cannot see what the code does: if it says `not-required` but you see a SEC-1 behaviour in the plan or the diff stat, require one anyway. If the review was not already flagged in `task.md`, note the reason there.
 2. Delegate, **in parallel**: **tech-lead** ("Task folder, base `main`, round N") and, if needed, **security-engineer** ("…, triggered because: …").
+   - If `review.md` reports `Unflagged security-sensitive change` and no security review ran, set `security_review: required` in `task.md` with that finding as the reason, and delegate to the **security-engineer** now, before any fix round. The plan's flag was wrong, not its scope, so this alone is not a deviation. The tech-lead's finding is resolved once the security review has run.
 3. If either verdict is `CHANGES_REQUIRED`: delegate to a **fresh software-engineer** (mode fix, findings = the blocker and major IDs, plus the minor ones that are cheap to fix). Then Stage 6 verification, then a **delta** review (round N+1).
    - `DISPUTED` findings: decide yourself, using the spec and plan as the arbiter. Record the decision in `review.md` and the report.
    - A finding that requires a test outside the plan, or a scope change, is a major deviation: handle it as in Stage 5 `BLOCKED`.

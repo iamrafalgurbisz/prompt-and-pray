@@ -2,7 +2,7 @@
 // A fake `gh` for the tests (a system boundary: only network and tool behaviour are faked). It records
 // every call and keeps one project's `metrics` issue in $GH_STATE, so the test can inspect exactly what
 // was sent. Behaviour switches come from the environment: GH_FAIL (calls to fail), GH_UNAUTHENTICATED,
-// GH_MERGED_AT (the merge time of `pr view`).
+// GH_MERGED_AT (the merge time of `pr view`), GH_UPSTREAM_VERSION (the starter's VERSION file).
 const fs = require("node:fs")
 const path = require("node:path")
 
@@ -53,7 +53,18 @@ if (verb === "label" && noun === "create") {
 const repo = args[args.indexOf("-R") + 1]
 
 if (verb === "issue" && noun === "list") {
-  out(JSON.stringify(readJson("issues.json", []).map(({ number, title, url }) => ({ number, title, url }))))
+  const state = args.includes("--state") ? args[args.indexOf("--state") + 1] : "open"
+  const issues = readJson("issues.json", []).map(({ number, title, url, state = "OPEN" }) => ({ number, title, url, state }))
+  out(JSON.stringify(issues.filter((issue) => state === "all" || issue.state === state.toUpperCase())))
+  process.exit(0)
+}
+// The upstream starter's VERSION file (GH_UPSTREAM_VERSION; unset = the lookup fails).
+if (verb === "api" && args.some((arg) => arg.endsWith("/contents/.prompt-and-pray/VERSION"))) {
+  if (!process.env.GH_UPSTREAM_VERSION) {
+    process.stderr.write("gh: HTTP 404\n")
+    process.exit(1)
+  }
+  out(process.env.GH_UPSTREAM_VERSION)
   process.exit(0)
 }
 if (verb === "issue" && noun === "create") {
@@ -71,7 +82,7 @@ if (verb === "issue" && noun === "create") {
   process.exit(0)
 }
 if (verb === "issue" && noun === "view") {
-  const issue = readJson("issues.json", []).find((row) => String(row.number) === String(args[2]))
+  const issue = readJson("issues.json", []).find((row) => String(row.number) === String(args[2]) || row.url === args[2])
   if (!issue) {
     process.stderr.write("gh: no such issue\n")
     process.exit(1)
@@ -81,7 +92,7 @@ if (verb === "issue" && noun === "view") {
 }
 if (verb === "issue" && noun === "comment") {
   const issues = readJson("issues.json", [])
-  const issue = issues.find((row) => String(row.number) === String(args[2]))
+  const issue = issues.find((row) => String(row.number) === String(args[2]) || row.url === args[2])
   if (!issue) {
     process.stderr.write("gh: no such issue\n")
     process.exit(1)
