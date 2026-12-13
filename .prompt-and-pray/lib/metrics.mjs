@@ -295,6 +295,11 @@ function deriveTask(root, entry, now) {
   task.roles = rolesOf(events)
   const untimedRuns = Object.values(task.roles).reduce((total, row) => total + row.untimed, 0)
   if (untimedRuns > 0) warn(`${untimedRuns} subagent run(s) without secs (untimed)`)
+  // A completed run never takes 0 s: secs=0 there means its duration was not really measured
+  // (starter issue #29), so the minutes undercount. The value still counts as measured.
+  const zeroRuns = events.filter((event) => event.event === "subagent_run" &&
+    /(?:^| )secs=0(?: |$)/.test(event.note) && !/(?:^| )status=error(?: |$)/.test(event.note)).length
+  if (zeroRuns > 0) warn(`${zeroRuns} completed subagent run(s) with secs=0 (duration probably not measured)`)
   const closedBlocked = task.blocked.reduce((total, interval) => total + (interval.secs ?? 0), 0)
   if (started !== null && ready !== null) task.flow_s.plan = Math.max(0, ready - started)
   if (approved !== null) task.flow_s.approval_wait = approvalWait
