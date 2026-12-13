@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Does this task need a security review (SEC-1)? Decides everything that file paths can show.
+# Does this task need a security review (SEC-1)? Decides the triggers that are certain without reading code.
 #
 # Usage: .prompt-and-pray/bin/sec-check <task-dir|slug> [--base <ref>]     (default base: main or master)
 # Prints "required" followed by one reason per line, or "not-required". Exit 1 = could not decide.
 #
 # Inputs: `security_review: required` in task.md (the plan's risk flag), and the files changed since
-# the base. Project paths come from AGENTS.md §12, as a line:  - Security-sensitive paths: `a/**`, `b/*`
-# A name cannot show input parsing at a trust boundary: that stays with the plan and the delivery lead.
+# the base whose type makes them sensitive (dependency manifests, CI/CD, container and infrastructure
+# files, agent configuration). Project paths come from AGENTS.md §12, as a line:
+#   - Security-sensitive paths: `a/**`, `b/*`
+# Words in file names are not a trigger: `login/page.tsx` can be a restyle, and `invoices.ts` can leak
+# another company's data. What a change does is judged by the plan's security questions and the tech-lead.
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 die() { echo "sec-check: $*" >&2; exit 1; }
@@ -41,19 +44,15 @@ deps='(^|/)(package(-lock)?\.json|pnpm-lock\.yaml|yarn\.lock|bun\.lockb?|deno\.(
 ci='^\.github/(workflows|actions)/|(^|/)(\.gitlab-ci\.yml|jenkinsfile|azure-pipelines\.yml|bitbucket-pipelines\.yml|buildspec[^/]*\.ya?ml)$|(^|/)\.circleci/'
 infra='(^|/)(dockerfile[^/]*|[^/]*\.dockerfile|(docker-)?compose[^/]*\.ya?ml|serverless\.ya?ml|cdk\.json|[^/]*\.tf(vars)?)$|(^|/)(k8s|kubernetes|helm|terraform|infra)/'
 agent='^opencode\.json$|^\.opencode/|^\.agents/|^\.claude/|^skills-lock\.json$'
-words='(^|[/_.-])(auth|oauth|authn|authz|authentication|authorization|sessions?|tokens?|crypto|encryption|permissions?|secrets?|passwords?|credentials?|login|jwt|acl)([/_.-]|$)'
 
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in docs/*) continue ;; esac   # task slugs and documents are not code
   low=${f,,}
-  # camelCase → snake_case, so AuthService matches "auth"
-  split=$(sed -E 's/([a-z0-9])([A-Z])/\1_\2/g' <<<"$f"); split=${split,,}
   if   [[ $low =~ $deps ]];  then reasons+=("$f: dependency manifest or lockfile")
   elif [[ $low =~ $ci ]];    then reasons+=("$f: CI/CD configuration")
   elif [[ $low =~ $infra ]]; then reasons+=("$f: container or infrastructure file")
   elif [[ $low =~ $agent ]]; then reasons+=("$f: agent permissions, guards or instructions")
-  elif [[ $split =~ $words ]]; then reasons+=("$f: security-related name")
   else
     while IFS= read -r g; do
       # shellcheck disable=SC2053

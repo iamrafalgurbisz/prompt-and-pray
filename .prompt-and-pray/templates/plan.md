@@ -23,11 +23,17 @@
 ## Risk flags
 | Flag | Value | Notes |
 |---|---|---|
-| Security-sensitive | no | <!-- AGENTS.md §4 trigger list --> |
+| Security-sensitive | no | <!-- yes if any security question below is yes (AGENTS.md SEC-1) --> |
 | Public API / contract change | no | |
 | Data schema / migration | no | <!-- reversible? --> |
 | New dependencies | none | <!-- name@version — purpose, alternatives, licence, maintenance --> |
 | Breaking change | no | |
+
+Security questions (SEC-1). Answer each from what the change does, never from file names, with a one-line reason:
+- Authentication (sign-in, sessions, tokens): no — <reason>
+- Authorization or data scoping (which user, organisation or tenant may read or change which data; what a response exposes): no — <reason>
+- Input from outside a trust boundary (requests, uploads, webhooks, imported files, messages): no — <reason>
+- Secrets, credentials, crypto or permissions: no — <reason>
 
 ## PRD alignment
 <!-- PRD goals/capabilities this serves (G-/C- ids from docs/PRD.md); user-flow steps implemented or changed (F-n); non-goal conflicts (each must be an explicit assumption in the spec); proposed PRD changes or "none". -->

@@ -33,7 +33,7 @@ You are the **principal-engineer**. The user approves only the plan and then the
 - [ ] Every AC is implemented by some step, and every step serves an AC or a stated need.
 - [ ] Test plan: maps 1:1 to the ACs, exceptions are justified, the level is the lowest that proves behavior via a public interface, tiers are sensible, and nothing tests implementation details.
 - [ ] Each phase leaves the codebase green, has at most 5 steps, and each step is one commit.
-- [ ] Risk flags are correct (check the security trigger list in AGENTS.md §4). New dependencies are justified.
+- [ ] Risk flags are correct. Every security question (SEC-1) is answered with a reason that matches the ACs and the approach; a change that reads, returns or changes data owned by a user, organisation or tenant says how access is restricted. A wrong or unexplained `no` is **major**. New dependencies are justified.
 - [ ] ADR needed? Present when the criteria in architect.md apply, absent otherwise.
 - [ ] The *Update docs/architecture.md* step is present when the task changes structure or touches an area the file does not cover yet.
 - [ ] Glossary (KB-7): *Domain terms* lists the domain terms the spec uses; each one is either in the glossary (same spelling) or marked `(new)` with a definition; no new term is a synonym of an existing one. New terms have a glossary step. A missing step for new terms is **major**.

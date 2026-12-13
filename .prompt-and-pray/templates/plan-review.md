@@ -18,7 +18,7 @@
 - [ ] Every AC implemented by a step; every step justified
 - [ ] Test plan 1:1 with ACs, right level and tier, exceptions justified
 - [ ] Phases green, ≤ 5 steps, one commit per step
-- [ ] Risk flags correct; dependencies justified; ADR when needed
+- [ ] Risk flags correct, security questions answered with reasons (SEC-1); dependencies justified; ADR when needed
 - [ ] Steps concrete enough for a fresh software engineer
 
 <!-- Later rounds: append a new "## Round N" section; do not delete earlier rounds. -->
